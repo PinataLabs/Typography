@@ -30,8 +30,8 @@
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="Pegasus" Version="4.1.0" />
     <PackageVersion Include="SharpFuzz" Version="2.3.0" />
-    <PackageVersion Include="SkiaSharp" Version="4.158.0" />
-    <PackageVersion Include="TUnit" Version="1.87.12" />
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="TUnit" Version="1.90.3" />
   </ItemGroup>
 
 </Project>
