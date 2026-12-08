@@ -340,7 +340,18 @@ internal class GPosTable : Table
                 data.Bounds.X += markData.Bounds.X;
                 data.Bounds.Y += markData.Bounds.Y;
 
-                // As in HarfBuzz, a default-ignorable glyph between them has no advance by now.
+                // Anchors are in the coordinates of each glyph, whose origin an upright glyph does not sit on. The
+                // offset of the mark is from its own vertical origin, so it moves by how far that is from the base's.
+                if (data.IsInUprightRun)
+                {
+                    GlyphMetrics mark = collection.GetMetrics(currentIndex);
+                    GlyphMetrics parent = collection.GetMetrics(j);
+                    data.Bounds.X += AdvancedTypographicUtils.Round(GetVerticalOriginX(mark) - GetVerticalOriginX(parent));
+                    data.Bounds.Y += AdvancedTypographicUtils.Round(GetVerticalOriginY(mark) - GetVerticalOriginY(parent));
+                }
+
+                // As in HarfBuzz, a default-ignorable glyph between them has no advance by now. The advance height
+                // goes down the line, against y.
                 if (data.Direction == TextDirection.LeftToRight)
                 {
                     for (int k = j; k < currentIndex; k++)
@@ -349,7 +360,7 @@ internal class GPosTable : Table
                         if (!markData.IsDefaultIgnorable)
                         {
                             data.Bounds.X -= markData.Bounds.Width;
-                            data.Bounds.Y -= markData.Bounds.Height;
+                            data.Bounds.Y += markData.Bounds.Height;
                         }
                     }
                 }
@@ -361,13 +372,19 @@ internal class GPosTable : Table
                         if (!markData.IsDefaultIgnorable)
                         {
                             data.Bounds.X += markData.Bounds.Width;
-                            data.Bounds.Y += markData.Bounds.Height;
+                            data.Bounds.Y -= markData.Bounds.Height;
                         }
                     }
                 }
             }
         }
     }
+
+    // The point of an upright glyph that TextLayout places on the line: the middle of its box across the line, not
+    // half its advance width as in HarfBuzz, and the top of its advance height.
+    private static float GetVerticalOriginX(GlyphMetrics metrics) => (metrics.Bounds.Min.X + metrics.Bounds.Max.X) * .5F;
+
+    private static float GetVerticalOriginY(GlyphMetrics metrics) => metrics.Bounds.Max.Y + metrics.TopSideBearing;
 
     private static void ZeroMarkAdvances(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index, int count)
     {
