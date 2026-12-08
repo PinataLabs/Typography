@@ -182,6 +182,44 @@ public class BidiParagraphTests
     }
 
     [Test]
+    public async Task IsRemovedByX9IsTrueForEmbeddingControlsAndBoundaryNeutrals()
+    {
+        BidiParagraph paragraph = BidiParagraph.Resolve("a" + Zwj + "b" + Lre + "c" + SoftHyphen + Pdf, BidiParagraphDirection.Auto);
+
+        bool[] removed = Enumerable.Range(0, paragraph.Length).Select(paragraph.IsRemovedByX9).ToArray();
+        await Assert.That(removed).IsEquivalentTo(new[] { false, true, false, true, false, true, true });
+    }
+
+    [Test]
+    public async Task IsRemovedByX9FindsTheJoinerAndTheEmbeddingOfTheIssueExample()
+    {
+        BidiParagraph paragraph = BidiParagraph.Resolve("a" + Zwj + "b" + Lre + "c", BidiParagraphDirection.Auto);
+
+        int[] removed = Enumerable.Range(0, paragraph.Length).Where(paragraph.IsRemovedByX9).ToArray();
+        await Assert.That(removed).IsEquivalentTo(new[] { 1, 3 });
+    }
+
+    [Test]
+    public async Task IsRemovedByX9IsRelativeToTheStartOfTheParagraph()
+    {
+        BidiParagraph second = BidiParagraph.ResolveAll("ab\n" + Lre + "c", BidiParagraphDirection.Auto)[1];
+
+        await Assert.That(second.Start).IsEqualTo(3);
+        await Assert.That(second.IsRemovedByX9(0)).IsTrue();
+        await Assert.That(second.IsRemovedByX9(1)).IsFalse();
+    }
+
+    [Test]
+    [Arguments(-1)]
+    [Arguments(3)]
+    public async Task IsRemovedByX9RejectsAnIndexOutsideTheParagraph(int index)
+    {
+        BidiParagraph paragraph = BidiParagraph.Resolve("abc", BidiParagraphDirection.Auto);
+
+        await Assert.That(() => paragraph.IsRemovedByX9(index)).Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
     public async Task JoiningControlsStayInsideTheRunAroundThem()
     {
         foreach (string joiner in new[] { Zwj, Zwnj })
@@ -541,6 +579,11 @@ public class BidiParagraphTests
         for (int i = 0; i < text.Length; i++)
         {
             int expected = expectedLevels[codePointOfUnit[i]];
+            if (paragraph.IsRemovedByX9(i) != (expected < 0))
+            {
+                return $"code unit {i} removed by X9 {paragraph.IsRemovedByX9(i)}, expected {expected < 0}";
+            }
+
             if (expected >= 0 && levels[i] != expected)
             {
                 return $"code unit {i} level {levels[i]}, expected {expected}";

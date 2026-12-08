@@ -53,6 +53,7 @@ A `BidiParagraph` has these members:
 | `Length` | The number of `char` values in the paragraph, the separator included. |
 | `ParagraphLevel` | The embedding level of the paragraph. It is even for left to right and odd for right to left. |
 | `Levels` | The embedding level of each `char` of the paragraph, in logical order. |
+| `IsRemovedByX9(index)` | Whether rule X9 removes the `char` at `index` from the ordering. |
 | `GetVisualRuns(lineStart, lineLength)` | The runs of one line of the paragraph, in visual order. |
 
 The paragraph keeps a copy of the text, so the span that you pass does not have to stay alive.
@@ -103,11 +104,32 @@ Rule X9 removes the embedding and override controls, such as U+202B RIGHT-TO-LEF
 other characters of bidi class BN, such as U+00AD SOFT HYPHEN, from the ordering. Each still has an
 entry in `Levels`, but it is in no run, and it ends the run before it.
 
+`IsRemovedByX9(index)` tells you which characters these are. The index is relative to `Start`, like
+`Levels`, and an index outside the paragraph throws `ArgumentOutOfRangeException`. A layout engine
+can use it to skip the characters that are not part of the visual order. The Unicode test files mark
+them with `x`.
+
+```csharp
+BidiParagraph paragraph = BidiParagraph.Resolve("a\u200Db\u202Ac", BidiParagraphDirection.Auto);
+
+for (int i = 0; i < paragraph.Length; i++)
+{
+    Console.WriteLine($"{i} {paragraph.IsRemovedByX9(i)}");
+}
+// 0 False
+// 1 True
+// 2 False
+// 3 True
+// 4 False
+```
+
 U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER are the exceptions. A shaper must see them
 next to the letters they join, so they stay in a run. A joiner goes with the character before it.
 When the direction changes at the joiner and the character after it joins to it, as an Arabic letter
 does, the joiner goes with the run after it. A joiner at the start of a line goes with the character
 after it.
+
+`IsRemovedByX9` is true for these two joiners too, even though they stay in a run.
 
 ## Read the script of a character
 

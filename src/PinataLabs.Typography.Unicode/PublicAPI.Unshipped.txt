@@ -80,6 +80,7 @@ PinataLabs.Typography.Unicode.BidiLevelRun.Level.get -> byte
 PinataLabs.Typography.Unicode.BidiLevelRun.Start.get -> int
 PinataLabs.Typography.Unicode.BidiParagraph
 PinataLabs.Typography.Unicode.BidiParagraph.GetVisualRuns(int lineStart, int lineLength) -> PinataLabs.Typography.Unicode.BidiLevelRun[]!
+PinataLabs.Typography.Unicode.BidiParagraph.IsRemovedByX9(int index) -> bool
 PinataLabs.Typography.Unicode.BidiParagraph.Length.get -> int
 PinataLabs.Typography.Unicode.BidiParagraph.Levels.get -> System.ReadOnlySpan<byte>
 PinataLabs.Typography.Unicode.BidiParagraph.ParagraphLevel.get -> byte
