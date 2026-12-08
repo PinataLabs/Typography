@@ -45,6 +45,10 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- **An upright glyph in vertical text puts half its advance width on the middle of the column.** The layout centred
+  the box of the glyph in the column instead. HarfBuzz uses half the advance width, so a glyph whose ink is not
+  centred in its advance, such as U+3001, now sits where the font designer put it: in the upper right of the em for
+  U+3001. `GlyphMetrics` holds this vertical origin once, and mark attachment uses the same one (#222).
 - **`new CodePoint(char)` accepts a lone surrogate.** It threw `ArgumentOutOfRangeException` for U+D800..U+DFFF, but
   `new CodePoint(int)` and `new CodePoint(uint)` accepted the same value. All three now accept it. A lone surrogate has
   the Unicode default properties: line break class `SG`, bidi class `L`, script `Unknown` and general category
@@ -57,6 +61,14 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A CFF or CFF2 font with a `VORG` table takes the vertical origin of each glyph from it, as HarfBuzz does. The origin
+  came from the `vmtx` top side bearing and the top of the outline, so glyphs and marks in vertical text could sit off
+  from where HarfBuzz puts them (#223).
+- In vertical mixed text, a combining mark on an upright base is upright too. The layout took the orientation of the
+  mark from its own code point and turned it sideways, while shaping gives the whole cluster the orientation of its
+  first glyph.
+- A fallback font no longer draws a letter twice when a ligature of the text font took the start of a grapheme cluster
+  that starts a HarfBuzz cluster at U+200C ZERO WIDTH NON-JOINER (#225).
 - Marks attached by a GPOS mark-to-base, mark-to-ligature or mark-to-mark lookup in vertical text are placed as
   HarfBuzz places them. The advance height of the glyphs between the mark and its base moved the mark up instead of
   down, one em off when the base is one em high. In an upright run, the mark also did not move by the difference
