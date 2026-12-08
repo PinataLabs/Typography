@@ -252,7 +252,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <returns>The glyphs that replace each glyph, by index. An empty array removes the glyph.</returns>
     private Dictionary<int, GlyphPositioningData[]> ReplaceClusters(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
     {
-        int[] spans = GetJoinedSpans(this, collection);
+        int[] spans = this.GetJoinedSpans(collection);
         HashSet<int> unresolved = this.GetUnresolvedGraphemes(null);
         HashSet<int> missingOffsets = [];
         Dictionary<int, GlyphPositioningData> places = [];
@@ -332,51 +332,48 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
     /// <summary>
     /// Gives each grapheme cluster the span that it is in, as the index of the first grapheme cluster of the span. A
-    /// cluster of either collection joins the grapheme clusters of its glyphs, and those before the next cluster, which
-    /// have no glyph of their own when a ligature took their characters.
+    /// cluster of either collection joins the grapheme clusters of its glyphs. A grapheme cluster whose first character
+    /// has no glyph of its own in a collection joins the one before it, as a ligature took that character. The rest of
+    /// the grapheme cluster may still have glyphs there, as ZWNJ starts a cluster of its own.
     /// </summary>
-    private static int[] GetJoinedSpans(IGlyphShapingCollection glyphs, IGlyphShapingCollection fallback)
+    private int[] GetJoinedSpans(GlyphSubstitutionCollection fallback)
     {
-        int count = 0;
-        foreach (IGlyphShapingCollection collection in (ReadOnlySpan<IGlyphShapingCollection>)[glyphs, fallback])
-        {
-            for (int i = 0; i < collection.Count; i++)
-            {
-                count = Math.Max(count, collection[i].Grapheme + 1);
-            }
-        }
-
-        int[] spans = new int[count];
-        for (int i = 0; i < count; i++)
+        List<int> graphemeOffsets = fallback.GraphemeOffsets!;
+        int[] spans = new int[graphemeOffsets.Count];
+        for (int i = 0; i < spans.Length; i++)
         {
             spans[i] = i;
         }
 
-        foreach (IGlyphShapingCollection collection in (ReadOnlySpan<IGlyphShapingCollection>)[glyphs, fallback])
+        foreach (IGlyphShapingCollection collection in (ReadOnlySpan<IGlyphShapingCollection>)[this, fallback])
         {
-            SortedDictionary<int, (int First, int Last)> clusters = [];
+            Dictionary<int, (int First, int Last)> clusters = [];
+            HashSet<int> offsets = [];
             for (int i = 0; i < collection.Count; i++)
             {
                 GlyphShapingData data = collection[i];
+                offsets.Add(data.SourceOffset);
                 clusters[data.Cluster] = clusters.TryGetValue(data.Cluster, out (int First, int Last) range)
                     ? (Math.Min(range.First, data.Grapheme), Math.Max(range.Last, data.Grapheme))
                     : (data.Grapheme, data.Grapheme);
             }
 
-            int first = 0;
-            int last = -1;
-            foreach ((int First, int Last) range in clusters.Values)
+            foreach ((int first, int last) in clusters.Values)
             {
-                Join(spans, first, Math.Max(last, range.First - 1));
-                (first, last) = range;
+                Join(spans, first, last);
             }
 
-            // The last cluster has the rest of the text.
-            Join(spans, first, count - 1);
+            for (int i = 1; i < spans.Length; i++)
+            {
+                if (!offsets.Contains(graphemeOffsets[i]))
+                {
+                    Join(spans, i - 1, i);
+                }
+            }
         }
 
         // A grapheme cluster that follows a joined one is in the span of that one.
-        for (int i = 1; i < count; i++)
+        for (int i = 1; i < spans.Length; i++)
         {
             spans[i] = spans[spans[i]];
         }
