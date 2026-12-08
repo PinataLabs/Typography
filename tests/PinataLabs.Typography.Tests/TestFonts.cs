@@ -138,6 +138,10 @@ public static class TestFonts
 
     public static string VerticalMarksCffHarfBuzzReference => GetFullPath("VerticalMarksCff.harfbuzz.json");
 
+    public static string VerticalMarksWithoutGposFile => GetFullPath("VerticalMarksWithoutGpos.ttf");
+
+    public static string VerticalMarksWithoutGposHarfBuzzReference => GetFullPath("VerticalMarksWithoutGpos.harfbuzz.json");
+
     // Written by tests/tools/generate_font_fallback_cluster_reference.py, with the FontFallbackCluster fonts.
     public static string FontFallbackClusterHarfBuzzReference => GetFullPath("FontFallbackCluster.harfbuzz.json");
 

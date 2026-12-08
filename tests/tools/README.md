@@ -1314,6 +1314,13 @@ The script also builds `VerticalMarksCff.otf` and writes `VerticalMarksCff.harfb
 has the same glyphs as CFF outlines, the same metrics and features, and a `VORG` table. Each `VORG` origin is not where
 `vmtx` and the box of the glyph put the vertical origin, so the rows of the two fonts differ in vertical text.
 
+The script also builds `VerticalMarksWithoutGpos.ttf`, with the same glyphs, a `ccmp` feature and no `GPOS` or
+`GDEF` table, and writes `VerticalMarksWithoutGpos.harfbuzz.json`, for issue #225. HarfBuzz then places each mark from
+the boxes of the glyphs (`hb-ot-shape-fallback`). In vertical text it mixes two frames there, so it puts the circumflex
+off the edge of the column and about 960 units above its base. The layout keeps each mark at its own vertical origin.
+`VerticalMarksTests` checks that the horizontal rows match HarfBuzz and records what the layout gives for the vertical
+rows, a deliberate difference from HarfBuzz 15.0.0. The vertical rows of the reference stay as HarfBuzz gives them.
+
 To write the fonts and the files again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this
 from the repository root:
 

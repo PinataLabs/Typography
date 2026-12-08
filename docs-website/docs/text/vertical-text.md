@@ -75,6 +75,17 @@ the column, at the top of the advance height of the glyph:
 - Along the column, the origin is the top side bearing (`vmtx`) above the top of the outline. A font
   with CFF outlines and a `VORG` table gives the origin in that table, and the library uses it.
 
+## Marks of a font without GPOS
+
+A font with GPOS attaches a mark to its base, and the library follows the attachment in vertical
+text as HarfBuzz does. A font without GPOS has no attachment, so each mark stays at its own vertical
+origin on the middle of the column, with no advance. This differs from HarfBuzz 15.0.0, which places
+such a mark from the boxes of the glyphs (`hb-ot-shape-fallback`). In vertical text it takes the
+horizontal frame of the base without the half advance width of the base, and drops the vertical
+origin of the mark. The mark lands off the edge of the column and about 960 font units above its
+base for a font of 2000 units to the em. The library keeps the mark in the column. Horizontal text
+matches HarfBuzz.
+
 ## Render vertical text
 
 The `GlyphRendererParameters.LayoutMode` of each glyph tells you how it was placed:
