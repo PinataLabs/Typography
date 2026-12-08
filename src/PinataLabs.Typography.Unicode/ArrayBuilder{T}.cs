@@ -181,7 +181,7 @@ internal struct ArrayBuilder<T>
     /// <returns>The <see cref="ArraySlice{T}"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ArraySlice<T> AsSlice(int length)
-        => new(this.data!, 0, length);
+        => new(this.data ?? Array.Empty<T>(), 0, length);
 
     /// <summary>
     /// Returns the current state of the array as a slice.
@@ -191,5 +191,5 @@ internal struct ArrayBuilder<T>
     /// <returns>The <see cref="ArraySlice{T}"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ArraySlice<T> AsSlice(int start, int length)
-        => new(this.data!, start, length);
+        => new(this.data ?? Array.Empty<T>(), start, length);
 }
