@@ -82,29 +82,29 @@ internal static class UnicodeData
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static uint GetCombiningClassData(uint codePoint) => LazyCombiningClassTrie.Value.Get(codePoint);
 
-    private static UnicodeTrie GetBidiTrie() => new(BidiTrie.Data);
+    private static UnicodeTrie GetBidiTrie() => new(BidiTrie.DeflatedData);
 
-    private static UnicodeTrie GetBidiMirrorTrie() => new(BidiMirrorTrie.Data);
+    private static UnicodeTrie GetBidiMirrorTrie() => new(BidiMirrorTrie.DeflatedData);
 
-    private static UnicodeTrie GetGraphemeTrie() => new(GraphemeTrie.Data);
+    private static UnicodeTrie GetGraphemeTrie() => new(GraphemeTrie.DeflatedData);
 
-    private static UnicodeTrie GetLineBreakTrie() => new(LineBreakTrie.Data);
+    private static UnicodeTrie GetLineBreakTrie() => new(LineBreakTrie.DeflatedData);
 
-    private static UnicodeTrie GetScriptTrie() => new(ScriptTrie.Data);
+    private static UnicodeTrie GetScriptTrie() => new(ScriptTrie.DeflatedData);
 
-    private static UnicodeTrie GetCategoryTrie() => new(UnicodeCategoryTrie.Data);
+    private static UnicodeTrie GetCategoryTrie() => new(UnicodeCategoryTrie.DeflatedData);
 
-    private static UnicodeTrie GetArabicShapingTrie() => new(ArabicShapingTrie.Data);
+    private static UnicodeTrie GetArabicShapingTrie() => new(ArabicShapingTrie.DeflatedData);
 
-    private static UnicodeTrie GetIndicSyllabicCategoryTrie() => new(IndicSyllabicCategoryTrie.Data);
+    private static UnicodeTrie GetIndicSyllabicCategoryTrie() => new(IndicSyllabicCategoryTrie.DeflatedData);
 
-    private static UnicodeTrie GetIndicPositionalCategoryTrie() => new(IndicPositionalCategoryTrie.Data);
+    private static UnicodeTrie GetIndicPositionalCategoryTrie() => new(IndicPositionalCategoryTrie.DeflatedData);
 
-    private static UnicodeTrie GetVerticalOrientationTrie() => new(VerticalOrientationTrie.Data);
+    private static UnicodeTrie GetVerticalOrientationTrie() => new(VerticalOrientationTrie.DeflatedData);
 
-    private static UnicodeTrie GetUniversalShapingTrie() => new(UniversalShapingTrie.Data);
+    private static UnicodeTrie GetUniversalShapingTrie() => new(UniversalShapingTrie.DeflatedData);
 
-    private static UnicodeTrie GetIndicShapingTrie() => new(IndicShapingTrie.Data);
+    private static UnicodeTrie GetIndicShapingTrie() => new(IndicShapingTrie.DeflatedData);
 
-    private static UnicodeTrie GetCombiningClassTrie() => new(CombiningClassTrie.Data);
+    private static UnicodeTrie GetCombiningClassTrie() => new(CombiningClassTrie.DeflatedData);
 }

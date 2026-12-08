@@ -45,6 +45,10 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- **`PinataLabs.Typography.Unicode.dll` is half the size.** The assembly stores its 13 Unicode property tries
+  compressed with deflate and decompresses each one the first time it is used. On net10.0 the assembly is 541 KB,
+  down from 1,089 KB. The first Unicode property lookup in a process takes about 4 ms more, most of it to start
+  zlib. The properties are the same for every code point.
 - **`new CodePoint(char)` accepts a lone surrogate.** It threw `ArgumentOutOfRangeException` for U+D800..U+DFFF, but
   `new CodePoint(int)` and `new CodePoint(uint)` accepted the same value. All three now accept it. A lone surrogate has
   the Unicode default properties: line break class `SG`, bidi class `L`, script `Unknown` and general category

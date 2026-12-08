@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text.RegularExpressions;
 using PinataLabs.Typography.Tests.Unicode;
@@ -925,7 +926,10 @@ public static partial class Generator
     {
         var stream = new MemoryStream();
 
-        trie.Save(stream);
+        using (var deflate = new DeflateStream(stream, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            trie.Save(deflate);
+        }
 
         using FileStream fileStream = GetStreamWriter($"{name}Trie.Generated.cs");
         using var writer = new StreamWriter(fileStream);
@@ -941,7 +945,7 @@ public static partial class Generator
         writer.WriteLine();
         writer.WriteLine($"internal static class {name}Trie");
         writer.WriteLine("{");
-        writer.WriteLine("    public static ReadOnlySpan<byte> Data => new byte[]");
+        writer.WriteLine("    public static ReadOnlySpan<byte> DeflatedData => new byte[]");
         writer.WriteLine("    {");
 
         stream.Position = 0;
