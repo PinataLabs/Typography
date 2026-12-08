@@ -24,11 +24,10 @@ TextOptions options = new(latin)
 FontRectangle size = TextMeasurer.MeasureSize("Hello 世界 😀", options);
 ```
 
-For each character, the library uses the first font in this order that has a glyph for it:
-
-1. The font of the run: `TextOptions.Font`, or the `Font` of the [`TextRun`](./rich-text.md) that
-   the character is in.
-2. Each family in `FallbackFontFamilies`, in list order.
+The library uses the font of the run for each character that it has a glyph for. The font of the
+run is `TextOptions.Font`, or the `Font` of the [`TextRun`](./rich-text.md) that the character is
+in. For the other characters, the library tries each family in `FallbackFontFamilies`, in list
+order.
 
 The library makes each fallback font at the same size and the same requested style as
 `TextOptions.Font`.
@@ -36,9 +35,43 @@ The library makes each fallback font at the same size and the same requested sty
 Each fallback font is shaped with its own metrics and its own OpenType tables, so a Japanese
 fallback font gets correct Japanese shaping inside Latin text.
 
-A base and its marks can come from different fonts. The main font can have a letter and lack an
-accent on it, for example. The library places the marks of such a cluster after every font has
-positioned its own glyphs:
+## One font for a grapheme cluster
+
+A [grapheme cluster](../unicode/code-points-and-graphemes.md) is what a reader sees as one
+character: a letter with its accents, an emoji sequence, or a conjunct of an Indic script. When the
+font of the run lacks a character of a grapheme cluster, the whole grapheme cluster goes to the
+first fallback font that has a glyph for each of its characters. The characters that the font of
+the run has go to that fallback font too. Browsers pick a font for a grapheme cluster in the same
+way.
+
+One font can then shape the grapheme cluster:
+
+- `❤️‍🔥` is a heart, a variation selector, a zero width joiner and a fire. A text font can have
+  the heart and lack the fire. The emoji font draws all four characters, so its glyph for the
+  sequence shows.
+- `x́` is a letter and a combining acute. If the font of the run has the acute and lacks the
+  letter, the fallback font draws the letter and the acute, and attaches the acute with its own
+  anchors.
+- A Devanagari conjunct stays in one font, so the font can use its half forms and ligatures.
+
+Invisible characters, such as the zero width joiner and the variation selectors, do not count. A
+fallback font can draw a grapheme cluster without a glyph for them.
+
+The font of the run keeps a grapheme cluster that one of its ligatures joins to a grapheme cluster
+that it draws whole. The missing characters of that grapheme cluster follow the rule of the next
+section.
+
+## When no font has the whole grapheme cluster
+
+Sometimes no fallback font has every character of the grapheme cluster. Then the library uses
+single characters. Each character that the font of the run lacks takes the first fallback font
+that has a glyph for it. The other characters stay in the font of the run. This also follows the
+browsers, which match the characters one at a time when no font has the whole grapheme cluster. A
+grapheme cluster in two fonts shows more of the text than a missing-glyph box does.
+
+A base and its marks then come from different fonts. The main font can have a letter and lack an
+accent on it, and the fallback font can have the accent and lack the letter. The library places
+the marks of such a cluster after every font has positioned its own glyphs:
 
 - A mark of the fallback font goes over or under the base of the main font, not after the base
   on the baseline.
@@ -67,7 +100,7 @@ public bool BeginGlyph(in FontRectangle bounds, in GlyphRendererParameters param
 ## Choose fallback fonts
 
 - Put the font that covers the most missing characters first. The library checks the list in
-  order for each character.
+  order for each grapheme cluster.
 - Prefer fonts that are made to work together, such as the Noto family. Their sizes and baselines
   match, so the mixed text looks even.
 - For emoji, use a color font such as Twemoji or Noto Color Emoji with COLR glyphs. See

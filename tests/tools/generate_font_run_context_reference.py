@@ -43,14 +43,15 @@ applies only if the characters of a grapheme cluster are in one buffer:
   grapheme cluster only after another emoji (UAX #29, rule GB11). So the ZWJ is in the grapheme cluster of a, and
   takes the font of the text with a, which hides it with its space glyph, while the fallback font draws the emoji.
 
-A default-ignorable character takes the font of the rest of its grapheme cluster: the fallback font when another
-character of the grapheme cluster takes it, also when the font of the text has the default-ignorable character, and
-else the font of the text, which hides it when it lacks it. Any other character takes the first font that has it.
+A grapheme cluster takes the fallback font when the font of the text lacks one of its characters, other than a
+default-ignorable one, as a caller that takes a font for each grapheme cluster gives it (issue #216). So a
+default-ignorable character takes the font of the rest of its grapheme cluster, also when the font of the text has it,
+and the font of the text hides one that it lacks.
 
-* MarkOrientation, in vertical mixed text: the fallback font moves U+5B58 up after the acute. The acute after U+5B57
-  is sideways on its own, but it takes the upright orientation of its grapheme cluster, so the run of the fallback font
-  that starts at it is one upright run with U+5B58. The vertical rows give the offset of each glyph from its vertical
-  origin.
+* MarkOrientation, in vertical mixed text: the fallback font moves U+5B58 up after the acute. The font of the text has
+  U+5B57 and lacks the acute after it, so the fallback font draws both. The acute is sideways on its own, but it takes
+  the upright orientation of its grapheme cluster, so the text is one upright run of the fallback font. The vertical
+  rows give the offset of each glyph from its vertical origin.
 * LigatureMark, in vertical mixed text: the font of the text ligates the upright U+4E00 and U+4E8C, two grapheme
   clusters, and moves the circumflex up after the ligature. The circumflex is sideways on its own, but it takes
   the upright orientation of the grapheme cluster of U+4E8C, which the ligature joins to that of U+4E00, so the text
@@ -192,17 +193,14 @@ def graphemes(code_points):
 
 
 def font_runs(code_points):
-    """Splits the text into runs of the characters that one font draws: the font of the text if it has the character,
-    or else the fallback font. A default-ignorable character takes the font of the rest of its grapheme cluster, as a
-    caller that takes a font for each grapheme cluster does: the fallback font when another character of its grapheme
-    cluster takes it, whether the font of the text has it or not, and else the font of the text. Gives the start, the
-    end and the font of each run."""
+    """Splits the text into runs of the grapheme clusters that one font draws, as a caller that takes a font for each
+    grapheme cluster does: the font of the text if it has each character of the grapheme cluster, other than the
+    default-ignorable ones, or else the fallback font. Gives the start, the end and the font of each run."""
     grapheme = graphemes(code_points)
     missing = {grapheme[i] for i, c in enumerate(code_points) if c not in PRIMARY and c not in IGNORABLE}
     runs = []
-    for i, code_point in enumerate(code_points):
-        primary = grapheme[i] not in missing if code_point in IGNORABLE else code_point in PRIMARY
-        font = "primary" if primary else "fallback"
+    for i in range(len(code_points)):
+        font = "fallback" if grapheme[i] in missing else "primary"
         if runs and runs[-1][2] == font:
             runs[-1][1] = i + 1
         else:

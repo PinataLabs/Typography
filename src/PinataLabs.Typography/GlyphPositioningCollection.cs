@@ -55,6 +55,13 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <inheritdoc />
     public bool AreRunOrientationsResolved { get; private set; } = true;
 
+    /// <summary>
+    /// Gets a value indicating whether a pass of <see cref="FallbackUnit.Character"/> can draw more of the text: a
+    /// fallback font did not take a grapheme cluster whole, and has a glyph for one of its missing characters or shares
+    /// a cluster of it with the font of the text.
+    /// </summary>
+    public bool NeedsCharacterFallback { get; private set; }
+
     /// <inheritdoc />
     public GlyphShapingData this[int index]
     {
@@ -191,20 +198,215 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
-    /// Replaces the glyphs that no font so far has with the glyphs that a fallback font gives the same character. The font
-    /// of the text decided which glyphs the text has and in what order, so the new glyphs take the place of the glyphs
-    /// they replace, wherever the shaper of that font put them. A default-ignorable character of a grapheme cluster with a
+    /// Gets the grapheme clusters that have a glyph that needs a fallback font.
+    /// </summary>
+    /// <returns>The indices of the grapheme clusters in the text.</returns>
+    public HashSet<int> GetUnresolvedGraphemes() => this.GetUnresolvedGraphemes(null);
+
+    /// <summary>
+    /// Replaces glyphs that no font so far has with the glyphs of a fallback font.
+    /// </summary>
+    /// <param name="font">The fallback font.</param>
+    /// <param name="collection">The glyphs of the whole text, shaped with the fallback font.</param>
+    /// <param name="unit">What the fallback font replaces.</param>
+    /// <returns><see langword="true"/> if no glyph needs a fallback font any more; otherwise <see langword="false"/>.</returns>
+    public bool TryUpdate(Font font, GlyphSubstitutionCollection collection, FallbackUnit unit)
+    {
+        this.AreRunOrientationsResolved &= collection.AreRunOrientationsResolved;
+        Dictionary<int, GlyphPositioningData[]> replacements = unit == FallbackUnit.GraphemeCluster
+            ? this.ReplaceClusters(font.FontMetrics, collection)
+            : this.ReplaceCharacters(font.FontMetrics, collection);
+
+        this.TakeLigatureProperties(replacements);
+
+        List<GlyphPositioningData> updated = new(this.glyphs.Count);
+        for (int i = 0; i < this.glyphs.Count; i++)
+        {
+            if (replacements.TryGetValue(i, out GlyphPositioningData[]? replacement))
+            {
+                updated.AddRange(replacement);
+            }
+            else
+            {
+                updated.Add(this.glyphs[i]);
+            }
+        }
+
+        this.glyphs.Clear();
+        this.glyphs.AddRange(updated);
+        this.TakeRunOrientations(replacements);
+        return !this.glyphs.Exists(IsUnresolved);
+    }
+
+    /// <summary>
+    /// Plans the glyphs that replace each grapheme cluster with a missing glyph that the fallback font draws whole, as a
+    /// caller of HarfBuzz shapes the grapheme cluster in a buffer of that font. The characters that the font of the text
+    /// has take the fallback font too. The glyphs of the fallback font keep their order and their offsets, and take the
+    /// place of the first glyph that they replace. A ligature or a reordering of either font joins grapheme clusters into
+    /// one span, which the fallback font takes whole or not at all. A span with a grapheme cluster that has no missing
+    /// glyph waits for the pass of <see cref="FallbackUnit.Character"/>, as the font of the text draws that grapheme
+    /// cluster, and so does a span that the fallback font lacks a glyph of.
+    /// </summary>
+    /// <param name="fontMetrics">The fallback font.</param>
+    /// <param name="collection">The glyphs of the whole text, shaped with the fallback font.</param>
+    /// <returns>The glyphs that replace each glyph, by index. An empty array removes the glyph.</returns>
+    private Dictionary<int, GlyphPositioningData[]> ReplaceClusters(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
+    {
+        int[] spans = GetJoinedSpans(this, collection);
+        HashSet<int> unresolved = this.GetUnresolvedGraphemes(null);
+        HashSet<int> missingOffsets = [];
+        Dictionary<int, GlyphPositioningData> places = [];
+        HashSet<int> kept = [];
+        for (int i = 0; i < spans.Length; i++)
+        {
+            // A grapheme cluster without a glyph of its own is in a ligature of the font of the text.
+            if (!unresolved.Contains(i))
+            {
+                kept.Add(spans[i]);
+            }
+        }
+
+        foreach (GlyphPositioningData glyph in this.glyphs)
+        {
+            if (unresolved.Contains(glyph.Data.Grapheme))
+            {
+                places.TryAdd(spans[glyph.Data.Grapheme], glyph);
+            }
+
+            if (IsUnresolved(glyph))
+            {
+                missingOffsets.Add(glyph.Data.SourceOffset);
+            }
+        }
+
+        Dictionary<int, List<GlyphPositioningData>> fallback = [];
+        HashSet<int> lacking = [];
+        HashSet<int> drawn = [];
+        for (int i = 0; i < collection.Count; i++)
+        {
+            GlyphShapingData shape = collection.GetGlyphShapingData(i, out int offset);
+            int span = spans[shape.Grapheme];
+            if (!places.TryGetValue(span, out GlyphPositioningData? place))
+            {
+                continue;
+            }
+
+            if (kept.Contains(span))
+            {
+                this.NeedsCharacterFallback = true;
+            }
+            else if (this.TryCreateGlyph(fontMetrics, shape, offset, place.PointSize, shape.IsDecomposed, out GlyphPositioningData? glyph))
+            {
+                if (!fallback.TryGetValue(span, out List<GlyphPositioningData>? glyphs))
+                {
+                    fallback.Add(span, glyphs = []);
+                }
+
+                glyphs.Add(glyph);
+                if (missingOffsets.Contains(shape.SourceOffset))
+                {
+                    drawn.Add(span);
+                }
+            }
+            else
+            {
+                lacking.Add(span);
+            }
+        }
+
+        // The pass of each character draws no more of a span that the fallback font has no missing character of.
+        this.NeedsCharacterFallback |= lacking.Overlaps(drawn);
+        Dictionary<int, GlyphPositioningData[]> replacements = [];
+        HashSet<int> placed = [];
+        for (int i = 0; i < this.glyphs.Count; i++)
+        {
+            int span = spans[this.glyphs[i].Data.Grapheme];
+            if (!lacking.Contains(span) && fallback.TryGetValue(span, out List<GlyphPositioningData>? glyphs))
+            {
+                replacements.Add(i, placed.Add(span) ? [.. glyphs] : []);
+            }
+        }
+
+        return replacements;
+    }
+
+    /// <summary>
+    /// Gives each grapheme cluster the span that it is in, as the index of the first grapheme cluster of the span. A
+    /// cluster of either collection joins the grapheme clusters of its glyphs, and those before the next cluster, which
+    /// have no glyph of their own when a ligature took their characters.
+    /// </summary>
+    private static int[] GetJoinedSpans(IGlyphShapingCollection glyphs, IGlyphShapingCollection fallback)
+    {
+        int count = 0;
+        foreach (IGlyphShapingCollection collection in (ReadOnlySpan<IGlyphShapingCollection>)[glyphs, fallback])
+        {
+            for (int i = 0; i < collection.Count; i++)
+            {
+                count = Math.Max(count, collection[i].Grapheme + 1);
+            }
+        }
+
+        int[] spans = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            spans[i] = i;
+        }
+
+        foreach (IGlyphShapingCollection collection in (ReadOnlySpan<IGlyphShapingCollection>)[glyphs, fallback])
+        {
+            SortedDictionary<int, (int First, int Last)> clusters = [];
+            for (int i = 0; i < collection.Count; i++)
+            {
+                GlyphShapingData data = collection[i];
+                clusters[data.Cluster] = clusters.TryGetValue(data.Cluster, out (int First, int Last) range)
+                    ? (Math.Min(range.First, data.Grapheme), Math.Max(range.Last, data.Grapheme))
+                    : (data.Grapheme, data.Grapheme);
+            }
+
+            int first = 0;
+            int last = -1;
+            foreach ((int First, int Last) range in clusters.Values)
+            {
+                Join(spans, first, Math.Max(last, range.First - 1));
+                (first, last) = range;
+            }
+
+            // The last cluster has the rest of the text.
+            Join(spans, first, count - 1);
+        }
+
+        // A grapheme cluster that follows a joined one is in the span of that one.
+        for (int i = 1; i < count; i++)
+        {
+            spans[i] = spans[spans[i]];
+        }
+
+        return spans;
+
+        static void Join(int[] spans, int first, int last)
+        {
+            for (int i = first + 1; i <= last; i++)
+            {
+                spans[i] = Math.Min(spans[i], i - 1);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Plans the glyphs that replace the glyphs that no font so far has with the glyphs that a fallback font gives the
+    /// same character, for a grapheme cluster that no fallback font draws whole. The font of the text decided which
+    /// glyphs the text has and in what order, so the new glyphs take the place of the glyphs they replace, wherever the
+    /// shaper of that font put them. A default-ignorable character of a grapheme cluster with a
     /// missing glyph takes the fallback font once the fallback font draws the rest of the grapheme cluster, as a caller of
     /// HarfBuzz shapes the grapheme cluster in a buffer of that font, also when the font of the text has the character.
     /// When the fallback font lacks it too, it takes the .notdef of the fallback font, which
     /// <see cref="HideDefaultIgnorables"/> hides, or leaves out when the fallback font has no U+0020.
     /// </summary>
-    /// <param name="font">The fallback font.</param>
+    /// <param name="fontMetrics">The fallback font.</param>
     /// <param name="collection">The glyphs of the whole text, shaped with the fallback font.</param>
-    /// <returns><see langword="true"/> if no glyph needs a fallback font any more; otherwise <see langword="false"/>.</returns>
-    public bool TryUpdate(Font font, GlyphSubstitutionCollection collection)
+    /// <returns>The glyphs that replace each glyph, by index. An empty array removes the glyph.</returns>
+    private Dictionary<int, GlyphPositioningData[]> ReplaceCharacters(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
     {
-        this.AreRunOrientationsResolved &= collection.AreRunOrientationsResolved;
         Dictionary<int, Character> characters = [];
         HashSet<int> graphemes = this.GetUnresolvedGraphemes(null);
         for (int i = 0; i < this.glyphs.Count; i++)
@@ -241,7 +443,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             }
             else
             {
-                this.ReplaceCharacter(font.FontMetrics, character, replacements);
+                this.ReplaceCharacter(fontMetrics, character, replacements);
             }
         }
 
@@ -249,7 +451,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         foreach (Character character in ignorables)
         {
             if (!unreplaced.Contains(this.glyphs[character.Indices[0]].Data.Grapheme)
-                && this.TryCreateGlyphs(font.FontMetrics, character.Fallback, this.glyphs[character.Indices[0]], out GlyphPositioningData[] glyphs))
+                && this.TryCreateGlyphs(fontMetrics, character.Fallback, this.glyphs[character.Indices[0]], out GlyphPositioningData[] glyphs))
             {
                 replacements.Add(character.Indices[0], glyphs);
                 for (int i = 1; i < character.Indices.Count; i++)
@@ -259,25 +461,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             }
         }
 
-        this.TakeLigatureProperties(replacements);
-
-        List<GlyphPositioningData> updated = new(this.glyphs.Count);
-        for (int i = 0; i < this.glyphs.Count; i++)
-        {
-            if (replacements.TryGetValue(i, out GlyphPositioningData[]? replacement))
-            {
-                updated.AddRange(replacement);
-            }
-            else
-            {
-                updated.Add(this.glyphs[i]);
-            }
-        }
-
-        this.glyphs.Clear();
-        this.glyphs.AddRange(updated);
-        this.TakeRunOrientations(replacements);
-        return !this.glyphs.Exists(IsUnresolved);
+        return replacements;
     }
 
     // The orientation of a Tr glyph depends on whether its font has a vert form, so a mark that a fallback font draws can
@@ -459,53 +643,81 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <returns><see langword="false"/> if the fallback font lacks one of the glyphs too, other than a default-ignorable one.</returns>
     private bool TryCreateGlyphs(FontMetrics fontMetrics, List<GlyphShapingData> shapes, GlyphPositioningData place, out GlyphPositioningData[] glyphs)
     {
-        LayoutMode layoutMode = this.TextOptions.LayoutMode;
-        ColorFontSupport colorFontSupport = this.TextOptions.ColorFontSupport;
         glyphs = new GlyphPositioningData[shapes.Count];
         for (int i = 0; i < shapes.Count; i++)
         {
-            GlyphShapingData shape = shapes[i];
-            ushort id = shape.GlyphId;
-            CodePoint codePoint = shape.CodePoint;
-
-            // Perform a semi-deep clone (FontMetrics is not cloned) so we can continue to
-            // cache the original in the font metrics and only update our collection.
-            List<GlyphMetrics> metrics = [];
-            TextAttributes textAttributes = shape.TextRun.TextAttributes;
-            TextDecorations textDecorations = shape.TextRun.TextDecorations;
-            foreach (GlyphMetrics gm in fontMetrics.GetGlyphMetrics(codePoint, id, textAttributes, textDecorations, layoutMode, colorFontSupport, shape.HasVerticalForm))
-            {
-                // A default-ignorable glyph takes the .notdef, which is hidden once the fonts have positioned the glyphs.
-                if (gm.GlyphType == GlyphType.Fallback && !CodePoint.IsControl(codePoint) && !shape.IsDefaultIgnorable)
-                {
-                    return false;
-                }
-
-                metrics.Add(gm.CloneForRendering(shape.TextRun, codePoint));
-            }
-
-            bool isVertical = AdvancedTypographicUtils.IsVerticalGlyph(codePoint, layoutMode, shape.HasVerticalForm);
-            SpaceFallback.SetAdvance(metrics, shape, fontMetrics, this.TextOptions, isVertical);
-            int maxAdvancedWidth = 0;
-            int maxAdvancedHeight = 0;
-            for (int k = 0; k < metrics.Count; k++)
-            {
-                maxAdvancedWidth = Math.Max(maxAdvancedWidth, metrics[k].AdvanceWidth);
-                maxAdvancedHeight = Math.Max(maxAdvancedHeight, metrics[k].AdvanceHeight);
-            }
-
             // The glyphs at an offset each take an advance only when one of them is decomposed. So a new glyph keeps that
-            // of the glyph whose place it takes, which a shaper may have put at the offset of another glyph. As for a glyph
-            // of the font, its bounds hold the advance along the line only, which positioning changes.
-            GlyphShapingData data = new(shape, true)
+            // of the glyph whose place it takes, which a shaper may have put at the offset of another glyph.
+            bool isDecomposed = shapes[i].IsDecomposed || place.Data.IsDecomposed;
+            if (!this.TryCreateGlyph(fontMetrics, shapes[i], place.Offset, place.PointSize, isDecomposed, out GlyphPositioningData? glyph))
             {
-                Bounds = isVertical ? new(0, 0, 0, maxAdvancedHeight) : new(0, 0, maxAdvancedWidth, 0),
-                IsDecomposed = shape.IsDecomposed || place.Data.IsDecomposed,
-            };
+                return false;
+            }
 
-            glyphs[i] = new(place.Offset, data, place.PointSize, metrics.ToArray());
+            glyphs[i] = glyph;
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// Makes a glyph of a fallback font.
+    /// </summary>
+    /// <param name="fontMetrics">The fallback font.</param>
+    /// <param name="shape">The glyph of the fallback font.</param>
+    /// <param name="offset">The zero-based index within the input codepoint collection that the glyph is at.</param>
+    /// <param name="pointSize">The font size of the glyph.</param>
+    /// <param name="isDecomposed">Whether the glyphs at the offset each take an advance.</param>
+    /// <param name="glyph">The new glyph.</param>
+    /// <returns><see langword="false"/> if the fallback font lacks the glyph, other than a default-ignorable one.</returns>
+    private bool TryCreateGlyph(
+        FontMetrics fontMetrics,
+        GlyphShapingData shape,
+        int offset,
+        float pointSize,
+        bool isDecomposed,
+        [NotNullWhen(true)] out GlyphPositioningData? glyph)
+    {
+        LayoutMode layoutMode = this.TextOptions.LayoutMode;
+        ColorFontSupport colorFontSupport = this.TextOptions.ColorFontSupport;
+        ushort id = shape.GlyphId;
+        CodePoint codePoint = shape.CodePoint;
+        glyph = null;
+
+        // Perform a semi-deep clone (FontMetrics is not cloned) so we can continue to
+        // cache the original in the font metrics and only update our collection.
+        List<GlyphMetrics> metrics = [];
+        TextAttributes textAttributes = shape.TextRun.TextAttributes;
+        TextDecorations textDecorations = shape.TextRun.TextDecorations;
+        foreach (GlyphMetrics gm in fontMetrics.GetGlyphMetrics(codePoint, id, textAttributes, textDecorations, layoutMode, colorFontSupport, shape.HasVerticalForm))
+        {
+            // A default-ignorable glyph takes the .notdef, which is hidden once the fonts have positioned the glyphs.
+            if (gm.GlyphType == GlyphType.Fallback && !CodePoint.IsControl(codePoint) && !shape.IsDefaultIgnorable)
+            {
+                return false;
+            }
+
+            metrics.Add(gm.CloneForRendering(shape.TextRun, codePoint));
+        }
+
+        bool isVertical = AdvancedTypographicUtils.IsVerticalGlyph(codePoint, layoutMode, shape.HasVerticalForm);
+        SpaceFallback.SetAdvance(metrics, shape, fontMetrics, this.TextOptions, isVertical);
+        int maxAdvancedWidth = 0;
+        int maxAdvancedHeight = 0;
+        for (int k = 0; k < metrics.Count; k++)
+        {
+            maxAdvancedWidth = Math.Max(maxAdvancedWidth, metrics[k].AdvanceWidth);
+            maxAdvancedHeight = Math.Max(maxAdvancedHeight, metrics[k].AdvanceHeight);
+        }
+
+        // As for a glyph of the font, its bounds hold the advance along the line only, which positioning changes.
+        GlyphShapingData data = new(shape, true)
+        {
+            Bounds = isVertical ? new(0, 0, 0, maxAdvancedHeight) : new(0, 0, maxAdvancedWidth, 0),
+            IsDecomposed = isDecomposed,
+        };
+
+        glyph = new(offset, data, pointSize, metrics.ToArray());
         return true;
     }
 
