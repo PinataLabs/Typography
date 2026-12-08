@@ -4,16 +4,11 @@ PinataLabs.Typography.ColorFontSupport.MicrosoftColrFormat = 1 -> PinataLabs.Typ
 PinataLabs.Typography.ColorFontSupport.None = 0 -> PinataLabs.Typography.ColorFontSupport
 PinataLabs.Typography.Font
 PinataLabs.Typography.Font.Family.get -> PinataLabs.Typography.FontFamily
-PinataLabs.Typography.Font.Font(PinataLabs.Typography.Font! prototype, PinataLabs.Typography.FontStyle style) -> void
-PinataLabs.Typography.Font.Font(PinataLabs.Typography.Font! prototype, float size) -> void
-PinataLabs.Typography.Font.Font(PinataLabs.Typography.Font! prototype, float size, PinataLabs.Typography.FontStyle style) -> void
-PinataLabs.Typography.Font.Font(PinataLabs.Typography.FontFamily family, float size) -> void
-PinataLabs.Typography.Font.Font(PinataLabs.Typography.FontFamily family, float size, PinataLabs.Typography.FontStyle style) -> void
+PinataLabs.Typography.Font.Font(PinataLabs.Typography.FontFamily family, float size, PinataLabs.Typography.FontStyle style = default(PinataLabs.Typography.FontStyle), params System.ReadOnlySpan<PinataLabs.Typography.FontVariation> variations) -> void
 PinataLabs.Typography.Font.FontMetrics.get -> PinataLabs.Typography.FontMetrics!
-PinataLabs.Typography.Font.IsBold.get -> bool
-PinataLabs.Typography.Font.IsItalic.get -> bool
 PinataLabs.Typography.Font.Name.get -> string!
 PinataLabs.Typography.Font.Size.get -> float
+PinataLabs.Typography.Font.Style.get -> PinataLabs.Typography.FontStyle
 PinataLabs.Typography.Font.TryGetGlyphs(PinataLabs.Typography.Unicode.CodePoint codePoint, PinataLabs.Typography.ColorFontSupport support, out System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.Glyph>? glyphs) -> bool
 PinataLabs.Typography.Font.TryGetGlyphs(PinataLabs.Typography.Unicode.CodePoint codePoint, PinataLabs.Typography.TextAttributes textAttributes, PinataLabs.Typography.ColorFontSupport support, out System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.Glyph>? glyphs) -> bool
 PinataLabs.Typography.Font.TryGetGlyphs(PinataLabs.Typography.Unicode.CodePoint codePoint, PinataLabs.Typography.TextAttributes textAttributes, PinataLabs.Typography.LayoutMode layoutMode, PinataLabs.Typography.ColorFontSupport support, out System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.Glyph>? glyphs) -> bool
@@ -21,6 +16,17 @@ PinataLabs.Typography.Font.TryGetGlyphs(PinataLabs.Typography.Unicode.CodePoint 
 PinataLabs.Typography.Font.TryGetGlyphs(PinataLabs.Typography.Unicode.CodePoint codePoint, out System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.Glyph>? glyphs) -> bool
 PinataLabs.Typography.Font.TryGetKerningOffset(PinataLabs.Typography.Glyph previous, PinataLabs.Typography.Glyph current, float dpi, out System.Numerics.Vector2 vector) -> bool
 PinataLabs.Typography.Font.TryGetPath(out string? path) -> bool
+PinataLabs.Typography.Font.Variations.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.FontVariation>!
+PinataLabs.Typography.Font.WithSize(float size) -> PinataLabs.Typography.Font!
+PinataLabs.Typography.Font.WithStyle(PinataLabs.Typography.FontStyle style) -> PinataLabs.Typography.Font!
+PinataLabs.Typography.Font.WithVariations(params System.ReadOnlySpan<PinataLabs.Typography.FontVariation> variations) -> PinataLabs.Typography.Font!
+PinataLabs.Typography.FontBoundingBox
+PinataLabs.Typography.FontBoundingBox.FontBoundingBox() -> void
+PinataLabs.Typography.FontBoundingBox.FontBoundingBox(short xMin, short yMin, short xMax, short yMax) -> void
+PinataLabs.Typography.FontBoundingBox.XMax.get -> short
+PinataLabs.Typography.FontBoundingBox.XMin.get -> short
+PinataLabs.Typography.FontBoundingBox.YMax.get -> short
+PinataLabs.Typography.FontBoundingBox.YMin.get -> short
 PinataLabs.Typography.FontCollection
 PinataLabs.Typography.FontCollection.Add(System.IO.Stream! stream) -> PinataLabs.Typography.FontFamily
 PinataLabs.Typography.FontCollection.Add(System.IO.Stream! stream, System.Globalization.CultureInfo! culture) -> PinataLabs.Typography.FontFamily
@@ -54,18 +60,55 @@ PinataLabs.Typography.FontDescription.FontNameInvariantCulture.get -> string!
 PinataLabs.Typography.FontDescription.FontSubFamilyName(System.Globalization.CultureInfo! culture) -> string!
 PinataLabs.Typography.FontDescription.FontSubFamilyNameInvariantCulture.get -> string!
 PinataLabs.Typography.FontDescription.GetNameById(System.Globalization.CultureInfo! culture, PinataLabs.Typography.WellKnownIds.KnownNameIds nameId) -> string!
-PinataLabs.Typography.FontDescription.Style.get -> PinataLabs.Typography.FontStyle
+PinataLabs.Typography.FontDescription.LegacyFontFamily(System.Globalization.CultureInfo! culture) -> string!
+PinataLabs.Typography.FontDescription.StyleRange.get -> PinataLabs.Typography.FontStyleRange!
+PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.AllCap = 65536 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.FixedPitch = 1 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.ForceBold = 262144 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.Italic = 64 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.None = 0 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.Nonsymbolic = 32 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.Script = 8 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.Serif = 2 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.SmallCap = 131072 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorFlags.Symbolic = 4 -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorMetrics
+PinataLabs.Typography.FontDescriptorMetrics.Ascent.get -> short
+PinataLabs.Typography.FontDescriptorMetrics.AscentSource.get -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.FontDescriptorMetrics.BoundingBox.get -> PinataLabs.Typography.FontBoundingBox
+PinataLabs.Typography.FontDescriptorMetrics.BoundingBoxSource.get -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.FontDescriptorMetrics.CapHeight.get -> short
+PinataLabs.Typography.FontDescriptorMetrics.CapHeightSource.get -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.FontDescriptorMetrics.Descent.get -> short
+PinataLabs.Typography.FontDescriptorMetrics.DescentSource.get -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.FontDescriptorMetrics.Flags.get -> PinataLabs.Typography.FontDescriptorFlags
+PinataLabs.Typography.FontDescriptorMetrics.ItalicAngle.get -> float
+PinataLabs.Typography.FontDescriptorMetrics.ItalicAngleSource.get -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.FontDescriptorMetrics.XHeight.get -> short
+PinataLabs.Typography.FontDescriptorMetrics.XHeightSource.get -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.FontEmbeddingPermissions
+PinataLabs.Typography.FontEmbeddingPermissions.BitmapEmbeddingOnly.get -> bool
+PinataLabs.Typography.FontEmbeddingPermissions.FontEmbeddingPermissions() -> void
+PinataLabs.Typography.FontEmbeddingPermissions.FsType.get -> ushort
+PinataLabs.Typography.FontEmbeddingPermissions.IsStated.get -> bool
+PinataLabs.Typography.FontEmbeddingPermissions.NoSubsetting.get -> bool
+PinataLabs.Typography.FontEmbeddingPermissions.Usage.get -> PinataLabs.Typography.FontEmbeddingUsage
+PinataLabs.Typography.FontEmbeddingUsage
+PinataLabs.Typography.FontEmbeddingUsage.Editable = 3 -> PinataLabs.Typography.FontEmbeddingUsage
+PinataLabs.Typography.FontEmbeddingUsage.Installable = 0 -> PinataLabs.Typography.FontEmbeddingUsage
+PinataLabs.Typography.FontEmbeddingUsage.PreviewAndPrint = 2 -> PinataLabs.Typography.FontEmbeddingUsage
+PinataLabs.Typography.FontEmbeddingUsage.Restricted = 1 -> PinataLabs.Typography.FontEmbeddingUsage
 PinataLabs.Typography.FontException
 PinataLabs.Typography.FontException.FontException(string! message) -> void
 PinataLabs.Typography.FontFamily
-PinataLabs.Typography.FontFamily.CreateFont(float size) -> PinataLabs.Typography.Font!
-PinataLabs.Typography.FontFamily.CreateFont(float size, PinataLabs.Typography.FontStyle style) -> PinataLabs.Typography.Font!
+PinataLabs.Typography.FontFamily.CreateFont(float size, PinataLabs.Typography.FontStyle style = default(PinataLabs.Typography.FontStyle), params System.ReadOnlySpan<PinataLabs.Typography.FontVariation> variations) -> PinataLabs.Typography.Font!
 PinataLabs.Typography.FontFamily.Culture.get -> System.Globalization.CultureInfo!
 PinataLabs.Typography.FontFamily.Equals(PinataLabs.Typography.FontFamily other) -> bool
+PinataLabs.Typography.FontFamily.Faces.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.FontMetrics!>!
 PinataLabs.Typography.FontFamily.FontFamily() -> void
-PinataLabs.Typography.FontFamily.GetAvailableStyles() -> System.Collections.Generic.IEnumerable<PinataLabs.Typography.FontStyle>!
+PinataLabs.Typography.FontFamily.MatchFace(PinataLabs.Typography.FontStyle style) -> PinataLabs.Typography.FontMetrics!
 PinataLabs.Typography.FontFamily.Name.get -> string!
-PinataLabs.Typography.FontFamily.TryGetMetrics(PinataLabs.Typography.FontStyle style, out PinataLabs.Typography.FontMetrics? metrics) -> bool
 PinataLabs.Typography.FontFamily.TryGetPaths(out System.Collections.Generic.IEnumerable<string!>! paths) -> bool
 PinataLabs.Typography.FontFamilyNotFoundException
 PinataLabs.Typography.FontFamilyNotFoundException.FontFamily.get -> string!
@@ -73,6 +116,37 @@ PinataLabs.Typography.FontFamilyNotFoundException.FontFamilyNotFoundException(st
 PinataLabs.Typography.FontFamilyNotFoundException.FontFamilyNotFoundException(string! family, System.Collections.Generic.IReadOnlyCollection<string!>! searchDirectories) -> void
 PinataLabs.Typography.FontFamilyNotFoundException.SearchDirectories.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 PinataLabs.Typography.FontMetrics
+PinataLabs.Typography.FontNamedInstance
+PinataLabs.Typography.FontNamedInstance.Name(System.Globalization.CultureInfo! culture) -> string!
+PinataLabs.Typography.FontNamedInstance.Variations.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.FontVariation>!
+PinataLabs.Typography.FontProgram
+PinataLabs.Typography.FontProgram.FontMatrix.get -> System.Numerics.Matrix3x2
+PinataLabs.Typography.FontProgram.Format.get -> PinataLabs.Typography.FontProgramFormat
+PinataLabs.Typography.FontProgram.GetGlyphName(ushort glyphId) -> string?
+PinataLabs.Typography.FontProgram.GlyphCount.get -> int
+PinataLabs.Typography.FontProgram.IsCidKeyed.get -> bool
+PinataLabs.Typography.FontProgram.MalformedOptionalTables.get -> PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.FontProgram.MissingOptionalTables.get -> PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.FontProgram.PaintType.get -> PinataLabs.Typography.GlyphPaintType
+PinataLabs.Typography.FontProgram.RetainedByteCount.get -> long
+PinataLabs.Typography.FontProgram.StrokeWidth.get -> float
+PinataLabs.Typography.FontProgram.TryGetAdvanceWidth(ushort glyphId, out float advanceWidth) -> bool
+PinataLabs.Typography.FontProgram.TryGetBuiltInEncoding(System.Span<ushort> glyphIds) -> bool
+PinataLabs.Typography.FontProgram.TryGetGlyphId(System.ReadOnlySpan<char> glyphName, out ushort glyphId) -> bool
+PinataLabs.Typography.FontProgram.TryGetGlyphIdForCid(int cid, out ushort glyphId) -> bool
+PinataLabs.Typography.FontProgram.TryGetGlyphIdFromCmap(ushort platformId, ushort encodingId, int code, out ushort glyphId) -> bool
+PinataLabs.Typography.FontProgram.TryWriteOutline<TSink>(ushort glyphId, ref TSink sink) -> bool
+PinataLabs.Typography.FontProgramFormat
+PinataLabs.Typography.FontProgramFormat.Cff = 1 -> PinataLabs.Typography.FontProgramFormat
+PinataLabs.Typography.FontProgramFormat.TrueType = 0 -> PinataLabs.Typography.FontProgramFormat
+PinataLabs.Typography.FontProgramFormat.Type1 = 2 -> PinataLabs.Typography.FontProgramFormat
+PinataLabs.Typography.FontProgramOptions
+PinataLabs.Typography.FontProgramOptions.FontProgramOptions() -> void
+PinataLabs.Typography.FontProgramOptions.MaxRetainedBytes.get -> long?
+PinataLabs.Typography.FontProgramOptions.MaxRetainedBytes.init -> void
+PinataLabs.Typography.FontProgramTooLargeException
+PinataLabs.Typography.FontProgramTooLargeException.MaxRetainedBytes.get -> long
+PinataLabs.Typography.FontProgramTooLargeException.RetainedByteCount.get -> long
 PinataLabs.Typography.FontRectangle
 PinataLabs.Typography.FontRectangle.Bottom.get -> float
 PinataLabs.Typography.FontRectangle.Contains(System.Numerics.Vector2 point) -> bool
@@ -99,11 +173,68 @@ PinataLabs.Typography.FontRectangle.Top.get -> float
 PinataLabs.Typography.FontRectangle.Width.get -> float
 PinataLabs.Typography.FontRectangle.X.get -> float
 PinataLabs.Typography.FontRectangle.Y.get -> float
+PinataLabs.Typography.FontSlope
+PinataLabs.Typography.FontSlope.Equals(PinataLabs.Typography.FontSlope other) -> bool
+PinataLabs.Typography.FontSlope.FontSlope() -> void
+PinataLabs.Typography.FontSlope.Kind.get -> PinataLabs.Typography.FontSlopeKind
+PinataLabs.Typography.FontSlope.ObliqueAngle.get -> float
+PinataLabs.Typography.FontSlopeKind
+PinataLabs.Typography.FontSlopeKind.Italic = 1 -> PinataLabs.Typography.FontSlopeKind
+PinataLabs.Typography.FontSlopeKind.Normal = 0 -> PinataLabs.Typography.FontSlopeKind
+PinataLabs.Typography.FontSlopeKind.Oblique = 2 -> PinataLabs.Typography.FontSlopeKind
 PinataLabs.Typography.FontStyle
-PinataLabs.Typography.FontStyle.Bold = 1 -> PinataLabs.Typography.FontStyle
-PinataLabs.Typography.FontStyle.BoldItalic = PinataLabs.Typography.FontStyle.Bold | PinataLabs.Typography.FontStyle.Italic -> PinataLabs.Typography.FontStyle
-PinataLabs.Typography.FontStyle.Italic = 2 -> PinataLabs.Typography.FontStyle
-PinataLabs.Typography.FontStyle.Regular = 0 -> PinataLabs.Typography.FontStyle
+PinataLabs.Typography.FontStyle.Equals(PinataLabs.Typography.FontStyle other) -> bool
+PinataLabs.Typography.FontStyle.FontStyle() -> void
+PinataLabs.Typography.FontStyle.FontStyle(PinataLabs.Typography.FontWeight weight, PinataLabs.Typography.FontWidth width, PinataLabs.Typography.FontSlope slope) -> void
+PinataLabs.Typography.FontStyle.Slope.get -> PinataLabs.Typography.FontSlope
+PinataLabs.Typography.FontStyle.Weight.get -> PinataLabs.Typography.FontWeight
+PinataLabs.Typography.FontStyle.Width.get -> PinataLabs.Typography.FontWidth
+PinataLabs.Typography.FontStyle.WithSlope(PinataLabs.Typography.FontSlope slope) -> PinataLabs.Typography.FontStyle
+PinataLabs.Typography.FontStyle.WithWeight(PinataLabs.Typography.FontWeight weight) -> PinataLabs.Typography.FontStyle
+PinataLabs.Typography.FontStyle.WithWidth(PinataLabs.Typography.FontWidth width) -> PinataLabs.Typography.FontStyle
+PinataLabs.Typography.FontStyleRange
+PinataLabs.Typography.FontStyleRange.Contains(PinataLabs.Typography.FontStyle style) -> bool
+PinataLabs.Typography.FontStyleRange.HasItalic.get -> bool
+PinataLabs.Typography.FontStyleRange.HasNormal.get -> bool
+PinataLabs.Typography.FontStyleRange.HasOblique.get -> bool
+PinataLabs.Typography.FontStyleRange.MaxObliqueAngle.get -> float
+PinataLabs.Typography.FontStyleRange.MaxWeight.get -> PinataLabs.Typography.FontWeight
+PinataLabs.Typography.FontStyleRange.MaxWidth.get -> PinataLabs.Typography.FontWidth
+PinataLabs.Typography.FontStyleRange.MinObliqueAngle.get -> float
+PinataLabs.Typography.FontStyleRange.MinWeight.get -> PinataLabs.Typography.FontWeight
+PinataLabs.Typography.FontStyleRange.MinWidth.get -> PinataLabs.Typography.FontWidth
+PinataLabs.Typography.FontSubsetOptions
+PinataLabs.Typography.FontSubsetOptions.FontSubsetOptions() -> void
+PinataLabs.Typography.FontSubsetOptions.ProgramOptions.get -> PinataLabs.Typography.FontProgramOptions?
+PinataLabs.Typography.FontSubsetOptions.ProgramOptions.init -> void
+PinataLabs.Typography.FontSubsetOptions.Tables.get -> System.Collections.Generic.IReadOnlyCollection<string!>?
+PinataLabs.Typography.FontSubsetOptions.Tables.init -> void
+PinataLabs.Typography.FontSubsetter
+PinataLabs.Typography.FontVariation
+PinataLabs.Typography.FontVariation.Axis.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag
+PinataLabs.Typography.FontVariation.Equals(PinataLabs.Typography.FontVariation other) -> bool
+PinataLabs.Typography.FontVariation.FontVariation() -> void
+PinataLabs.Typography.FontVariation.FontVariation(PinataLabs.Typography.Tables.AdvancedTypographic.Tag axis, float value) -> void
+PinataLabs.Typography.FontVariation.Value.get -> float
+PinataLabs.Typography.FontVariationAxis
+PinataLabs.Typography.FontVariationAxis.DefaultValue.get -> float
+PinataLabs.Typography.FontVariationAxis.IsHidden.get -> bool
+PinataLabs.Typography.FontVariationAxis.MaxValue.get -> float
+PinataLabs.Typography.FontVariationAxis.MinValue.get -> float
+PinataLabs.Typography.FontVariationAxis.Name(System.Globalization.CultureInfo! culture) -> string!
+PinataLabs.Typography.FontVariationAxis.Tag.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag
+PinataLabs.Typography.FontWeight
+PinataLabs.Typography.FontWeight.CompareTo(PinataLabs.Typography.FontWeight other) -> int
+PinataLabs.Typography.FontWeight.Equals(PinataLabs.Typography.FontWeight other) -> bool
+PinataLabs.Typography.FontWeight.FontWeight() -> void
+PinataLabs.Typography.FontWeight.FontWeight(float value) -> void
+PinataLabs.Typography.FontWeight.Value.get -> float
+PinataLabs.Typography.FontWidth
+PinataLabs.Typography.FontWidth.CompareTo(PinataLabs.Typography.FontWidth other) -> int
+PinataLabs.Typography.FontWidth.Equals(PinataLabs.Typography.FontWidth other) -> bool
+PinataLabs.Typography.FontWidth.FontWidth() -> void
+PinataLabs.Typography.FontWidth.FontWidth(float percent) -> void
+PinataLabs.Typography.FontWidth.Percent.get -> float
 PinataLabs.Typography.Glyph
 PinataLabs.Typography.Glyph.BoundingBox(PinataLabs.Typography.GlyphLayoutMode mode, System.Numerics.Vector2 location, float dpi) -> PinataLabs.Typography.FontRectangle
 PinataLabs.Typography.Glyph.Glyph() -> void
@@ -125,16 +256,16 @@ PinataLabs.Typography.GlyphLayoutMode.Horizontal = 0 -> PinataLabs.Typography.Gl
 PinataLabs.Typography.GlyphLayoutMode.Vertical = 1 -> PinataLabs.Typography.GlyphLayoutMode
 PinataLabs.Typography.GlyphLayoutMode.VerticalRotated = 2 -> PinataLabs.Typography.GlyphLayoutMode
 PinataLabs.Typography.GlyphMetrics
-PinataLabs.Typography.GlyphMetrics.AdvanceHeight.get -> ushort
-PinataLabs.Typography.GlyphMetrics.AdvanceWidth.get -> ushort
-PinataLabs.Typography.GlyphMetrics.BottomSideBearing.get -> short
+PinataLabs.Typography.GlyphMetrics.AdvanceHeight.get -> int
+PinataLabs.Typography.GlyphMetrics.AdvanceWidth.get -> int
+PinataLabs.Typography.GlyphMetrics.BottomSideBearing.get -> int
 PinataLabs.Typography.GlyphMetrics.CodePoint.get -> PinataLabs.Typography.Unicode.CodePoint
 PinataLabs.Typography.GlyphMetrics.GlyphColor.get -> PinataLabs.Typography.GlyphColor?
 PinataLabs.Typography.GlyphMetrics.GlyphId.get -> ushort
 PinataLabs.Typography.GlyphMetrics.GlyphType.get -> PinataLabs.Typography.GlyphType
 PinataLabs.Typography.GlyphMetrics.Height.get -> float
 PinataLabs.Typography.GlyphMetrics.LeftSideBearing.get -> short
-PinataLabs.Typography.GlyphMetrics.RightSideBearing.get -> short
+PinataLabs.Typography.GlyphMetrics.RightSideBearing.get -> int
 PinataLabs.Typography.GlyphMetrics.ScaleFactor.get -> System.Numerics.Vector2
 PinataLabs.Typography.GlyphMetrics.TextAttributes.get -> PinataLabs.Typography.TextAttributes
 PinataLabs.Typography.GlyphMetrics.TextDecorations.get -> PinataLabs.Typography.TextDecorations
@@ -143,12 +274,14 @@ PinataLabs.Typography.GlyphMetrics.UnitsPerEm.get -> ushort
 PinataLabs.Typography.GlyphMetrics.Width.get -> float
 PinataLabs.Typography.GlyphMissingException
 PinataLabs.Typography.GlyphMissingException.GlyphMissingException(PinataLabs.Typography.Unicode.CodePoint codePoint) -> void
+PinataLabs.Typography.GlyphPaintType
+PinataLabs.Typography.GlyphPaintType.Filled = 0 -> PinataLabs.Typography.GlyphPaintType
+PinataLabs.Typography.GlyphPaintType.Stroked = 2 -> PinataLabs.Typography.GlyphPaintType
 PinataLabs.Typography.GlyphRendererParameters
 PinataLabs.Typography.GlyphRendererParameters.CodePoint.get -> PinataLabs.Typography.Unicode.CodePoint
 PinataLabs.Typography.GlyphRendererParameters.Dpi.get -> float
 PinataLabs.Typography.GlyphRendererParameters.Equals(PinataLabs.Typography.GlyphRendererParameters other) -> bool
-PinataLabs.Typography.GlyphRendererParameters.Font.get -> string!
-PinataLabs.Typography.GlyphRendererParameters.FontStyle.get -> PinataLabs.Typography.FontStyle
+PinataLabs.Typography.GlyphRendererParameters.FontMetrics.get -> PinataLabs.Typography.FontMetrics!
 PinataLabs.Typography.GlyphRendererParameters.GlyphColor.get -> PinataLabs.Typography.GlyphColor
 PinataLabs.Typography.GlyphRendererParameters.GlyphId.get -> ushort
 PinataLabs.Typography.GlyphRendererParameters.GlyphRendererParameters() -> void
@@ -194,6 +327,12 @@ PinataLabs.Typography.IFontCollection.AddCollection(string! path) -> System.Coll
 PinataLabs.Typography.IFontCollection.AddCollection(string! path, System.Globalization.CultureInfo! culture) -> System.Collections.Generic.IEnumerable<PinataLabs.Typography.FontFamily>!
 PinataLabs.Typography.IFontCollection.AddCollection(string! path, System.Globalization.CultureInfo! culture, out System.Collections.Generic.IEnumerable<PinataLabs.Typography.FontDescription!>! descriptions) -> System.Collections.Generic.IEnumerable<PinataLabs.Typography.FontFamily>!
 PinataLabs.Typography.IFontCollection.AddCollection(string! path, out System.Collections.Generic.IEnumerable<PinataLabs.Typography.FontDescription!>! descriptions) -> System.Collections.Generic.IEnumerable<PinataLabs.Typography.FontFamily>!
+PinataLabs.Typography.IGlyphOutlineSink
+PinataLabs.Typography.IGlyphOutlineSink.ClosePath() -> void
+PinataLabs.Typography.IGlyphOutlineSink.CubicBezierTo(System.Numerics.Vector2 control1, System.Numerics.Vector2 control2, System.Numerics.Vector2 point) -> void
+PinataLabs.Typography.IGlyphOutlineSink.LineTo(System.Numerics.Vector2 point) -> void
+PinataLabs.Typography.IGlyphOutlineSink.MoveTo(System.Numerics.Vector2 point) -> void
+PinataLabs.Typography.IGlyphOutlineSink.QuadraticBezierTo(System.Numerics.Vector2 control, System.Numerics.Vector2 point) -> void
 PinataLabs.Typography.IGlyphRenderer
 PinataLabs.Typography.IGlyphRenderer.BeginFigure() -> void
 PinataLabs.Typography.IGlyphRenderer.BeginGlyph(in PinataLabs.Typography.FontRectangle bounds, in PinataLabs.Typography.GlyphRendererParameters parameters) -> bool
@@ -241,9 +380,59 @@ PinataLabs.Typography.LayoutMode.VerticalMixedLeftRight = 8 -> PinataLabs.Typogr
 PinataLabs.Typography.LayoutMode.VerticalMixedRightLeft = 16 -> PinataLabs.Typography.LayoutMode
 PinataLabs.Typography.LayoutMode.VerticalRightLeft = 4 -> PinataLabs.Typography.LayoutMode
 PinataLabs.Typography.LayoutModeExtensions
+PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.CapitalHBounds = 12 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.FallbackAscent = 14 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.HeadBounds = 9 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.HeadYMax = 7 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.HeadYMin = 8 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.HheaAscender = 5 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.HheaDescender = 6 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.None = 0 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.Os2CapHeight = 10 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.Os2TypoAscender = 1 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.Os2TypoDescender = 2 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.Os2WinAscent = 3 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.Os2WinDescent = 4 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.Os2XHeight = 11 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.PostItalicAngle = 15 -> PinataLabs.Typography.MetricSource
+PinataLabs.Typography.MetricSource.SmallXBounds = 13 -> PinataLabs.Typography.MetricSource
 PinataLabs.Typography.MissingFontTableException
 PinataLabs.Typography.MissingFontTableException.MissingFontTableException(string! message, string! table) -> void
 PinataLabs.Typography.MissingFontTableException.Table.get -> string!
+PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.OptionalFontTables.Cmap = 8 -> PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.OptionalFontTables.Hhea = 16 -> PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.OptionalFontTables.Hmtx = 32 -> PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.OptionalFontTables.Name = 1 -> PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.OptionalFontTables.None = 0 -> PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.OptionalFontTables.Os2 = 2 -> PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.OptionalFontTables.Post = 4 -> PinataLabs.Typography.OptionalFontTables
+PinataLabs.Typography.ShapedGlyph
+PinataLabs.Typography.ShapedGlyph.Cluster.get -> int
+PinataLabs.Typography.ShapedGlyph.Equals(PinataLabs.Typography.ShapedGlyph other) -> bool
+PinataLabs.Typography.ShapedGlyph.GlyphId.get -> ushort
+PinataLabs.Typography.ShapedGlyph.ShapedGlyph() -> void
+PinataLabs.Typography.ShapedGlyph.ShapedGlyph(ushort glyphId, int cluster, int xAdvance, int xOffset, int yOffset) -> void
+PinataLabs.Typography.ShapedGlyph.XAdvance.get -> int
+PinataLabs.Typography.ShapedGlyph.XOffset.get -> int
+PinataLabs.Typography.ShapedGlyph.YOffset.get -> int
+PinataLabs.Typography.ShapingFeature
+PinataLabs.Typography.ShapingFeature.Enabled.get -> bool
+PinataLabs.Typography.ShapingFeature.Equals(PinataLabs.Typography.ShapingFeature other) -> bool
+PinataLabs.Typography.ShapingFeature.ShapingFeature() -> void
+PinataLabs.Typography.ShapingFeature.ShapingFeature(PinataLabs.Typography.Tables.AdvancedTypographic.Tag tag, bool enabled) -> void
+PinataLabs.Typography.ShapingFeature.Tag.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag
+PinataLabs.Typography.ShapingOptions
+PinataLabs.Typography.ShapingOptions.Direction.get -> PinataLabs.Typography.TextDirection
+PinataLabs.Typography.ShapingOptions.Direction.init -> void
+PinataLabs.Typography.ShapingOptions.Features.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.ShapingFeature>!
+PinataLabs.Typography.ShapingOptions.Features.init -> void
+PinataLabs.Typography.ShapingOptions.Language.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag?
+PinataLabs.Typography.ShapingOptions.Language.init -> void
+PinataLabs.Typography.ShapingOptions.Script.get -> PinataLabs.Typography.Unicode.ScriptClass?
+PinataLabs.Typography.ShapingOptions.Script.init -> void
+PinataLabs.Typography.ShapingOptions.ShapingOptions() -> void
 PinataLabs.Typography.SystemFonts
 PinataLabs.Typography.Tables.AdvancedTypographic.FeatureTags
 PinataLabs.Typography.Tables.AdvancedTypographic.FeatureTags.AboveBaseForms = 1633842790 -> PinataLabs.Typography.Tables.AdvancedTypographic.FeatureTags
@@ -371,6 +560,7 @@ PinataLabs.Typography.Tables.AdvancedTypographic.GlyphClassDef.BaseGlyph = 1 -> 
 PinataLabs.Typography.Tables.AdvancedTypographic.GlyphClassDef.ComponentGlyph = 4 -> PinataLabs.Typography.Tables.AdvancedTypographic.GlyphClassDef
 PinataLabs.Typography.Tables.AdvancedTypographic.GlyphClassDef.LigatureGlyph = 2 -> PinataLabs.Typography.Tables.AdvancedTypographic.GlyphClassDef
 PinataLabs.Typography.Tables.AdvancedTypographic.GlyphClassDef.MarkGlyph = 3 -> PinataLabs.Typography.Tables.AdvancedTypographic.GlyphClassDef
+PinataLabs.Typography.Tables.AdvancedTypographic.OpenTypeScriptTags
 PinataLabs.Typography.Tables.AdvancedTypographic.Tag
 PinataLabs.Typography.Tables.AdvancedTypographic.Tag.Equals(PinataLabs.Typography.Tables.AdvancedTypographic.Tag other) -> bool
 PinataLabs.Typography.Tables.AdvancedTypographic.Tag.Tag() -> void
@@ -457,6 +647,7 @@ PinataLabs.Typography.TextRun.TextAttributes.set -> void
 PinataLabs.Typography.TextRun.TextDecorations.get -> PinataLabs.Typography.TextDecorations
 PinataLabs.Typography.TextRun.TextDecorations.set -> void
 PinataLabs.Typography.TextRun.TextRun() -> void
+PinataLabs.Typography.TextShaper
 PinataLabs.Typography.VerticalAlignment
 PinataLabs.Typography.VerticalAlignment.Bottom = 2 -> PinataLabs.Typography.VerticalAlignment
 PinataLabs.Typography.VerticalAlignment.Center = 1 -> PinataLabs.Typography.VerticalAlignment
@@ -494,8 +685,11 @@ PinataLabs.Typography.WordBreaking.BreakWord = 3 -> PinataLabs.Typography.WordBr
 PinataLabs.Typography.WordBreaking.KeepAll = 2 -> PinataLabs.Typography.WordBreaking
 PinataLabs.Typography.WordBreaking.Standard = 0 -> PinataLabs.Typography.WordBreaking
 abstract PinataLabs.Typography.FontMetrics.Description.get -> PinataLabs.Typography.FontDescription!
+abstract PinataLabs.Typography.FontMetrics.DescriptorMetrics.get -> PinataLabs.Typography.FontDescriptorMetrics!
+abstract PinataLabs.Typography.FontMetrics.EmbeddingPermissions.get -> PinataLabs.Typography.FontEmbeddingPermissions
 abstract PinataLabs.Typography.FontMetrics.HorizontalMetrics.get -> PinataLabs.Typography.HorizontalMetrics!
 abstract PinataLabs.Typography.FontMetrics.ItalicAngle.get -> float
+abstract PinataLabs.Typography.FontMetrics.NamedInstances.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.FontNamedInstance!>!
 abstract PinataLabs.Typography.FontMetrics.ScaleFactor.get -> float
 abstract PinataLabs.Typography.FontMetrics.StrikeoutPosition.get -> short
 abstract PinataLabs.Typography.FontMetrics.StrikeoutSize.get -> short
@@ -511,6 +705,8 @@ abstract PinataLabs.Typography.FontMetrics.TryGetGlyphMetrics(PinataLabs.Typogra
 abstract PinataLabs.Typography.FontMetrics.UnderlinePosition.get -> short
 abstract PinataLabs.Typography.FontMetrics.UnderlineThickness.get -> short
 abstract PinataLabs.Typography.FontMetrics.UnitsPerEm.get -> ushort
+abstract PinataLabs.Typography.FontMetrics.VariationAxes.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.FontVariationAxis!>!
+abstract PinataLabs.Typography.FontMetrics.Variations.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.FontVariation>!
 abstract PinataLabs.Typography.FontMetrics.VerticalMetrics.get -> PinataLabs.Typography.VerticalMetrics!
 override PinataLabs.Typography.FontFamily.Equals(object? obj) -> bool
 override PinataLabs.Typography.FontFamily.GetHashCode() -> int
@@ -518,11 +714,32 @@ override PinataLabs.Typography.FontFamily.ToString() -> string!
 override PinataLabs.Typography.FontRectangle.Equals(object? obj) -> bool
 override PinataLabs.Typography.FontRectangle.GetHashCode() -> int
 override PinataLabs.Typography.FontRectangle.ToString() -> string!
+override PinataLabs.Typography.FontSlope.Equals(object? obj) -> bool
+override PinataLabs.Typography.FontSlope.GetHashCode() -> int
+override PinataLabs.Typography.FontSlope.ToString() -> string!
+override PinataLabs.Typography.FontStyle.Equals(object? obj) -> bool
+override PinataLabs.Typography.FontStyle.GetHashCode() -> int
+override PinataLabs.Typography.FontStyle.ToString() -> string!
+override PinataLabs.Typography.FontVariation.Equals(object? obj) -> bool
+override PinataLabs.Typography.FontVariation.GetHashCode() -> int
+override PinataLabs.Typography.FontVariation.ToString() -> string!
+override PinataLabs.Typography.FontWeight.Equals(object? obj) -> bool
+override PinataLabs.Typography.FontWeight.GetHashCode() -> int
+override PinataLabs.Typography.FontWeight.ToString() -> string!
+override PinataLabs.Typography.FontWidth.Equals(object? obj) -> bool
+override PinataLabs.Typography.FontWidth.GetHashCode() -> int
+override PinataLabs.Typography.FontWidth.ToString() -> string!
 override PinataLabs.Typography.GlyphBounds.ToString() -> string!
 override PinataLabs.Typography.GlyphColor.Equals(object? obj) -> bool
 override PinataLabs.Typography.GlyphColor.GetHashCode() -> int
 override PinataLabs.Typography.GlyphRendererParameters.Equals(object? obj) -> bool
 override PinataLabs.Typography.GlyphRendererParameters.GetHashCode() -> int
+override PinataLabs.Typography.ShapedGlyph.Equals(object? obj) -> bool
+override PinataLabs.Typography.ShapedGlyph.GetHashCode() -> int
+override PinataLabs.Typography.ShapedGlyph.ToString() -> string!
+override PinataLabs.Typography.ShapingFeature.Equals(object? obj) -> bool
+override PinataLabs.Typography.ShapingFeature.GetHashCode() -> int
+override PinataLabs.Typography.ShapingFeature.ToString() -> string!
 override PinataLabs.Typography.Tables.AdvancedTypographic.Tag.Equals(object? obj) -> bool
 override PinataLabs.Typography.Tables.AdvancedTypographic.Tag.GetHashCode() -> int
 override PinataLabs.Typography.Tables.AdvancedTypographic.Tag.ToString() -> string!
@@ -535,6 +752,8 @@ static PinataLabs.Typography.FontDescription.LoadFontCollectionDescriptions(Syst
 static PinataLabs.Typography.FontDescription.LoadFontCollectionDescriptions(string! path) -> PinataLabs.Typography.FontDescription![]!
 static PinataLabs.Typography.FontFamily.operator !=(PinataLabs.Typography.FontFamily left, PinataLabs.Typography.FontFamily right) -> bool
 static PinataLabs.Typography.FontFamily.operator ==(PinataLabs.Typography.FontFamily left, PinataLabs.Typography.FontFamily right) -> bool
+static PinataLabs.Typography.FontProgram.Load(System.ReadOnlyMemory<byte> data) -> PinataLabs.Typography.FontProgram!
+static PinataLabs.Typography.FontProgram.Load(System.ReadOnlyMemory<byte> data, PinataLabs.Typography.FontProgramOptions! options) -> PinataLabs.Typography.FontProgram!
 static PinataLabs.Typography.FontRectangle.Center(in PinataLabs.Typography.FontRectangle rectangle) -> System.Numerics.Vector2
 static PinataLabs.Typography.FontRectangle.FromLTRB(float left, float top, float right, float bottom) -> PinataLabs.Typography.FontRectangle
 static PinataLabs.Typography.FontRectangle.Inflate(in PinataLabs.Typography.FontRectangle rectangle, float x, float y) -> PinataLabs.Typography.FontRectangle
@@ -543,6 +762,43 @@ static PinataLabs.Typography.FontRectangle.Transform(in PinataLabs.Typography.Fo
 static PinataLabs.Typography.FontRectangle.Union(in PinataLabs.Typography.FontRectangle a, in PinataLabs.Typography.FontRectangle b) -> PinataLabs.Typography.FontRectangle
 static PinataLabs.Typography.FontRectangle.operator !=(in PinataLabs.Typography.FontRectangle left, in PinataLabs.Typography.FontRectangle right) -> bool
 static PinataLabs.Typography.FontRectangle.operator ==(in PinataLabs.Typography.FontRectangle left, in PinataLabs.Typography.FontRectangle right) -> bool
+static PinataLabs.Typography.FontSlope.Italic.get -> PinataLabs.Typography.FontSlope
+static PinataLabs.Typography.FontSlope.Normal.get -> PinataLabs.Typography.FontSlope
+static PinataLabs.Typography.FontSlope.Oblique(float degrees = 14) -> PinataLabs.Typography.FontSlope
+static PinataLabs.Typography.FontSlope.operator !=(PinataLabs.Typography.FontSlope left, PinataLabs.Typography.FontSlope right) -> bool
+static PinataLabs.Typography.FontSlope.operator ==(PinataLabs.Typography.FontSlope left, PinataLabs.Typography.FontSlope right) -> bool
+static PinataLabs.Typography.FontStyle.Bold.get -> PinataLabs.Typography.FontStyle
+static PinataLabs.Typography.FontStyle.BoldItalic.get -> PinataLabs.Typography.FontStyle
+static PinataLabs.Typography.FontStyle.Italic.get -> PinataLabs.Typography.FontStyle
+static PinataLabs.Typography.FontStyle.Regular.get -> PinataLabs.Typography.FontStyle
+static PinataLabs.Typography.FontStyle.operator !=(PinataLabs.Typography.FontStyle left, PinataLabs.Typography.FontStyle right) -> bool
+static PinataLabs.Typography.FontStyle.operator ==(PinataLabs.Typography.FontStyle left, PinataLabs.Typography.FontStyle right) -> bool
+static PinataLabs.Typography.FontSubsetOptions.DefaultTables.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+static PinataLabs.Typography.FontSubsetter.Subset(System.ReadOnlyMemory<byte> font, System.Collections.Generic.IReadOnlyCollection<ushort>! glyphIds, PinataLabs.Typography.FontSubsetOptions? options = null) -> byte[]!
+static PinataLabs.Typography.FontVariation.operator !=(PinataLabs.Typography.FontVariation left, PinataLabs.Typography.FontVariation right) -> bool
+static PinataLabs.Typography.FontVariation.operator ==(PinataLabs.Typography.FontVariation left, PinataLabs.Typography.FontVariation right) -> bool
+static PinataLabs.Typography.FontWeight.Black.get -> PinataLabs.Typography.FontWeight
+static PinataLabs.Typography.FontWeight.Bold.get -> PinataLabs.Typography.FontWeight
+static PinataLabs.Typography.FontWeight.ExtraBold.get -> PinataLabs.Typography.FontWeight
+static PinataLabs.Typography.FontWeight.ExtraLight.get -> PinataLabs.Typography.FontWeight
+static PinataLabs.Typography.FontWeight.Light.get -> PinataLabs.Typography.FontWeight
+static PinataLabs.Typography.FontWeight.Medium.get -> PinataLabs.Typography.FontWeight
+static PinataLabs.Typography.FontWeight.Normal.get -> PinataLabs.Typography.FontWeight
+static PinataLabs.Typography.FontWeight.SemiBold.get -> PinataLabs.Typography.FontWeight
+static PinataLabs.Typography.FontWeight.Thin.get -> PinataLabs.Typography.FontWeight
+static PinataLabs.Typography.FontWeight.operator !=(PinataLabs.Typography.FontWeight left, PinataLabs.Typography.FontWeight right) -> bool
+static PinataLabs.Typography.FontWeight.operator ==(PinataLabs.Typography.FontWeight left, PinataLabs.Typography.FontWeight right) -> bool
+static PinataLabs.Typography.FontWidth.Condensed.get -> PinataLabs.Typography.FontWidth
+static PinataLabs.Typography.FontWidth.Expanded.get -> PinataLabs.Typography.FontWidth
+static PinataLabs.Typography.FontWidth.ExtraCondensed.get -> PinataLabs.Typography.FontWidth
+static PinataLabs.Typography.FontWidth.ExtraExpanded.get -> PinataLabs.Typography.FontWidth
+static PinataLabs.Typography.FontWidth.Normal.get -> PinataLabs.Typography.FontWidth
+static PinataLabs.Typography.FontWidth.SemiCondensed.get -> PinataLabs.Typography.FontWidth
+static PinataLabs.Typography.FontWidth.SemiExpanded.get -> PinataLabs.Typography.FontWidth
+static PinataLabs.Typography.FontWidth.UltraCondensed.get -> PinataLabs.Typography.FontWidth
+static PinataLabs.Typography.FontWidth.UltraExpanded.get -> PinataLabs.Typography.FontWidth
+static PinataLabs.Typography.FontWidth.operator !=(PinataLabs.Typography.FontWidth left, PinataLabs.Typography.FontWidth right) -> bool
+static PinataLabs.Typography.FontWidth.operator ==(PinataLabs.Typography.FontWidth left, PinataLabs.Typography.FontWidth right) -> bool
 static PinataLabs.Typography.GlyphColor.operator !=(PinataLabs.Typography.GlyphColor left, PinataLabs.Typography.GlyphColor right) -> bool
 static PinataLabs.Typography.GlyphColor.operator ==(PinataLabs.Typography.GlyphColor left, PinataLabs.Typography.GlyphColor right) -> bool
 static PinataLabs.Typography.GlyphRendererParameters.operator !=(PinataLabs.Typography.GlyphRendererParameters left, PinataLabs.Typography.GlyphRendererParameters right) -> bool
@@ -551,6 +807,10 @@ static PinataLabs.Typography.IGlyphRendererExtensions.Render(this PinataLabs.Typ
 static PinataLabs.Typography.LayoutModeExtensions.IsHorizontal(this PinataLabs.Typography.LayoutMode mode) -> bool
 static PinataLabs.Typography.LayoutModeExtensions.IsVertical(this PinataLabs.Typography.LayoutMode mode) -> bool
 static PinataLabs.Typography.LayoutModeExtensions.IsVerticalMixed(this PinataLabs.Typography.LayoutMode mode) -> bool
+static PinataLabs.Typography.ShapedGlyph.operator !=(PinataLabs.Typography.ShapedGlyph left, PinataLabs.Typography.ShapedGlyph right) -> bool
+static PinataLabs.Typography.ShapedGlyph.operator ==(PinataLabs.Typography.ShapedGlyph left, PinataLabs.Typography.ShapedGlyph right) -> bool
+static PinataLabs.Typography.ShapingFeature.operator !=(PinataLabs.Typography.ShapingFeature left, PinataLabs.Typography.ShapingFeature right) -> bool
+static PinataLabs.Typography.ShapingFeature.operator ==(PinataLabs.Typography.ShapingFeature left, PinataLabs.Typography.ShapingFeature right) -> bool
 static PinataLabs.Typography.SystemFonts.Collection.get -> PinataLabs.Typography.IReadOnlySystemFontCollection!
 static PinataLabs.Typography.SystemFonts.CreateFont(string! name, System.Globalization.CultureInfo! culture, float size) -> PinataLabs.Typography.Font!
 static PinataLabs.Typography.SystemFonts.CreateFont(string! name, System.Globalization.CultureInfo! culture, float size, PinataLabs.Typography.FontStyle style) -> PinataLabs.Typography.Font!
@@ -562,6 +822,7 @@ static PinataLabs.Typography.SystemFonts.Get(string! name) -> PinataLabs.Typogra
 static PinataLabs.Typography.SystemFonts.GetByCulture(System.Globalization.CultureInfo! culture) -> System.Collections.Generic.IEnumerable<PinataLabs.Typography.FontFamily>!
 static PinataLabs.Typography.SystemFonts.TryGet(string! fontFamily, System.Globalization.CultureInfo! culture, out PinataLabs.Typography.FontFamily family) -> bool
 static PinataLabs.Typography.SystemFonts.TryGet(string! fontFamily, out PinataLabs.Typography.FontFamily family) -> bool
+static PinataLabs.Typography.Tables.AdvancedTypographic.OpenTypeScriptTags.GetTags(PinataLabs.Typography.Unicode.ScriptClass script) -> System.ReadOnlySpan<PinataLabs.Typography.Tables.AdvancedTypographic.Tag>
 static PinataLabs.Typography.Tables.AdvancedTypographic.Tag.Parse(string! value) -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag
 static PinataLabs.Typography.Tables.AdvancedTypographic.Tag.implicit operator PinataLabs.Typography.Tables.AdvancedTypographic.Tag(PinataLabs.Typography.Tables.AdvancedTypographic.FeatureTags value) -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag
 static PinataLabs.Typography.Tables.AdvancedTypographic.Tag.implicit operator PinataLabs.Typography.Tables.AdvancedTypographic.Tag(uint value) -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag
@@ -583,4 +844,5 @@ static PinataLabs.Typography.TextMeasurer.TryMeasureCharacterSizes(System.ReadOn
 static PinataLabs.Typography.TextMeasurer.TryMeasureCharacterSizes(string! text, PinataLabs.Typography.TextOptions! options, out System.ReadOnlySpan<PinataLabs.Typography.GlyphBounds> sizes) -> bool
 static PinataLabs.Typography.TextRenderer.RenderTextTo(PinataLabs.Typography.IGlyphRenderer! renderer, System.ReadOnlySpan<char> text, PinataLabs.Typography.TextOptions! options) -> void
 static PinataLabs.Typography.TextRenderer.RenderTextTo(PinataLabs.Typography.IGlyphRenderer! renderer, string! text, PinataLabs.Typography.TextOptions! options) -> void
+static PinataLabs.Typography.TextShaper.Shape(PinataLabs.Typography.Font! font, System.ReadOnlySpan<char> text, PinataLabs.Typography.ShapingOptions? options = null) -> PinataLabs.Typography.ShapedGlyph[]!
 static readonly PinataLabs.Typography.FontRectangle.Empty -> PinataLabs.Typography.FontRectangle

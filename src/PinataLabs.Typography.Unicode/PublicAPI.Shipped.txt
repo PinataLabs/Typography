@@ -1,4 +1,5 @@
 #nullable enable
+PinataLabs.Typography.Unicode.AdobeGlyphList
 PinataLabs.Typography.Unicode.ArabicJoiningClass
 PinataLabs.Typography.Unicode.ArabicJoiningClass.ArabicJoiningClass() -> void
 PinataLabs.Typography.Unicode.ArabicJoiningClass.ArabicJoiningClass(PinataLabs.Typography.Unicode.CodePoint codePoint) -> void
@@ -14,6 +15,16 @@ PinataLabs.Typography.Unicode.ArabicJoiningGroup.Alef = 5 -> PinataLabs.Typograp
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Beh = 6 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Beth = 7 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.BurushaskiYehBarree = 8 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownAin = 104 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownBeh = 105 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownFeh = 106 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownHah = 107 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownHeh = 108 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownKaf = 109 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownMeem = 110 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownSad = 111 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownSeen = 112 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.CrownTah = 113 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Dal = 9 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.DalathRish = 10 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.E = 11 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
@@ -32,6 +43,7 @@ PinataLabs.Typography.Unicode.ArabicJoiningGroup.HehGoal = 23 -> PinataLabs.Typo
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Heth = 24 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Kaf = 25 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Kaph = 26 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.KashmiriYeh = 114 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Khaph = 27 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.KnottedHeh = 28 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Lam = 29 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
@@ -99,6 +111,7 @@ PinataLabs.Typography.Unicode.ArabicJoiningGroup.Taw = 90 -> PinataLabs.Typograp
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.TehMarbuta = 91 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.TehMarbutaGoal = 92 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Teth = 93 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
+PinataLabs.Typography.Unicode.ArabicJoiningGroup.ThinNoon = 115 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.ThinYeh = 94 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.VerticalTail = 95 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
 PinataLabs.Typography.Unicode.ArabicJoiningGroup.Waw = 96 -> PinataLabs.Typography.Unicode.ArabicJoiningGroup
@@ -146,10 +159,28 @@ PinataLabs.Typography.Unicode.BidiClass.BidiClass(PinataLabs.Typography.Unicode.
 PinataLabs.Typography.Unicode.BidiClass.CharacterType.get -> PinataLabs.Typography.Unicode.BidiCharacterType
 PinataLabs.Typography.Unicode.BidiClass.PairedBracketType.get -> PinataLabs.Typography.Unicode.BidiPairedBracketType
 PinataLabs.Typography.Unicode.BidiClass.TryGetPairedBracket(out PinataLabs.Typography.Unicode.CodePoint codePoint) -> bool
+PinataLabs.Typography.Unicode.BidiLevelRun
+PinataLabs.Typography.Unicode.BidiLevelRun.BidiLevelRun() -> void
+PinataLabs.Typography.Unicode.BidiLevelRun.BidiLevelRun(int start, int length, byte level) -> void
+PinataLabs.Typography.Unicode.BidiLevelRun.Equals(PinataLabs.Typography.Unicode.BidiLevelRun other) -> bool
+PinataLabs.Typography.Unicode.BidiLevelRun.IsRightToLeft.get -> bool
+PinataLabs.Typography.Unicode.BidiLevelRun.Length.get -> int
+PinataLabs.Typography.Unicode.BidiLevelRun.Level.get -> byte
+PinataLabs.Typography.Unicode.BidiLevelRun.Start.get -> int
 PinataLabs.Typography.Unicode.BidiPairedBracketType
 PinataLabs.Typography.Unicode.BidiPairedBracketType.Close = 2 -> PinataLabs.Typography.Unicode.BidiPairedBracketType
 PinataLabs.Typography.Unicode.BidiPairedBracketType.None = 0 -> PinataLabs.Typography.Unicode.BidiPairedBracketType
 PinataLabs.Typography.Unicode.BidiPairedBracketType.Open = 1 -> PinataLabs.Typography.Unicode.BidiPairedBracketType
+PinataLabs.Typography.Unicode.BidiParagraph
+PinataLabs.Typography.Unicode.BidiParagraph.GetVisualRuns(int lineStart, int lineLength) -> PinataLabs.Typography.Unicode.BidiLevelRun[]!
+PinataLabs.Typography.Unicode.BidiParagraph.Length.get -> int
+PinataLabs.Typography.Unicode.BidiParagraph.Levels.get -> System.ReadOnlySpan<byte>
+PinataLabs.Typography.Unicode.BidiParagraph.ParagraphLevel.get -> byte
+PinataLabs.Typography.Unicode.BidiParagraph.Start.get -> int
+PinataLabs.Typography.Unicode.BidiParagraphDirection
+PinataLabs.Typography.Unicode.BidiParagraphDirection.Auto = 2 -> PinataLabs.Typography.Unicode.BidiParagraphDirection
+PinataLabs.Typography.Unicode.BidiParagraphDirection.LeftToRight = 0 -> PinataLabs.Typography.Unicode.BidiParagraphDirection
+PinataLabs.Typography.Unicode.BidiParagraphDirection.RightToLeft = 1 -> PinataLabs.Typography.Unicode.BidiParagraphDirection
 PinataLabs.Typography.Unicode.CodePoint
 PinataLabs.Typography.Unicode.CodePoint.CodePoint() -> void
 PinataLabs.Typography.Unicode.CodePoint.CodePoint(char highSurrogate, char lowSurrogate) -> void
@@ -164,6 +195,7 @@ PinataLabs.Typography.Unicode.CodePoint.Plane.get -> int
 PinataLabs.Typography.Unicode.CodePoint.Utf16SequenceLength.get -> int
 PinataLabs.Typography.Unicode.CodePoint.Utf8SequenceLength.get -> int
 PinataLabs.Typography.Unicode.CodePoint.Value.get -> int
+PinataLabs.Typography.Unicode.GlyphNameEncodings
 PinataLabs.Typography.Unicode.GraphemeClusterClass
 PinataLabs.Typography.Unicode.GraphemeClusterClass.Any = 0 -> PinataLabs.Typography.Unicode.GraphemeClusterClass
 PinataLabs.Typography.Unicode.GraphemeClusterClass.CarriageReturn = 1 -> PinataLabs.Typography.Unicode.GraphemeClusterClass
@@ -226,6 +258,7 @@ PinataLabs.Typography.Unicode.IndicSyllabicCategory.NumberJoiner = 24 -> PinataL
 PinataLabs.Typography.Unicode.IndicSyllabicCategory.Other = 25 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
 PinataLabs.Typography.Unicode.IndicSyllabicCategory.PureKiller = 26 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
 PinataLabs.Typography.Unicode.IndicSyllabicCategory.RegisterShifter = 27 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
+PinataLabs.Typography.Unicode.IndicSyllabicCategory.ReorderingKiller = 36 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
 PinataLabs.Typography.Unicode.IndicSyllabicCategory.SyllableModifier = 28 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
 PinataLabs.Typography.Unicode.IndicSyllabicCategory.ToneLetter = 29 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
 PinataLabs.Typography.Unicode.IndicSyllabicCategory.ToneMark = 30 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
@@ -234,9 +267,27 @@ PinataLabs.Typography.Unicode.IndicSyllabicCategory.Visarga = 32 -> PinataLabs.T
 PinataLabs.Typography.Unicode.IndicSyllabicCategory.Vowel = 33 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
 PinataLabs.Typography.Unicode.IndicSyllabicCategory.VowelDependent = 34 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
 PinataLabs.Typography.Unicode.IndicSyllabicCategory.VowelIndependent = 35 -> PinataLabs.Typography.Unicode.IndicSyllabicCategory
+PinataLabs.Typography.Unicode.ItemizedRun
+PinataLabs.Typography.Unicode.ItemizedRun.Equals(PinataLabs.Typography.Unicode.ItemizedRun other) -> bool
+PinataLabs.Typography.Unicode.ItemizedRun.IsRightToLeft.get -> bool
+PinataLabs.Typography.Unicode.ItemizedRun.ItemizedRun() -> void
+PinataLabs.Typography.Unicode.ItemizedRun.ItemizedRun(int start, int length, PinataLabs.Typography.Unicode.ScriptClass script, byte level) -> void
+PinataLabs.Typography.Unicode.ItemizedRun.Length.get -> int
+PinataLabs.Typography.Unicode.ItemizedRun.Level.get -> byte
+PinataLabs.Typography.Unicode.ItemizedRun.Script.get -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ItemizedRun.Start.get -> int
+PinataLabs.Typography.Unicode.LineBreak
+PinataLabs.Typography.Unicode.LineBreak.LineBreak() -> void
+PinataLabs.Typography.Unicode.LineBreak.PositionMeasure.get -> int
+PinataLabs.Typography.Unicode.LineBreak.PositionWrap.get -> int
+PinataLabs.Typography.Unicode.LineBreak.Required.get -> bool
+PinataLabs.Typography.Unicode.LineBreakAlgorithm
 PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.AI = 33 -> PinataLabs.Typography.Unicode.LineBreakClass
+PinataLabs.Typography.Unicode.LineBreakClass.AK = 43 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.AL = 12 -> PinataLabs.Typography.Unicode.LineBreakClass
+PinataLabs.Typography.Unicode.LineBreakClass.AP = 44 -> PinataLabs.Typography.Unicode.LineBreakClass
+PinataLabs.Typography.Unicode.LineBreakClass.AS = 45 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.B2 = 19 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.BA = 17 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.BB = 18 -> PinataLabs.Typography.Unicode.LineBreakClass
@@ -253,6 +304,7 @@ PinataLabs.Typography.Unicode.LineBreakClass.EX = 6 -> PinataLabs.Typography.Uni
 PinataLabs.Typography.Unicode.LineBreakClass.GL = 4 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.H2 = 23 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.H3 = 24 -> PinataLabs.Typography.Unicode.LineBreakClass
+PinataLabs.Typography.Unicode.LineBreakClass.HH = 46 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.HL = 13 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.HY = 16 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.ID = 14 -> PinataLabs.Typography.Unicode.LineBreakClass
@@ -274,10 +326,22 @@ PinataLabs.Typography.Unicode.LineBreakClass.SA = 39 -> PinataLabs.Typography.Un
 PinataLabs.Typography.Unicode.LineBreakClass.SG = 40 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.SP = 41 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.SY = 7 -> PinataLabs.Typography.Unicode.LineBreakClass
+PinataLabs.Typography.Unicode.LineBreakClass.VF = 47 -> PinataLabs.Typography.Unicode.LineBreakClass
+PinataLabs.Typography.Unicode.LineBreakClass.VI = 48 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.WJ = 22 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.XX = 42 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.ZW = 20 -> PinataLabs.Typography.Unicode.LineBreakClass
 PinataLabs.Typography.Unicode.LineBreakClass.ZWJ = 31 -> PinataLabs.Typography.Unicode.LineBreakClass
+PinataLabs.Typography.Unicode.LineBreakEnumerator
+PinataLabs.Typography.Unicode.LineBreakEnumerator.Current.get -> PinataLabs.Typography.Unicode.LineBreak
+PinataLabs.Typography.Unicode.LineBreakEnumerator.GetEnumerator() -> PinataLabs.Typography.Unicode.LineBreakEnumerator
+PinataLabs.Typography.Unicode.LineBreakEnumerator.LineBreakEnumerator() -> void
+PinataLabs.Typography.Unicode.LineBreakEnumerator.LineBreakEnumerator(System.ReadOnlySpan<char> source, PinataLabs.Typography.Unicode.LineBreakTailoring tailoring = PinataLabs.Typography.Unicode.LineBreakTailoring.None) -> void
+PinataLabs.Typography.Unicode.LineBreakEnumerator.MoveNext() -> bool
+PinataLabs.Typography.Unicode.LineBreakTailoring
+PinataLabs.Typography.Unicode.LineBreakTailoring.HangulAsAlphabetic = 2 -> PinataLabs.Typography.Unicode.LineBreakTailoring
+PinataLabs.Typography.Unicode.LineBreakTailoring.None = 0 -> PinataLabs.Typography.Unicode.LineBreakTailoring
+PinataLabs.Typography.Unicode.LineBreakTailoring.SouthEastAsianAsIdeographs = 1 -> PinataLabs.Typography.Unicode.LineBreakTailoring
 PinataLabs.Typography.Unicode.MemoryExtensions
 PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Adlam = 3 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -291,6 +355,7 @@ PinataLabs.Typography.Unicode.ScriptClass.Bamum = 11 -> PinataLabs.Typography.Un
 PinataLabs.Typography.Unicode.ScriptClass.BassaVah = 12 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Batak = 13 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Bengali = 14 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.BeriaErfe = 163 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Bhaiksuki = 15 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Bopomofo = 16 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Brahmi = 17 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -319,6 +384,7 @@ PinataLabs.Typography.Unicode.ScriptClass.EgyptianHieroglyphs = 36 -> PinataLabs
 PinataLabs.Typography.Unicode.ScriptClass.Elbasan = 37 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Elymaic = 38 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Ethiopic = 39 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.Garay = 164 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Georgian = 40 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Glagolitic = 41 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Gothic = 44 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -327,6 +393,7 @@ PinataLabs.Typography.Unicode.ScriptClass.Greek = 46 -> PinataLabs.Typography.Un
 PinataLabs.Typography.Unicode.ScriptClass.Gujarati = 47 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.GunjalaGondi = 42 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Gurmukhi = 48 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.GurungKhema = 165 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Han = 50 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Hangul = 49 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.HanifiRohingya = 119 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -339,16 +406,19 @@ PinataLabs.Typography.Unicode.ScriptClass.Inherited = 2 -> PinataLabs.Typography
 PinataLabs.Typography.Unicode.ScriptClass.InscriptionalPahlavi = 113 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.InscriptionalParthian = 117 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Javanese = 61 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.Jurchen = 166 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Kaithi = 69 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Kannada = 68 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Katakana = 63 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.KatakanaOrHiragana = 58 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.Kawi = 167 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.KayahLi = 62 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Kharoshthi = 64 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.KhitanSmallScript = 67 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Khmer = 65 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Khojki = 66 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Khudawadi = 128 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.KiratRai = 168 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Lao = 71 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Latin = 72 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Lepcha = 73 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -377,6 +447,7 @@ PinataLabs.Typography.Unicode.ScriptClass.Mro = 92 -> PinataLabs.Typography.Unic
 PinataLabs.Typography.Unicode.ScriptClass.Multani = 94 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Myanmar = 95 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Nabataean = 98 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.NagMundari = 169 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Nandinagari = 96 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.NewTaiLue = 140 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Newa = 99 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -385,6 +456,7 @@ PinataLabs.Typography.Unicode.ScriptClass.Nushu = 101 -> PinataLabs.Typography.U
 PinataLabs.Typography.Unicode.ScriptClass.NyiakengPuachueHmong = 57 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Ogham = 102 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.OlChiki = 103 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.OlOnal = 170 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.OldHungarian = 59 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.OldItalic = 60 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.OldNorthArabian = 97 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -402,20 +474,24 @@ PinataLabs.Typography.Unicode.ScriptClass.Palmyrene = 109 -> PinataLabs.Typograp
 PinataLabs.Typography.Unicode.ScriptClass.PauCinHau = 110 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.PhagsPa = 112 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Phoenician = 115 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.ProtoCuneiform = 171 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.PsalterPahlavi = 114 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Rejang = 118 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Runic = 120 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Samaritan = 121 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Saurashtra = 123 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.Seal = 172 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Sharada = 126 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Shavian = 125 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Siddham = 127 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.Sidetic = 173 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.SignWriting = 124 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Sinhala = 129 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Sogdian = 130 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.SoraSompeng = 132 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Soyombo = 133 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Sundanese = 134 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.Sunuwar = 174 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.SylotiNagri = 135 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Syriac = 136 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Tagalog = 146 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -423,6 +499,7 @@ PinataLabs.Typography.Unicode.ScriptClass.Tagbanwa = 137 -> PinataLabs.Typograph
 PinataLabs.Typography.Unicode.ScriptClass.TaiLe = 139 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.TaiTham = 70 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.TaiViet = 143 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.TaiYo = 175 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Takri = 138 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Tamil = 141 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Tangsa = 151 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -433,7 +510,10 @@ PinataLabs.Typography.Unicode.ScriptClass.Thai = 148 -> PinataLabs.Typography.Un
 PinataLabs.Typography.Unicode.ScriptClass.Tibetan = 149 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Tifinagh = 145 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Tirhuta = 150 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.Todhri = 176 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.TolongSiki = 177 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Toto = 152 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClass.TuluTigalari = 178 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Ugaritic = 153 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Unknown = 0 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Vai = 154 -> PinataLabs.Typography.Unicode.ScriptClass
@@ -443,6 +523,14 @@ PinataLabs.Typography.Unicode.ScriptClass.WarangCiti = 156 -> PinataLabs.Typogra
 PinataLabs.Typography.Unicode.ScriptClass.Yezidi = 160 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.Yi = 161 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.ZanabazarSquare = 162 -> PinataLabs.Typography.Unicode.ScriptClass
+PinataLabs.Typography.Unicode.ScriptClassExtensions
+PinataLabs.Typography.Unicode.SimpleFontEncoding
+PinataLabs.Typography.Unicode.SimpleFontEncoding.MacExpert = 3 -> PinataLabs.Typography.Unicode.SimpleFontEncoding
+PinataLabs.Typography.Unicode.SimpleFontEncoding.MacRoman = 2 -> PinataLabs.Typography.Unicode.SimpleFontEncoding
+PinataLabs.Typography.Unicode.SimpleFontEncoding.Standard = 0 -> PinataLabs.Typography.Unicode.SimpleFontEncoding
+PinataLabs.Typography.Unicode.SimpleFontEncoding.Symbol = 4 -> PinataLabs.Typography.Unicode.SimpleFontEncoding
+PinataLabs.Typography.Unicode.SimpleFontEncoding.WinAnsi = 1 -> PinataLabs.Typography.Unicode.SimpleFontEncoding
+PinataLabs.Typography.Unicode.SimpleFontEncoding.ZapfDingbats = 5 -> PinataLabs.Typography.Unicode.SimpleFontEncoding
 PinataLabs.Typography.Unicode.SpanCodePointEnumerator
 PinataLabs.Typography.Unicode.SpanCodePointEnumerator.Current.get -> PinataLabs.Typography.Unicode.CodePoint
 PinataLabs.Typography.Unicode.SpanCodePointEnumerator.GetEnumerator() -> PinataLabs.Typography.Unicode.SpanCodePointEnumerator
@@ -455,19 +543,35 @@ PinataLabs.Typography.Unicode.SpanGraphemeEnumerator.GetEnumerator() -> PinataLa
 PinataLabs.Typography.Unicode.SpanGraphemeEnumerator.MoveNext() -> bool
 PinataLabs.Typography.Unicode.SpanGraphemeEnumerator.SpanGraphemeEnumerator() -> void
 PinataLabs.Typography.Unicode.SpanGraphemeEnumerator.SpanGraphemeEnumerator(System.ReadOnlySpan<char> source) -> void
+PinataLabs.Typography.Unicode.TextItemizer
+PinataLabs.Typography.Unicode.UnicodeInfo
 PinataLabs.Typography.Unicode.VerticalOrientationType
 PinataLabs.Typography.Unicode.VerticalOrientationType.Rotate = 1 -> PinataLabs.Typography.Unicode.VerticalOrientationType
 PinataLabs.Typography.Unicode.VerticalOrientationType.TransformRotate = 3 -> PinataLabs.Typography.Unicode.VerticalOrientationType
 PinataLabs.Typography.Unicode.VerticalOrientationType.TransformUpright = 2 -> PinataLabs.Typography.Unicode.VerticalOrientationType
 PinataLabs.Typography.Unicode.VerticalOrientationType.Upright = 0 -> PinataLabs.Typography.Unicode.VerticalOrientationType
+override PinataLabs.Typography.Unicode.BidiLevelRun.Equals(object? obj) -> bool
+override PinataLabs.Typography.Unicode.BidiLevelRun.GetHashCode() -> int
+override PinataLabs.Typography.Unicode.BidiLevelRun.ToString() -> string!
 override PinataLabs.Typography.Unicode.CodePoint.Equals(object? obj) -> bool
 override PinataLabs.Typography.Unicode.CodePoint.GetHashCode() -> int
 override PinataLabs.Typography.Unicode.CodePoint.ToString() -> string!
+override PinataLabs.Typography.Unicode.ItemizedRun.Equals(object? obj) -> bool
+override PinataLabs.Typography.Unicode.ItemizedRun.GetHashCode() -> int
+override PinataLabs.Typography.Unicode.ItemizedRun.ToString() -> string!
+static PinataLabs.Typography.Unicode.AdobeGlyphList.GetGlyphName(int codePoint) -> string!
+static PinataLabs.Typography.Unicode.AdobeGlyphList.TryGetUnicode(System.ReadOnlySpan<char> glyphName, out string! text) -> bool
+static PinataLabs.Typography.Unicode.AdobeGlyphList.TryGetZapfDingbatsUnicode(System.ReadOnlySpan<char> glyphName, out string! text) -> bool
+static PinataLabs.Typography.Unicode.BidiLevelRun.operator !=(PinataLabs.Typography.Unicode.BidiLevelRun left, PinataLabs.Typography.Unicode.BidiLevelRun right) -> bool
+static PinataLabs.Typography.Unicode.BidiLevelRun.operator ==(PinataLabs.Typography.Unicode.BidiLevelRun left, PinataLabs.Typography.Unicode.BidiLevelRun right) -> bool
+static PinataLabs.Typography.Unicode.BidiParagraph.Resolve(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction) -> PinataLabs.Typography.Unicode.BidiParagraph!
+static PinataLabs.Typography.Unicode.BidiParagraph.ResolveAll(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction) -> PinataLabs.Typography.Unicode.BidiParagraph![]!
 static PinataLabs.Typography.Unicode.CodePoint.GetBidiClass(PinataLabs.Typography.Unicode.CodePoint codePoint) -> PinataLabs.Typography.Unicode.BidiClass
 static PinataLabs.Typography.Unicode.CodePoint.GetCodePointCount(System.ReadOnlySpan<char> source) -> int
 static PinataLabs.Typography.Unicode.CodePoint.GetGeneralCategory(PinataLabs.Typography.Unicode.CodePoint codePoint) -> System.Globalization.UnicodeCategory
 static PinataLabs.Typography.Unicode.CodePoint.GetGraphemeClusterClass(PinataLabs.Typography.Unicode.CodePoint codePoint) -> PinataLabs.Typography.Unicode.GraphemeClusterClass
 static PinataLabs.Typography.Unicode.CodePoint.GetLineBreakClass(PinataLabs.Typography.Unicode.CodePoint codePoint) -> PinataLabs.Typography.Unicode.LineBreakClass
+static PinataLabs.Typography.Unicode.CodePoint.GetScriptClass(PinataLabs.Typography.Unicode.CodePoint codePoint) -> PinataLabs.Typography.Unicode.ScriptClass
 static PinataLabs.Typography.Unicode.CodePoint.GetVerticalOrientationType(PinataLabs.Typography.Unicode.CodePoint codePoint) -> PinataLabs.Typography.Unicode.VerticalOrientationType
 static PinataLabs.Typography.Unicode.CodePoint.IsControl(PinataLabs.Typography.Unicode.CodePoint codePoint) -> bool
 static PinataLabs.Typography.Unicode.CodePoint.IsDigit(PinataLabs.Typography.Unicode.CodePoint codePoint) -> bool
@@ -501,6 +605,11 @@ static PinataLabs.Typography.Unicode.CodePoint.operator <=(PinataLabs.Typography
 static PinataLabs.Typography.Unicode.CodePoint.operator ==(PinataLabs.Typography.Unicode.CodePoint left, PinataLabs.Typography.Unicode.CodePoint right) -> bool
 static PinataLabs.Typography.Unicode.CodePoint.operator >(PinataLabs.Typography.Unicode.CodePoint left, PinataLabs.Typography.Unicode.CodePoint right) -> bool
 static PinataLabs.Typography.Unicode.CodePoint.operator >=(PinataLabs.Typography.Unicode.CodePoint left, PinataLabs.Typography.Unicode.CodePoint right) -> bool
+static PinataLabs.Typography.Unicode.GlyphNameEncodings.GetGlyphName(PinataLabs.Typography.Unicode.SimpleFontEncoding encoding, byte code) -> string?
+static PinataLabs.Typography.Unicode.GlyphNameEncodings.TryGetCode(PinataLabs.Typography.Unicode.SimpleFontEncoding encoding, System.ReadOnlySpan<char> glyphName, out byte code) -> bool
+static PinataLabs.Typography.Unicode.ItemizedRun.operator !=(PinataLabs.Typography.Unicode.ItemizedRun left, PinataLabs.Typography.Unicode.ItemizedRun right) -> bool
+static PinataLabs.Typography.Unicode.ItemizedRun.operator ==(PinataLabs.Typography.Unicode.ItemizedRun left, PinataLabs.Typography.Unicode.ItemizedRun right) -> bool
+static PinataLabs.Typography.Unicode.LineBreakAlgorithm.IsBreakAllowedBetween(System.ReadOnlySpan<char> before, System.ReadOnlySpan<char> after, PinataLabs.Typography.Unicode.LineBreakTailoring tailoring = PinataLabs.Typography.Unicode.LineBreakTailoring.None) -> bool
 static PinataLabs.Typography.Unicode.MemoryExtensions.EnumerateCodePoints(this System.ReadOnlySpan<char> span) -> PinataLabs.Typography.Unicode.SpanCodePointEnumerator
 static PinataLabs.Typography.Unicode.MemoryExtensions.EnumerateCodePoints(this System.Span<char> span) -> PinataLabs.Typography.Unicode.SpanCodePointEnumerator
 static PinataLabs.Typography.Unicode.MemoryExtensions.EnumerateGraphemes(this System.ReadOnlySpan<char> span) -> PinataLabs.Typography.Unicode.SpanGraphemeEnumerator
@@ -511,3 +620,7 @@ static PinataLabs.Typography.Unicode.MemoryExtensions.GetCodePointCount(this str
 static PinataLabs.Typography.Unicode.MemoryExtensions.GetGraphemeCount(this System.ReadOnlySpan<char> span) -> int
 static PinataLabs.Typography.Unicode.MemoryExtensions.GetGraphemeCount(this System.Span<char> span) -> int
 static PinataLabs.Typography.Unicode.MemoryExtensions.GetGraphemeCount(this string! text) -> int
+static PinataLabs.Typography.Unicode.ScriptClassExtensions.GetIso15924Code(this PinataLabs.Typography.Unicode.ScriptClass script) -> string!
+static PinataLabs.Typography.Unicode.TextItemizer.Itemize(PinataLabs.Typography.Unicode.BidiParagraph! paragraph, int lineStart, int lineLength) -> PinataLabs.Typography.Unicode.ItemizedRun[]!
+static PinataLabs.Typography.Unicode.TextItemizer.Itemize(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction) -> PinataLabs.Typography.Unicode.ItemizedRun[]!
+static PinataLabs.Typography.Unicode.UnicodeInfo.Version.get -> string!
