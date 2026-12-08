@@ -33,6 +33,16 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- **`BidiParagraph.IsRemovedByX9(index)`.** It says whether rule X9 of UAX #9 removes the character at an index from the
+  ordering: the embedding and override controls LRE, RLE, LRO, RLO and PDF, and every character of class BN, U+200C
+  and U+200D included. `Levels` gives a level for each of these characters, as before. A caller that checks the
+  results against `BidiTest.txt` or `BidiCharacterTest.txt`, which mark these characters `x`, no longer has to apply
+  rule X9 itself (#215).
+- **`BidiParagraph.GetTextDirection(text)`.** It gives the direction of the first strong character of the whole text,
+  past each paragraph separator, as rule HL1 allows. `ResolveAll(text, GetTextDirection(text))` resolves every
+  paragraph of one line of text at one level, so a line break inside a line no longer splits it into two directions
+  (#218).
+
 - **`GlyphNameEncodings`, the PDF standard encodings in `PinataLabs.Typography.Unicode`.** `GetGlyphName(encoding,
   code)` gives the glyph name that a character code selects in a `SimpleFontEncoding`: `Standard`, `WinAnsi`,
   `MacRoman` and `MacExpert` of ISO 32000-1 Annex D, and the built-in encodings of `Symbol` and `ZapfDingbats`.
@@ -398,6 +408,16 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- **`new CodePoint(char)` accepts a lone surrogate.** It threw `ArgumentOutOfRangeException` for U+D800..U+DFFF, but
+  `new CodePoint(int)` and `new CodePoint(uint)` accepted the same value. All three now accept it. A lone surrogate has
+  the Unicode default properties: line break class `SG`, bidi class `L`, script `Unknown` and general category
+  `Surrogate` (#214).
+- **A fallback font replaces a whole grapheme cluster.** When a grapheme cluster has a missing glyph, it takes the
+  first fallback font that has a glyph for each of its characters, as HarfBuzz does when its caller picks one font for
+  each grapheme cluster. So U+2764 U+FE0F U+200D U+1F525 forms the emoji font's ligature, a Devanagari conjunct no
+  longer splits across two fonts, and a mark after a missing base takes the base's font. When no fallback font has
+  every character of the cluster, each missing character takes the first fallback font that has it, as before (#216).
+
 - **`GlyphMetrics.RightSideBearing` and `GlyphMetrics.BottomSideBearing` are `int`, and follow the positioned advance.**
   They were `short` values that the constructor computed once from the advance of the font. They are now the space
   from the ink to the end of `AdvanceWidth` and `AdvanceHeight` as they are, so after GPOS kerning in a layout they
@@ -473,6 +493,13 @@ Unicode conformance suites to that version.
   not affected. (#51)
 
 ### Fixed
+
+- Marks attached by a GPOS mark-to-base, mark-to-ligature or mark-to-mark lookup in vertical text are placed as
+  HarfBuzz places them. The advance height of the glyphs between the mark and its base moved the mark up instead of
+  down, one em off when the base is one em high. In an upright run, the mark also did not move by the difference
+  between its vertical origin and the base's (#217).
+- `BidiParagraph.Resolve` and `ResolveAll` no longer throw `NullReferenceException` for empty text in a Debug build
+  (#211).
 
 - A GSUB or GPOS lookup matches and attaches only glyphs of the script run that it applies to. HarfBuzz shapes each
   script run in a buffer of its own, so its lookups never see the run before or after. The backtrack, the input and
