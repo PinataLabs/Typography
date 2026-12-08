@@ -966,16 +966,17 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 ## Font fallback cluster reference
 
 `generate_font_fallback_cluster_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/FontFallbackCluster.ttf`,
-`FontFallbackClusterFallback.ttf` and `FontFallbackClusterSecond.ttf` and writes `FontFallbackCluster.harfbuzz.json`
-next to them. A caller of HarfBuzz that takes a font for each grapheme cluster, as a browser does, shapes a grapheme
+`FontFallbackClusterFallback.ttf`, `FontFallbackClusterSecond.ttf`, `FontFallbackClusterLigature.ttf` and
+`FontFallbackClusterLigatureFallback.ttf` and writes `FontFallbackCluster.harfbuzz.json` next to them. A caller of HarfBuzz that takes a font for each grapheme cluster, as a browser does, shapes a grapheme
 cluster in a buffer of the first font that has each of its characters. The font of the text has one character of each
 case and lacks another: the heart of heart, U+FE0F, ZWJ and fire, the ka and virama of a Devanagari conjunct with ZWJ,
 and the acute after a base. The first fallback font has them all, with a ZWJ ligature, a half form and a mark-to-base
 lookup that apply only in one buffer. As a control, the script also shapes grapheme clusters that the font of the text
-has whole. The reference holds the number of grapheme clusters of each text, and the glyph ID and the place of each
-glyph.
+has whole. `FontFallbackClusterLigature.ttf` ligates a and b past marks and lacks the acute, for issue #225. The
+reference holds the number of grapheme clusters of each text, the glyph ID and the place of each glyph, and the fonts.
 
-`FontFallbackClusterTests` checks that the layout gives the same glyphs in the same places. `FontFallbackTests` uses
+`FontFallbackClusterTests` checks that the layout gives the same glyphs in the same places, except where the layout
+keeps a ligature of the font of the text that a caller of HarfBuzz breaks. `FontFallbackTests` uses
 the second fallback font for a grapheme cluster that the first fallback font has only a part of.
 
 To write the fonts and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
@@ -1299,8 +1300,10 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 `VerticalMarks.harfbuzz.json` next to it, for issue #217. The font has 2000 units to the em and gives its ideographs
 advance heights other than the em. Its `mark` feature attaches a circumflex and a dot below to U+4E8C and to the second
 component of the ligature of U+4E00 U+4E8C, which `ccmp` makes, and its `mkmk` feature attaches a circumflex to a
-circumflex. Each text is shaped in horizontal and in vertical text. A vertical row gives the offset of each glyph from
-its vertical origin. `VerticalMarksTests` checks that the layout places the marks as HarfBuzz does.
+circumflex. `VerticalMarksWithoutGpos.ttf` has the same glyphs and no GPOS table, so HarfBuzz places its marks from the
+boxes of the glyphs (issue #225). Each text is shaped with each font in horizontal and in vertical text. A vertical row
+gives the offset of each glyph from its vertical origin. `VerticalMarksTests` checks that the layout places the marks
+as HarfBuzz does. In vertical text, the layout leaves a mark of `VerticalMarksWithoutGpos.ttf` at its vertical origin.
 
 To write the font and the file again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this from
 the repository root:

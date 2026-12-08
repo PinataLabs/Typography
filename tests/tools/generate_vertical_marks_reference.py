@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) PinataLabs.
 # Licensed under the Apache License, Version 2.0.
-"""Builds VerticalMarks.ttf and writes VerticalMarks.harfbuzz.json, the glyphs that HarfBuzz gives for marks that
-GPOS attaches in horizontal and in vertical text (issue #217).
+"""Builds VerticalMarks.ttf and VerticalMarksWithoutGpos.ttf and writes VerticalMarks.harfbuzz.json, the glyphs that
+HarfBuzz gives for marks that GPOS attaches in horizontal and in vertical text (issue #217), and for marks that it places
+itself in a font without GPOS (issue #225).
 
 Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
 
@@ -18,8 +19,11 @@ heights of the ideographs are not the em, so that a mark that is placed one adva
   component of the ligature (mark-to-ligature).
 * `mkmk` attaches a circumflex to a circumflex before it (mark-to-mark).
 
-Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). Each row holds the case, the text, the
-direction, and the glyph ID, x and y of each glyph. A horizontal row gives x in font units from the start of the line.
+VerticalMarksWithoutGpos.ttf has the same glyphs and the `ccmp` ligature, and no GPOS or GDEF table. HarfBuzz then
+places each mark around its base from the boxes of the glyphs (hb-ot-shape-fallback), in vertical text too.
+
+Each text is shaped with each font in horizontal text ("ltr") and in vertical text ("ttb"). Each row holds the case,
+the text, the direction, the glyph ID, x and y of each glyph, and the font. A horizontal row gives x in font units from the start of the line.
 A vertical row gives the offset of each glyph from its vertical origin, as the layout does. VerticalMarksTests reads it.
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
@@ -37,6 +41,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from harfbuzz_reference import FONTS, load_font, write_reference
 
 FONT = "VerticalMarks.ttf"
+FALLBACK_POSITIONING_FONT = "VerticalMarksWithoutGpos.ttf"
 REFERENCE = os.path.join(FONTS, "VerticalMarks.harfbuzz.json")
 UNITS_PER_EM = 2000
 
@@ -77,6 +82,16 @@ feature mkmk {
 } mkmk;
 """
 
+# The ligature alone, so HarfBuzz places the marks itself, from the boxes of the glyphs.
+FALLBACK_POSITIONING_FEATURES = """
+languagesystem DFLT dflt;
+languagesystem hani dflt;
+
+feature ccmp {
+    sub u4E00 u4E8C by u4E00_u4E8C;
+} ccmp;
+"""
+
 # The case and the code points of each text.
 CASES = [
     ("MarkToBase", [0x4E8C, 0x0302]),
@@ -88,7 +103,7 @@ CASES = [
 ]
 
 
-def build_font():
+def build_font(file_name, features):
     names = [".notdef"] + ["u%04X" % c for c in CODE_POINTS] + [LIGATURE]
     builder = FontBuilder(UNITS_PER_EM, isTTF=True)
     builder.setupGlyphOrder(names)
@@ -107,11 +122,11 @@ def build_font():
     builder.setupHorizontalHeader(ascent=1600, descent=-400)
     builder.setupVerticalMetrics({".notdef": (UNITS_PER_EM, 0), **{n: (g[2], g[3]) for n, g in GLYPHS.items()}})
     builder.setupVerticalHeader(ascent=1000, descent=-1000)
-    builder.setupNameTable({"familyName": "VerticalMarks", "styleName": "Regular"})
+    builder.setupNameTable({"familyName": os.path.splitext(file_name)[0], "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=1600, sTypoDescender=-400, usWinAscent=1600, usWinDescent=400)
     builder.setupPost(keepGlyphNames=False)
-    addOpenTypeFeaturesFromString(builder.font, FEATURES)
-    path = os.path.join(FONTS, FONT)
+    addOpenTypeFeaturesFromString(builder.font, features)
+    path = os.path.join(FONTS, file_name)
     builder.font.save(path)
     return path
 
@@ -136,12 +151,13 @@ def shape(font, code_points, direction):
 
 
 def main():
-    font = load_font(build_font())
     rows = []
-    for case, code_points in CASES:
-        text = "".join(map(chr, code_points))
-        for direction in ("ltr", "ttb"):
-            rows.append([case, text, direction, shape(font, code_points, direction)])
+    for file_name, features in ((FONT, FEATURES), (FALLBACK_POSITIONING_FONT, FALLBACK_POSITIONING_FEATURES)):
+        font = load_font(build_font(file_name, features))
+        for case, code_points in CASES:
+            text = "".join(map(chr, code_points))
+            for direction in ("ltr", "ttb"):
+                rows.append([case, text, direction, shape(font, code_points, direction), file_name])
     write_reference(REFERENCE, rows)
 
 

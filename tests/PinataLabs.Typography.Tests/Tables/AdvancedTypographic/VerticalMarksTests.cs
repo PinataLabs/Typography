@@ -12,7 +12,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 
 /// <summary>
 /// VerticalMarks.ttf attaches marks to a base, to a ligature and to a mark with GPOS. In vertical text, HarfBuzz places
-/// a mark from the base along the line, past the advance height of the base (issue #217).
+/// a mark from the base along the line, past the advance height of the base (issue #217). VerticalMarksWithoutGpos.ttf has
+/// the same glyphs and no GPOS table.
 /// </summary>
 public class VerticalMarksTests
 {
@@ -22,19 +23,21 @@ public class VerticalMarksTests
         File.ReadAllText(TestFonts.VerticalMarksHarfBuzzReference),
         Options)!.Rows;
 
-    // Each row is a case, a text, the direction, and the glyph ID, x and y of each glyph. A "ttb" row gives the offset
-    // of each glyph from its vertical origin, and holds for vertical mixed text too, in which the ideographs and the
-    // marks of their clusters are upright.
+    // HarfBuzz places the marks of a font without GPOS from the boxes of the glyphs, in vertical text too. The layout
+    // leaves the mark of an upright base at its own vertical origin, with no advance (issue #225).
+    private const string WithoutGpos = "VerticalMarksWithoutGpos.ttf";
+
+    // Each row is a case, a text, the direction, the glyph ID, x and y of each glyph, and the font. A "ttb" row gives the
+    // offset of each glyph from its vertical origin, and holds for vertical mixed text too, in which the ideographs and
+    // the marks of their clusters are upright.
     [Test]
     public async Task LayoutPlacesTheMarksThatHarfBuzzPlaces()
     {
-        FontFamily family = new FontCollection().Add(TestFonts.VerticalMarksFile);
-
-        // The layout scales font units by size / (72 * UnitsPerEm), so at this size it keeps them unscaled.
-        Font font = family.CreateFont(72 * 2000);
         List<string> different = [];
         foreach (JsonElement[] row in Rows)
         {
+            // The layout scales font units by size / (72 * UnitsPerEm), so at this size it keeps them unscaled.
+            Font font = new FontCollection().Add(TestFonts.GetPath(row[4].GetString()!)).CreateFont(72 * 2000);
             string text = row[1].GetString()!;
             bool vertical = row[2].GetString() == "ttb";
             LayoutMode[] modes = vertical
@@ -46,9 +49,12 @@ public class VerticalMarksTests
                 string actual = vertical
                     ? GlyphPlaces.Describe(layout.Select(g => ((int)g.Glyph.GlyphMetrics.GlyphId, (int)MathF.Round(g.Glyph.GlyphMetrics.Offset.X), (int)MathF.Round(g.Glyph.GlyphMetrics.Offset.Y))))
                     : GlyphPlaces.Describe(layout);
-                if (GlyphPlaces.Describe(row[3]) != actual)
+                string expected = vertical && row[4].GetString() == WithoutGpos
+                    ? GlyphPlaces.Describe(row[3].EnumerateArray().Select(g => (g[0].GetInt32(), 0, 0)))
+                    : GlyphPlaces.Describe(row[3]);
+                if (expected != actual)
                 {
-                    different.Add($"{row[0].GetString()} {mode} expected [{GlyphPlaces.Describe(row[3])}] actual [{actual}]");
+                    different.Add($"{row[4].GetString()} {row[0].GetString()} {mode} expected [{expected}] actual [{actual}]");
                 }
             }
         }
