@@ -10,18 +10,18 @@ Namespace: `PinataLabs.Typography.Unicode`. Guide:
 
 `public readonly struct CodePoint : IComparable, IComparable<CodePoint>, IEquatable<CodePoint>`
 
-One Unicode scalar value.
+One Unicode code point, U+0000 to U+10FFFF. A lone surrogate is a code point.
 
 ### Make a code point
 
 | Member | Description |
 | --- | --- |
-| `CodePoint(char value)` | From a `char` that is not a surrogate. |
+| `CodePoint(char value)` | From a `char`. A lone surrogate is accepted. |
 | `CodePoint(char highSurrogate, char lowSurrogate)` | From a surrogate pair. |
-| `CodePoint(int value)`, `CodePoint(uint value)` | From a number. Must be a valid scalar value. |
+| `CodePoint(int value)`, `CodePoint(uint value)` | From a number. Throws `ArgumentOutOfRangeException` when the number is not in U+0000 to U+10FFFF. |
 | explicit conversions from `char`, `int`, `uint` | The same, as casts. |
 | `static ReplacementChar` | U+FFFD REPLACEMENT CHARACTER. |
-| `static IsValid(int value)`, `static IsValid(uint value)` | `true` if the number is a Unicode scalar value (not a surrogate, not above U+10FFFF). |
+| `static IsValid(int value)`, `static IsValid(uint value)` | `true` if the number is a Unicode code point, U+0000 to U+10FFFF. A surrogate is a code point. |
 
 ### Properties
 

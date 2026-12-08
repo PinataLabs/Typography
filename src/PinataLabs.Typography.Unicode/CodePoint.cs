@@ -10,7 +10,7 @@ using System.Runtime.CompilerServices;
 namespace PinataLabs.Typography.Unicode;
 
 /// <summary>
-/// Represents a Unicode value ([ U+0000..U+10FFFF ], inclusive).
+/// Represents a Unicode code point ([ U+0000..U+10FFFF ], inclusive), lone surrogates included.
 /// </summary>
 /// <remarks>
 /// This type's constructors and conversion operators validate the input, so consumers can call the APIs
@@ -33,22 +33,12 @@ public readonly struct CodePoint : IComparable, IComparable<CodePoint>, IEquatab
     /// <summary>
     /// Initializes a new instance of the <see cref="CodePoint"/> struct.
     /// </summary>
+    /// <remarks>
+    /// A lone surrogate (U+D800..U+DFFF) is accepted, as the <see cref="CodePoint(int)"/> constructor accepts it.
+    /// Its properties are the Unicode defaults for a surrogate, such as the line break class <see cref="LineBreakClass.SG"/>.
+    /// </remarks>
     /// <param name="value">The char representing the UTF-16 code unit</param>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// If <paramref name="value"/> represents a UTF-16 surrogate code point
-    /// U+D800..U+DFFF, inclusive.
-    /// </exception>
-    public CodePoint(char value)
-    {
-        uint expanded = value;
-
-        if (UnicodeUtility.IsSurrogateCodePoint(expanded))
-        {
-            ThrowArgumentOutOfRange(expanded, nameof(value), "Must not be in [ U+D800..U+DFFF ], inclusive.");
-        }
-
-        this.value = expanded;
-    }
+    public CodePoint(char value) => this.value = value;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CodePoint"/> struct.
@@ -69,7 +59,7 @@ public readonly struct CodePoint : IComparable, IComparable<CodePoint>, IEquatab
     /// </summary>
     /// <param name="value">The value to create the codepoint.</param>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// If <paramref name="value"/> does not represent a value Unicode scalar value.
+    /// If <paramref name="value"/> is not in [ U+0000..U+10FFFF ], inclusive.
     /// </exception>
     public CodePoint(int value)
         : this((uint)value)
@@ -81,7 +71,7 @@ public readonly struct CodePoint : IComparable, IComparable<CodePoint>, IEquatab
     /// </summary>
     /// <param name="value">The value to create the codepoint.</param>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// If <paramref name="value"/> does not represent a value Unicode scalar value.
+    /// If <paramref name="value"/> is not in [ U+0000..U+10FFFF ], inclusive.
     /// </exception>
     public CodePoint(uint value)
     {

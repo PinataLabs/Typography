@@ -64,8 +64,8 @@ This works when `charIndex` is at the start of a grapheme.
 
 ## The CodePoint type
 
-`CodePoint` is a value type for one Unicode scalar value. Make one from a `char`, a surrogate pair or
-an `int`:
+`CodePoint` is a value type for one Unicode code point, U+0000 to U+10FFFF. Make one from a `char`, a
+surrogate pair or an `int`:
 
 ```csharp
 CodePoint a = new('A');
@@ -74,8 +74,12 @@ CodePoint fromPair = new('\uD83D', '\uDE00'); // Also U+1F600.
 
 Console.WriteLine(smile.IsBmp);               // False
 Console.WriteLine(smile.Utf16SequenceLength); // 2
-Console.WriteLine(CodePoint.IsValid(0xD800)); // False: a lone surrogate is not a scalar value.
+Console.WriteLine(CodePoint.IsValid(0xD800)); // True: a lone surrogate is a code point.
 ```
+
+A lone surrogate, such as the high half of a pair that a run of text splits, is a code point too.
+Its properties are the Unicode defaults for a surrogate. The line break class is `SG`, the bidi class
+is `L`, the script is `Unknown` and the general category is `Surrogate`.
 
 `CodePoint.ReplacementChar` is U+FFFD.
 

@@ -582,8 +582,7 @@ public ref struct LineBreakEnumerator
     }
 
     private static bool IsMandatoryBreak(char value)
-        => !char.IsSurrogate(value)
-        && CodePoint.GetLineBreakClass(new CodePoint(value)) is LineBreakClass.BK or LineBreakClass.CR or LineBreakClass.LF or LineBreakClass.NL;
+        => CodePoint.GetLineBreakClass(new CodePoint(value)) is LineBreakClass.BK or LineBreakClass.CR or LineBreakClass.LF or LineBreakClass.NL;
 
     /// <summary>
     /// A character with its class after LB1.

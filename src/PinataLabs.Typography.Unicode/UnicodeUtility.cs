@@ -506,14 +506,6 @@ internal static class UnicodeUtility
         => IsInRangeInclusive(value, 0xDC00u, 0xDFFFu);
 
     /// <summary>
-    /// Returns <see langword="true"/> if <paramref name="value"/> is a UTF-16 surrogate code point,
-    /// i.e., is in [ U+D800..U+DFFF ], inclusive.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static bool IsSurrogateCodePoint(uint value)
-        => IsInRangeInclusive(value, 0xD800u, 0xDFFFu);
-
-    /// <summary>
     /// Returns <see langword="true"/> if <paramref name="value"/> is between
     /// <paramref name="lowerBound"/> and <paramref name="upperBound"/>, inclusive.
     /// </summary>

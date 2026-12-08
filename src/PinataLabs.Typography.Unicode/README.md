@@ -9,7 +9,7 @@ Use this package on its own when you need the character properties, code point a
 
 ## Features
 
-- `CodePoint`: a Unicode scalar value with its general category and its bidi class, line-break class, grapheme-cluster class and vertical orientation.
+- `CodePoint`: a Unicode code point, lone surrogates included, with its general category and its bidi class, line-break class, grapheme-cluster class and vertical orientation.
 - Enumerate the code points and grapheme clusters of a span of text.
 - `UnicodeInfo.Version`: the Unicode version of the property data.
 - `GlyphNameEncodings`: the PDF Standard, WinAnsi, MacRoman and MacExpert encodings and the Symbol and ZapfDingbats built-in encodings, as code to glyph name.
