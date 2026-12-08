@@ -832,23 +832,18 @@ internal static class TextLayout
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
-                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool hasVerticalForm, out IReadOnlyList<GlyphMetrics>? metrics))
+                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<GlyphMetrics>? metrics))
                 {
                     // Codepoint was skipped during original enumeration.
                     codePointIndex++;
                     continue;
                 }
 
-                // Determine whether the glyph advance should be calculated using vertical or horizontal metrics
-                // For vertical mixed layout we will be rotating glyphs with the vertical orientation type R or TR.
+                // Determine whether the glyph advance should be calculated using vertical or horizontal metrics.
+                // Vertical mixed layout rotates the glyphs that were shaped in a rotated run, so a mark has the
+                // orientation of its base.
                 CodePoint codePoint = codePointEnumerator.Current;
-                VerticalOrientationType verticalOrientationType = CodePoint.GetVerticalOrientationType(codePoint);
-                bool isRotated = isVerticalMixedLayout && verticalOrientationType is VerticalOrientationType.Rotate;
-                if (isVerticalMixedLayout && verticalOrientationType is VerticalOrientationType.TransformRotate)
-                {
-                    // Tr: upright only when the font has a vertical form for the glyph; otherwise rotate.
-                    isRotated = !hasVerticalForm;
-                }
+                bool isRotated = isVerticalMixedLayout && !isInUprightRun;
 
                 if (CodePoint.IsVariationSelector(codePoint))
                 {
