@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) PinataLabs.
 # Licensed under the Apache License, Version 2.0.
-"""Builds VerticalMarks.ttf and VerticalMarksCff.otf and writes a HarfBuzz reference for each, the glyphs that HarfBuzz
-gives for marks that GPOS attaches in horizontal and in vertical text (issue #217).
+"""Builds VerticalMarks.ttf, VerticalMarksCff.otf and VerticalMarksWithoutGpos.ttf and writes a HarfBuzz reference for
+each, the glyphs that HarfBuzz gives for marks that GPOS attaches in horizontal and in vertical text (issue #217), and
+for marks that it places itself in a font without GPOS (issue #225).
 
 Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
 
@@ -24,6 +25,12 @@ one em off. Its features:
 VerticalMarksCff.otf has the same glyphs as CFF outlines, the same metrics and features, and a VORG table (issue #223).
 HarfBuzz takes the vertical origin of a glyph along the line from VORG when the font has it, so each VORG origin is not
 where vmtx and the box put it. U+4E8C and the ligature have the default origin of the table.
+
+VerticalMarksWithoutGpos.ttf has the same glyphs and the `ccmp` ligature, and no GPOS or GDEF table, so HarfBuzz places
+each mark around its base from the boxes of the glyphs (hb-ot-shape-fallback). In vertical text it mixes two frames
+there: it ignores the offset of the base to the middle of the column and drops the vertical origin of the mark. The
+circumflex lands off the column edge and about 960 units above the base. The layout keeps each mark at its own vertical
+origin and VerticalMarksTests records that difference.
 
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts are shaped from the
 bottom of the column to its top ("btt") only, which is where the layout puts a right-to-left run of a vertical line.
@@ -48,7 +55,7 @@ from fontTools.ttLib import newTable
 
 from harfbuzz_reference import FONTS, load_font, write_reference
 
-FONTS_TO_BUILD = ["VerticalMarks.ttf", "VerticalMarksCff.otf"]
+FONTS_TO_BUILD = ["VerticalMarks.ttf", "VerticalMarksCff.otf", "VerticalMarksWithoutGpos.ttf"]
 UNITS_PER_EM = 2000
 
 LIGATURE = "u4E00_u4E8C"
@@ -99,6 +106,17 @@ feature mark {
 feature mkmk {
     pos mark u0302 <anchor 100 900> mark @TOP;
 } mkmk;
+"""
+
+# The ligature alone, so HarfBuzz places the marks itself, from the boxes of the glyphs.
+FEATURES_WITHOUT_GPOS = """
+languagesystem DFLT dflt;
+languagesystem hani dflt;
+languagesystem hebr dflt;
+
+feature ccmp {
+    sub u4E00 u4E8C by u4E00_u4E8C;
+} ccmp;
 """
 
 # The case and the code points of each text.
@@ -165,7 +183,7 @@ def build_font(file_name):
     builder.setupNameTable({"familyName": family, "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=1600, sTypoDescender=-400, usWinAscent=1600, usWinDescent=400)
     builder.setupPost(keepGlyphNames=False)
-    addOpenTypeFeaturesFromString(builder.font, FEATURES)
+    addOpenTypeFeaturesFromString(builder.font, FEATURES_WITHOUT_GPOS if "WithoutGpos" in file_name else FEATURES)
     path = os.path.join(FONTS, file_name)
     builder.font.save(path)
     return path
