@@ -72,7 +72,8 @@ the column, at the top of the advance height of the glyph:
 - Across the column, the origin is at half the advance width of the glyph. It is not the middle of
   the outline. For example, the vertical form of the ideographic comma `、` stays in the upper right
   of its column.
-- Along the column, the origin is the top side bearing (`vmtx`) above the top of the outline.
+- Along the column, the origin is the top side bearing (`vmtx`) above the top of the outline. A font
+  with CFF outlines and a `VORG` table gives the origin in that table, and the library uses it.
 
 ## Render vertical text
 
