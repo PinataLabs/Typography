@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 
@@ -21,7 +22,9 @@ public class VerticalMarksTests
 
     // Each row is a case, a text, the direction, and the glyph ID, x and y of each glyph. A "ttb" row gives the
     // horizontal origin of each glyph from the middle of the column at its top, with y up. It holds for vertical mixed
-    // text too, in which the ideographs and the marks of their clusters are upright.
+    // text too, in which the ideographs and the marks of their clusters are upright. A "btt" row is a right-to-left
+    // text, which the layout puts from the bottom of the column to its top (issue #224). The layout gives a mark of
+    // such a text before its base, so the glyphs of the row are compared in any order. Vertical mixed text turns Hebrew.
     [Test]
     [Arguments("VerticalMarks.ttf")]
     [Arguments("VerticalMarksCff.otf")]
@@ -39,23 +42,36 @@ public class VerticalMarksTests
         foreach (JsonElement[] row in rows)
         {
             string text = row[1].GetString()!;
-            bool vertical = row[2].GetString() == "ttb";
-            LayoutMode[] modes = vertical
-                ? [LayoutMode.VerticalLeftRight, LayoutMode.VerticalMixedLeftRight]
-                : [LayoutMode.HorizontalTopBottom];
+            string direction = row[2].GetString()!;
+            bool vertical = direction != "ltr";
+            LayoutMode[] modes = direction switch
+            {
+                "ltr" => [LayoutMode.HorizontalTopBottom],
+                "ttb" => [LayoutMode.VerticalLeftRight, LayoutMode.VerticalMixedLeftRight],
+                _ => [LayoutMode.VerticalLeftRight],
+            };
             foreach (LayoutMode mode in modes)
             {
                 IReadOnlyList<GlyphLayout> layout = TextLayout.GenerateLayout(text.AsSpan(), new TextOptions(font) { LayoutMode = mode });
                 string actual = vertical ? GlyphPlaces.DescribeColumn(layout) : GlyphPlaces.Describe(layout);
-                if (GlyphPlaces.Describe(row[3]) != actual)
+                string expected = GlyphPlaces.Describe(row[3]);
+                if (direction == "btt")
                 {
-                    different.Add($"{row[0].GetString()} {mode} expected [{GlyphPlaces.Describe(row[3])}] actual [{actual}]");
+                    expected = SortGlyphs(expected);
+                    actual = SortGlyphs(actual);
+                }
+
+                if (expected != actual)
+                {
+                    different.Add($"{row[0].GetString()} {mode} expected [{expected}] actual [{actual}]");
                 }
             }
         }
 
         await Assert.That(different).IsEmpty();
     }
+
+    private static string SortGlyphs(string glyphs) => string.Join(' ', glyphs.Split(' ').Order(StringComparer.Ordinal));
 
     private sealed class Reference
     {

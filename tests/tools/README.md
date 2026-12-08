@@ -1304,6 +1304,11 @@ text is shaped in horizontal and in vertical text. A row gives where HarfBuzz pu
 from the start of the line. The start of a vertical line is the middle of the column, at its top. `VerticalMarksTests`
 checks that the layout places the glyphs as HarfBuzz does.
 
+The `mark` feature also attaches the Hebrew point hiriq to the letter bet, for issue #224. The layout puts a
+right-to-left run of a vertical line from the bottom of the column to its top, so the Hebrew texts are shaped in that
+direction only ("btt"). HarfBuzz gives the glyphs of such a row from the top of the column, each mark after its base.
+The layout gives a mark before its base, so the test compares the glyphs of these rows in any order.
+
 The script also builds `VerticalMarksCff.otf` and writes `VerticalMarksCff.harfbuzz.json`, for issue #223. That font
 has the same glyphs as CFF outlines, the same metrics and features, and a `VORG` table. Each `VORG` origin is not where
 `vmtx` and the box of the glyph put the vertical origin, so the rows of the two fonts differ in vertical text.

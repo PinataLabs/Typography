@@ -19,12 +19,15 @@ one em off. Its features:
 * `mark` attaches the circumflex U+0302, the macron U+0304 and the dot below U+0323 to U+4E8C and to U+4E09
   (mark-to-base), and to the second component of the ligature (mark-to-ligature).
 * `mkmk` attaches a circumflex to a circumflex before it (mark-to-mark).
+* `mark` also attaches the Hebrew point hiriq U+05B4 to the letter bet U+05D1 (issue #224).
 
 VerticalMarksCff.otf has the same glyphs as CFF outlines, the same metrics and features, and a VORG table (issue #223).
 HarfBuzz takes the vertical origin of a glyph along the line from VORG when the font has it, so each VORG origin is not
 where vmtx and the box put it. U+4E8C and the ligature have the default origin of the table.
 
-Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). Each row holds the case, the text, the
+Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts are shaped from the
+bottom of the column to its top ("btt") only, which is where the layout puts a right-to-left run of a vertical line.
+HarfBuzz gives the glyphs of such a line from its top, each mark after its base. Each row holds the case, the text, the
 direction, and the glyph ID, x and y of each glyph: where HarfBuzz puts the horizontal origin of the glyph, in font
 units from the start of the line, with y up. The start of a vertical line is the middle of the column, at its top.
 VerticalMarksTests reads it.
@@ -50,7 +53,7 @@ UNITS_PER_EM = 2000
 
 LIGATURE = "u4E00_u4E8C"
 # A glyph keeps its ID when a glyph is added after it.
-GLYPH_ORDER = ["u4E00", "u4E8C", "u0302", "u0323", LIGATURE, "u4E09", "u0304"]
+GLYPH_ORDER = ["u4E00", "u4E8C", "u0302", "u0323", LIGATURE, "u4E09", "u0304", "u05D1", "u05B4"]
 # The advance width, the box as x min, y min, x max, y max, and the advance height and top side bearing of each glyph.
 GLYPHS = {
     "u4E00": (1800, (100, 0, 1700, 1400), 1500, 200),
@@ -60,6 +63,8 @@ GLYPHS = {
     LIGATURE: (3700, (200, -300, 3500, 1500), 1700, 50),
     "u4E09": (2001, (100, 0, 1300, 1400), 1600, 150),
     "u0304": (300, (-500, 1700, -100, 1900), 0, -1700),
+    "u05D1": (1200, (100, 0, 1100, 1000), 1300, 200),
+    "u05B4": (0, (-700, -300, -500, -100), 0, 400),
 }
 # The vertical origin along the line that VORG gives a glyph of the CFF font, and the default for the others.
 VORG_ORIGINS = {"u4E00": 1660, "u0302": 260, "u0323": -90, "u4E09": 1480, "u0304": 150}
@@ -68,6 +73,7 @@ VORG_DEFAULT_ORIGIN = 1760
 FEATURES = """
 languagesystem DFLT dflt;
 languagesystem hani dflt;
+languagesystem hebr dflt;
 
 feature ccmp {
     sub u4E00 u4E8C by u4E00_u4E8C;
@@ -76,11 +82,13 @@ feature ccmp {
 markClass u0302 <anchor 100 300> @TOP;
 markClass u0304 <anchor -300 1650> @TOP;
 markClass u0323 <anchor 150 -50> @BOTTOM;
+markClass u05B4 <anchor -600 -100> @BOTTOM;
 
 feature mark {
     lookup MARK_TO_BASE {
         pos base u4E8C <anchor 400 1500> mark @TOP <anchor 500 -200> mark @BOTTOM;
         pos base u4E09 <anchor 700 1400> mark @TOP <anchor 700 0> mark @BOTTOM;
+        pos base u05D1 <anchor 600 1000> mark @TOP <anchor 650 -50> mark @BOTTOM;
     } MARK_TO_BASE;
     lookup MARK_TO_LIGATURE {
         pos ligature u4E00_u4E8C <anchor 200 1600> mark @TOP <anchor 250 -100> mark @BOTTOM
@@ -105,6 +113,13 @@ CASES = [
     ("OffCentreBaseWithMark", [0x4E09, 0x0302]),
     ("OffCentreMark", [0x4E8C, 0x0304]),
     ("OffCentreBaseAndMark", [0x4E09, 0x0304]),
+]
+
+# The texts that are shaped from bottom to top only. generate_hebrew_marks_reference.py has Hebrew in horizontal text.
+BOTTOM_TO_TOP_CASES = [
+    ("RightToLeftMark", [0x05D1, 0x05B4]),
+    ("RightToLeftMarkAfterBase", [0x05D1, 0x05D1, 0x05B4]),
+    ("RightToLeftMarkBeforeBase", [0x05D1, 0x05B4, 0x05D1]),
 ]
 
 
@@ -175,10 +190,11 @@ def main():
     for file_name in FONTS_TO_BUILD:
         font = load_font(build_font(file_name))
         rows = []
-        for case, code_points in CASES:
-            text = "".join(map(chr, code_points))
-            for direction in ("ltr", "ttb"):
-                rows.append([case, text, direction, shape(font, code_points, direction)])
+        for cases, directions in ((CASES, ("ltr", "ttb")), (BOTTOM_TO_TOP_CASES, ("btt",))):
+            for case, code_points in cases:
+                text = "".join(map(chr, code_points))
+                for direction in directions:
+                    rows.append([case, text, direction, shape(font, code_points, direction)])
         write_reference(os.path.join(FONTS, os.path.splitext(file_name)[0] + ".harfbuzz.json"), rows)
 
 

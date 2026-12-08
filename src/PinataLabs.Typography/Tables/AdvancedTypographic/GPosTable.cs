@@ -366,6 +366,8 @@ internal class GPosTable : Table
                 }
                 else
                 {
+                    // Also for a right-to-left run of a vertical line, which the layout puts from the bottom of the
+                    // column to its top: the glyphs come to the pen in reverse order, the mark before its base.
                     for (int k = j + 1; k < currentIndex + 1; k++)
                     {
                         markData = collection[k];

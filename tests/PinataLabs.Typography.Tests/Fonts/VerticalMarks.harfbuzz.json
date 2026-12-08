@@ -20,6 +20,9 @@
     ["OffCentreMark","\u4e8c\u0304","ltr",[[2,0,0],[7,700,-150]]],
     ["OffCentreMark","\u4e8c\u0304","ttb",[[2,-950,-1600],[7,-250,-1750]]],
     ["OffCentreBaseAndMark","\u4e09\u0304","ltr",[[6,0,0],[7,1000,-250]]],
-    ["OffCentreBaseAndMark","\u4e09\u0304","ttb",[[6,-1000,-1550],[7,0,-1800]]]
+    ["OffCentreBaseAndMark","\u4e09\u0304","ttb",[[6,-1000,-1550],[7,0,-1800]]],
+    ["RightToLeftMark","\u05d1\u05b4","btt",[[8,-600,-1200],[9,650,-1150]]],
+    ["RightToLeftMarkAfterBase","\u05d1\u05d1\u05b4","btt",[[8,-600,-1200],[9,650,-1150],[8,-600,-2500]]],
+    ["RightToLeftMarkBeforeBase","\u05d1\u05b4\u05d1","btt",[[8,-600,-1200],[8,-600,-2500],[9,650,-2450]]]
   ]
 }
