@@ -53,6 +53,7 @@ A `BidiParagraph` has these members:
 | `Length` | The number of `char` values in the paragraph, the separator included. |
 | `ParagraphLevel` | The embedding level of the paragraph. It is even for left to right and odd for right to left. |
 | `Levels` | The embedding level of each `char` of the paragraph, in logical order. |
+| `IsRemovedByX9(index)` | Whether rule X9 removes the `char` at `index` from the ordering. |
 | `GetVisualRuns(lineStart, lineLength)` | The runs of one line of the paragraph, in visual order. |
 
 The paragraph keeps a copy of the text, so the span that you pass does not have to stay alive.
@@ -68,6 +69,29 @@ BidiParagraph paragraph = BidiParagraph.Resolve("abc كتب 123", BidiParagraphD
 
 `Resolve` throws `ArgumentException` when the text holds more than one paragraph, such as
 `"abc\nكتب"`. Use `ResolveAll` for text that can contain line feeds.
+
+### Resolve every paragraph of a line at one level
+
+`Auto` gives each paragraph its own level. A layout engine that holds one line with a paragraph
+separator in it, such as a line break inside formatted text, often wants the whole line at one
+level instead. `BidiParagraph.GetTextDirection` reads the direction of the first strong character
+anywhere in the text, as rule HL1 allows, and does not stop at a paragraph separator. It skips
+isolates as rule P2 does. It returns `LeftToRight` or `RightToLeft`, and `LeftToRight` when the text
+has no strong character. It never returns `Auto`.
+
+```csharp
+string text = "abc\u2029\u05D0\u05D1";
+
+BidiParagraphDirection direction = BidiParagraph.GetTextDirection(text);
+foreach (BidiParagraph paragraph in BidiParagraph.ResolveAll(text, direction))
+{
+    Console.WriteLine($"{paragraph.Start} {paragraph.Length} {paragraph.ParagraphLevel}");
+}
+// 0 4 0
+// 4 2 0
+```
+
+With `Auto`, the second paragraph would be at level 1.
 
 ## Order the runs of a line
 
@@ -103,11 +127,32 @@ Rule X9 removes the embedding and override controls, such as U+202B RIGHT-TO-LEF
 other characters of bidi class BN, such as U+00AD SOFT HYPHEN, from the ordering. Each still has an
 entry in `Levels`, but it is in no run, and it ends the run before it.
 
+`IsRemovedByX9(index)` tells you which characters these are. The index is relative to `Start`, like
+`Levels`, and an index outside the paragraph throws `ArgumentOutOfRangeException`. A layout engine
+can use it to skip the characters that are not part of the visual order. The Unicode test files mark
+them with `x`.
+
+```csharp
+BidiParagraph paragraph = BidiParagraph.Resolve("a\u200Db\u202Ac", BidiParagraphDirection.Auto);
+
+for (int i = 0; i < paragraph.Length; i++)
+{
+    Console.WriteLine($"{i} {paragraph.IsRemovedByX9(i)}");
+}
+// 0 False
+// 1 True
+// 2 False
+// 3 True
+// 4 False
+```
+
 U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER are the exceptions. A shaper must see them
 next to the letters they join, so they stay in a run. A joiner goes with the character before it.
 When the direction changes at the joiner and the character after it joins to it, as an Arabic letter
 does, the joiner goes with the run after it. A joiner at the start of a line goes with the character
 after it.
+
+`IsRemovedByX9` is true for these two joiners too, even though they stay in a run.
 
 ## Read the script of a character
 

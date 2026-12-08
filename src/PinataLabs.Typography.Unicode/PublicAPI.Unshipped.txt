@@ -80,6 +80,7 @@ PinataLabs.Typography.Unicode.BidiLevelRun.Level.get -> byte
 PinataLabs.Typography.Unicode.BidiLevelRun.Start.get -> int
 PinataLabs.Typography.Unicode.BidiParagraph
 PinataLabs.Typography.Unicode.BidiParagraph.GetVisualRuns(int lineStart, int lineLength) -> PinataLabs.Typography.Unicode.BidiLevelRun[]!
+PinataLabs.Typography.Unicode.BidiParagraph.IsRemovedByX9(int index) -> bool
 PinataLabs.Typography.Unicode.BidiParagraph.Length.get -> int
 PinataLabs.Typography.Unicode.BidiParagraph.Levels.get -> System.ReadOnlySpan<byte>
 PinataLabs.Typography.Unicode.BidiParagraph.ParagraphLevel.get -> byte
@@ -90,6 +91,7 @@ PinataLabs.Typography.Unicode.BidiParagraphDirection.LeftToRight = 0 -> PinataLa
 PinataLabs.Typography.Unicode.BidiParagraphDirection.RightToLeft = 1 -> PinataLabs.Typography.Unicode.BidiParagraphDirection
 static PinataLabs.Typography.Unicode.BidiLevelRun.operator !=(PinataLabs.Typography.Unicode.BidiLevelRun left, PinataLabs.Typography.Unicode.BidiLevelRun right) -> bool
 static PinataLabs.Typography.Unicode.BidiLevelRun.operator ==(PinataLabs.Typography.Unicode.BidiLevelRun left, PinataLabs.Typography.Unicode.BidiLevelRun right) -> bool
+static PinataLabs.Typography.Unicode.BidiParagraph.GetTextDirection(System.ReadOnlySpan<char> text) -> PinataLabs.Typography.Unicode.BidiParagraphDirection
 static PinataLabs.Typography.Unicode.BidiParagraph.Resolve(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction) -> PinataLabs.Typography.Unicode.BidiParagraph!
 static PinataLabs.Typography.Unicode.BidiParagraph.ResolveAll(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction) -> PinataLabs.Typography.Unicode.BidiParagraph![]!
 static PinataLabs.Typography.Unicode.CodePoint.GetScriptClass(PinataLabs.Typography.Unicode.CodePoint codePoint) -> PinataLabs.Typography.Unicode.ScriptClass

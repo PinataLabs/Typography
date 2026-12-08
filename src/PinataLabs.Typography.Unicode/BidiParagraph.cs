@@ -88,6 +88,53 @@ public sealed class BidiParagraph
     internal ReadOnlySpan<char> Text => this.text;
 
     /// <summary>
+    /// Gets whether rule X9 removes the character at an index from the ordering.
+    /// </summary>
+    /// <remarks>
+    /// Rule X9 removes the explicit embedding and override controls (LRE, RLE, LRO, RLO and PDF) and every character of
+    /// class BN, which includes U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER. A removed character has an
+    /// entry in <see cref="Levels"/> like any other, but it takes no part in the ordering. The two joiners count as
+    /// removed here even though <see cref="GetVisualRuns"/> keeps them in a run, for the shaper. The two code units of a
+    /// surrogate pair give the same answer.
+    /// </remarks>
+    /// <param name="index">The index of the code unit, from <see cref="Start"/> like <see cref="Levels"/>.</param>
+    /// <returns><see langword="true"/> when rule X9 removes the character.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative, or not less than <see cref="Length"/>.</exception>
+    public bool IsRemovedByX9(int index)
+    {
+        if ((uint)index >= (uint)this.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        return BidiAlgorithm.IsRemovedByX9(this.types[this.Start + index]);
+    }
+
+    /// <summary>
+    /// Gets the direction of the first strong character of a text, for a caller that resolves a text of several
+    /// paragraphs at one level.
+    /// </summary>
+    /// <remarks>
+    /// Rules P2 and P3 read the direction from the first character of class L, R or AL that is not inside an isolate,
+    /// but unlike <see cref="ResolveAll"/> this looks past each paragraph separator, as rule HL1 allows. Pass the result
+    /// to <see cref="ResolveAll"/> to resolve every paragraph of one line of text at one level.
+    /// </remarks>
+    /// <param name="text">The text.</param>
+    /// <returns>
+    /// <see cref="BidiParagraphDirection.RightToLeft"/> when the first strong character is of class R or AL, and
+    /// <see cref="BidiParagraphDirection.LeftToRight"/> when it is of class L or the text has none. It is never
+    /// <see cref="BidiParagraphDirection.Auto"/>.
+    /// </returns>
+    public static BidiParagraphDirection GetTextDirection(ReadOnlySpan<char> text)
+    {
+        var data = new BidiData();
+        data.Init(text, 2);
+        return BidiAlgorithm.Instance.Value!.ResolveTextEmbeddingLevel(data.Types) == 1
+            ? BidiParagraphDirection.RightToLeft
+            : BidiParagraphDirection.LeftToRight;
+    }
+
+    /// <summary>
     /// Resolves a paragraph of text.
     /// </summary>
     /// <param name="text">The paragraph. A paragraph separator can only be its last code unit, or CR LF its last two.</param>

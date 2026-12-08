@@ -182,6 +182,93 @@ public class BidiParagraphTests
     }
 
     [Test]
+    public async Task GetTextDirectionReadsPastAParagraphSeparator()
+    {
+        string text = " \u2029\u05D0\u05D1";
+
+        await Assert.That(BidiParagraph.GetTextDirection(text)).IsEqualTo(BidiParagraphDirection.RightToLeft);
+    }
+
+    [Test]
+    public async Task GetTextDirectionOfTextWithALeadingLetterBeforeASeparatorIsThatLetterDirection()
+    {
+        string text = "abc\u2029\u05D0\u05D1";
+
+        BidiParagraphDirection direction = BidiParagraph.GetTextDirection(text);
+        BidiParagraph[] paragraphs = BidiParagraph.ResolveAll(text, direction);
+
+        await Assert.That(direction).IsEqualTo(BidiParagraphDirection.LeftToRight);
+        await Assert.That(paragraphs.Length).IsEqualTo(2);
+        await Assert.That(paragraphs[0].ParagraphLevel).IsEqualTo((byte)0);
+        await Assert.That(paragraphs[1].ParagraphLevel).IsEqualTo((byte)0);
+    }
+
+    [Test]
+    [Arguments("123 !", BidiParagraphDirection.LeftToRight)]
+    [Arguments("\u05D0", BidiParagraphDirection.RightToLeft)]
+    [Arguments("\u0627", BidiParagraphDirection.RightToLeft)]
+    [Arguments("a\u05D0", BidiParagraphDirection.LeftToRight)]
+    [Arguments("\u2067a\u2069\u05D0", BidiParagraphDirection.RightToLeft)]
+    [Arguments("\u2067\u05D0\u2069a", BidiParagraphDirection.LeftToRight)]
+    [Arguments("\u2067\u05D0\u2029a", BidiParagraphDirection.LeftToRight)]
+    [Arguments("\u2066\u05D0\u2029\u05D0", BidiParagraphDirection.RightToLeft)]
+    [Arguments("\u2069\u05D0", BidiParagraphDirection.RightToLeft)]
+    public async Task GetTextDirectionSkipsIsolates(string text, BidiParagraphDirection expected)
+    {
+        await Assert.That(BidiParagraph.GetTextDirection(text)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task GetTextDirectionOfOneParagraphMatchesAutoResolve()
+    {
+        foreach (string text in new[] { "abc", "\u05D0bc", "\u2067a\u2069\u05D0", "\u2068\u05D0\u2069a", "12\u05D0a" })
+        {
+            BidiParagraphDirection direction = BidiParagraph.GetTextDirection(text);
+            byte level = BidiParagraph.Resolve(text, BidiParagraphDirection.Auto).ParagraphLevel;
+
+            await Assert.That(direction == BidiParagraphDirection.RightToLeft).IsEqualTo(level == 1);
+        }
+    }
+
+    [Test]
+    public async Task IsRemovedByX9IsTrueForEmbeddingControlsAndBoundaryNeutrals()
+    {
+        BidiParagraph paragraph = BidiParagraph.Resolve("a" + Zwj + "b" + Lre + "c" + SoftHyphen + Pdf, BidiParagraphDirection.Auto);
+
+        bool[] removed = Enumerable.Range(0, paragraph.Length).Select(paragraph.IsRemovedByX9).ToArray();
+        await Assert.That(removed).IsEquivalentTo(new[] { false, true, false, true, false, true, true });
+    }
+
+    [Test]
+    public async Task IsRemovedByX9FindsTheJoinerAndTheEmbeddingOfTheIssueExample()
+    {
+        BidiParagraph paragraph = BidiParagraph.Resolve("a" + Zwj + "b" + Lre + "c", BidiParagraphDirection.Auto);
+
+        int[] removed = Enumerable.Range(0, paragraph.Length).Where(paragraph.IsRemovedByX9).ToArray();
+        await Assert.That(removed).IsEquivalentTo(new[] { 1, 3 });
+    }
+
+    [Test]
+    public async Task IsRemovedByX9IsRelativeToTheStartOfTheParagraph()
+    {
+        BidiParagraph second = BidiParagraph.ResolveAll("ab\n" + Lre + "c", BidiParagraphDirection.Auto)[1];
+
+        await Assert.That(second.Start).IsEqualTo(3);
+        await Assert.That(second.IsRemovedByX9(0)).IsTrue();
+        await Assert.That(second.IsRemovedByX9(1)).IsFalse();
+    }
+
+    [Test]
+    [Arguments(-1)]
+    [Arguments(3)]
+    public async Task IsRemovedByX9RejectsAnIndexOutsideTheParagraph(int index)
+    {
+        BidiParagraph paragraph = BidiParagraph.Resolve("abc", BidiParagraphDirection.Auto);
+
+        await Assert.That(() => paragraph.IsRemovedByX9(index)).Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
     public async Task JoiningControlsStayInsideTheRunAroundThem()
     {
         foreach (string joiner in new[] { Zwj, Zwnj })
@@ -541,6 +628,11 @@ public class BidiParagraphTests
         for (int i = 0; i < text.Length; i++)
         {
             int expected = expectedLevels[codePointOfUnit[i]];
+            if (paragraph.IsRemovedByX9(i) != (expected < 0))
+            {
+                return $"code unit {i} removed by X9 {paragraph.IsRemovedByX9(i)}, expected {expected < 0}";
+            }
+
             if (expected >= 0 && levels[i] != expected)
             {
                 return $"code unit {i} level {levels[i]}, expected {expected}";
