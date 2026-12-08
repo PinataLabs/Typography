@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 
@@ -22,9 +21,9 @@ public class VerticalMarksTests
         File.ReadAllText(TestFonts.VerticalMarksHarfBuzzReference),
         Options)!.Rows;
 
-    // Each row is a case, a text, the direction, and the glyph ID, x and y of each glyph. A "ttb" row gives the offset
-    // of each glyph from its vertical origin, and holds for vertical mixed text too, in which the ideographs and the
-    // marks of their clusters are upright.
+    // Each row is a case, a text, the direction, and the glyph ID, x and y of each glyph. A "ttb" row gives the
+    // horizontal origin of each glyph from the middle of the column at its top, with y up. It holds for vertical mixed
+    // text too, in which the ideographs and the marks of their clusters are upright.
     [Test]
     public async Task LayoutPlacesTheMarksThatHarfBuzzPlaces()
     {
@@ -43,9 +42,7 @@ public class VerticalMarksTests
             foreach (LayoutMode mode in modes)
             {
                 IReadOnlyList<GlyphLayout> layout = TextLayout.GenerateLayout(text.AsSpan(), new TextOptions(font) { LayoutMode = mode });
-                string actual = vertical
-                    ? GlyphPlaces.Describe(layout.Select(g => ((int)g.Glyph.GlyphMetrics.GlyphId, (int)MathF.Round(g.Glyph.GlyphMetrics.Offset.X), (int)MathF.Round(g.Glyph.GlyphMetrics.Offset.Y))))
-                    : GlyphPlaces.Describe(layout);
+                string actual = vertical ? GlyphPlaces.DescribeColumn(layout) : GlyphPlaces.Describe(layout);
                 if (GlyphPlaces.Describe(row[3]) != actual)
                 {
                     different.Add($"{row[0].GetString()} {mode} expected [{GlyphPlaces.Describe(row[3])}] actual [{actual}]");

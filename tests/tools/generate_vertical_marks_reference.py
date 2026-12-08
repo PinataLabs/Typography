@@ -19,8 +19,9 @@ heights of the ideographs are not the em, so that a mark that is placed one adva
 * `mkmk` attaches a circumflex to a circumflex before it (mark-to-mark).
 
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). Each row holds the case, the text, the
-direction, and the glyph ID, x and y of each glyph. A horizontal row gives x in font units from the start of the line.
-A vertical row gives the offset of each glyph from its vertical origin, as the layout does. VerticalMarksTests reads it.
+direction, and the glyph ID, x and y of each glyph: where HarfBuzz puts the horizontal origin of the glyph, in font
+units from the start of the line, with y up. The start of a vertical line is the middle of the column, at its top.
+VerticalMarksTests reads it.
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 """
@@ -40,8 +41,9 @@ FONT = "VerticalMarks.ttf"
 REFERENCE = os.path.join(FONTS, "VerticalMarks.harfbuzz.json")
 UNITS_PER_EM = 2000
 
-CODE_POINTS = [0x4E00, 0x4E8C, 0x0302, 0x0323]
 LIGATURE = "u4E00_u4E8C"
+# A glyph keeps its ID when a glyph is added after it.
+GLYPH_ORDER = ["u4E00", "u4E8C", "u0302", "u0323", LIGATURE]
 # The advance width, the box as x min, y min, x max, y max, and the advance height and top side bearing of each glyph.
 GLYPHS = {
     "u4E00": (1800, (100, 0, 1700, 1400), 1500, 200),
@@ -89,10 +91,9 @@ CASES = [
 
 
 def build_font():
-    names = [".notdef"] + ["u%04X" % c for c in CODE_POINTS] + [LIGATURE]
     builder = FontBuilder(UNITS_PER_EM, isTTF=True)
-    builder.setupGlyphOrder(names)
-    builder.setupCharacterMap({c: "u%04X" % c for c in CODE_POINTS})
+    builder.setupGlyphOrder([".notdef"] + GLYPH_ORDER)
+    builder.setupCharacterMap({int(n[1:], 16): n for n in GLYPH_ORDER if n != LIGATURE})
     glyphs = {".notdef": TTGlyphPen(None).glyph()}
     for glyph_name, (_, (x_min, y_min, x_max, y_max), _, _) in GLYPHS.items():
         pen = TTGlyphPen(None)
@@ -123,15 +124,11 @@ def shape(font, code_points, direction):
     buffer.direction = direction
     hb.shape(font, buffer)
     glyphs = []
-    x = 0
+    x = y = 0
     for info, position in zip(buffer.glyph_infos, buffer.glyph_positions):
-        if direction == "ttb":
-            # HarfBuzz gives the offset from the horizontal origin; the offset that GPOS gave is from the vertical one.
-            origin_x, origin_y = font.get_glyph_v_origin(info.codepoint)
-            glyphs.append([info.codepoint, position.x_offset + origin_x, position.y_offset + origin_y])
-            continue
-        glyphs.append([info.codepoint, x + position.x_offset, position.y_offset])
+        glyphs.append([info.codepoint, x + position.x_offset, y + position.y_offset])
         x += position.x_advance
+        y += position.y_advance
     return glyphs
 
 

@@ -29,4 +29,16 @@ internal static class GlyphPlaces
             (int)g.Glyph.GlyphMetrics.GlyphId,
             (int)MathF.Round(g.PenLocation.X - layout[0].PenLocation.X + g.Glyph.GlyphMetrics.Offset.X),
             (int)MathF.Round(g.Glyph.GlyphMetrics.Offset.Y))));
+
+    /// <summary>
+    /// Writes the glyphs of one column of a vertical layout, at a size that keeps font units unscaled and with a line
+    /// spacing of 1: the horizontal origin of each glyph from the middle of the column at its top, with y up.
+    /// </summary>
+    /// <param name="layout">The glyphs of the layout.</param>
+    /// <returns>The glyphs.</returns>
+    public static string DescribeColumn(IReadOnlyList<GlyphLayout> layout)
+        => Describe(layout.Select(g => (
+            (int)g.Glyph.GlyphMetrics.GlyphId,
+            (int)MathF.Round(g.PenLocation.X + g.Offset.X + g.Glyph.GlyphMetrics.Offset.X - layout[0].PenLocation.X - (g.AdvanceX * .5F)),
+            (int)MathF.Round(layout[0].PenLocation.Y - g.PenLocation.Y - g.Offset.Y + g.Glyph.GlyphMetrics.Offset.Y))));
 }

@@ -1299,8 +1299,9 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 `VerticalMarks.harfbuzz.json` next to it, for issue #217. The font has 2000 units to the em and gives its ideographs
 advance heights other than the em. Its `mark` feature attaches a circumflex and a dot below to U+4E8C and to the second
 component of the ligature of U+4E00 U+4E8C, which `ccmp` makes, and its `mkmk` feature attaches a circumflex to a
-circumflex. Each text is shaped in horizontal and in vertical text. A vertical row gives the offset of each glyph from
-its vertical origin. `VerticalMarksTests` checks that the layout places the marks as HarfBuzz does.
+circumflex. Each text is shaped in horizontal and in vertical text. A row gives where HarfBuzz puts the horizontal
+origin of each glyph, from the start of the line. The start of a vertical line is the middle of the column, at its top.
+`VerticalMarksTests` checks that the layout places the glyphs as HarfBuzz does.
 
 To write the font and the file again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this from
 the repository root:
