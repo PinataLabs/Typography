@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using PinataLabs.Typography.Unicode;
 
@@ -27,10 +28,19 @@ public partial class CodePointTests
 
     [Test]
     [MethodDataSource(nameof(BmpCodePoints_SurrogatesOnly))]
-    public async Task Ctor_Cast_Char_Invalid_Throws(char value)
+    public async Task Ctor_Cast_Char_LoneSurrogate_HasUnicodeDefaults(char value)
     {
-        await Assert.That(() => new CodePoint(value)).ThrowsExactly<ArgumentOutOfRangeException>().WithParameterName(nameof(value));
-        await Assert.That(() => (CodePoint)value).ThrowsExactly<ArgumentOutOfRangeException>().WithParameterName(nameof(value));
+        var codePoint = new CodePoint(value);
+
+        await Assert.That((CodePoint)value).IsEqualTo(codePoint);
+        await Assert.That(codePoint).IsEqualTo(new CodePoint((int)value));
+        await Assert.That(codePoint.Value).IsEqualTo((int)value);
+        await Assert.That(codePoint.ToString()).IsEqualTo(value.ToString());
+        await Assert.That(CodePoint.GetLineBreakClass(codePoint)).IsEqualTo(LineBreakClass.SG);
+        await Assert.That(CodePoint.GetBidiClass(codePoint).CharacterType).IsEqualTo(BidiCharacterType.LeftToRight);
+        await Assert.That(CodePoint.GetScriptClass(codePoint)).IsEqualTo(ScriptClass.Unknown);
+        await Assert.That(CodePoint.GetGraphemeClusterClass(codePoint)).IsEqualTo(GraphemeClusterClass.Any);
+        await Assert.That(CodePoint.GetGeneralCategory(codePoint)).IsEqualTo(UnicodeCategory.Surrogate);
     }
 
     [Test]
