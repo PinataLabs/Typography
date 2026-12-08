@@ -1268,6 +1268,24 @@ python tests/tools/generate_vertical_advance_reference.py
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 
+## Vertical marks reference
+
+`generate_vertical_marks_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/VerticalMarks.ttf` and writes
+`VerticalMarks.harfbuzz.json` next to it, for issue #217. The font has 2000 units to the em and gives its ideographs
+advance heights other than the em. Its `mark` feature attaches a circumflex and a dot below to U+4E8C and to the second
+component of the ligature of U+4E00 U+4E8C, which `ccmp` makes, and its `mkmk` feature attaches a circumflex to a
+circumflex. Each text is shaped in horizontal and in vertical text. A vertical row gives the offset of each glyph from
+its vertical origin. `VerticalMarksTests` checks that the layout places the marks as HarfBuzz does.
+
+To write the font and the file again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this from
+the repository root:
+
+```
+python tests/tools/generate_vertical_marks_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+
 ## Phantom point font
 
 `generate_phantom_point_font.py` builds `tests/PinataLabs.Typography.Tests/Fonts/PhantomPoints.ttf` for issue #170. Its
