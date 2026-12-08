@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (c) PinataLabs.
 # Licensed under the Apache License, Version 2.0.
-"""Builds VerticalMarks.ttf and writes VerticalMarks.harfbuzz.json, the glyphs that HarfBuzz gives for marks that
-GPOS attaches in horizontal and in vertical text (issue #217).
+"""Builds VerticalMarks.ttf and VerticalMarksCff.otf and writes a HarfBuzz reference for each, the glyphs that HarfBuzz
+gives for marks that GPOS attaches in horizontal and in vertical text (issue #217).
 
 Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
 
@@ -20,6 +20,10 @@ one em off. Its features:
   (mark-to-base), and to the second component of the ligature (mark-to-ligature).
 * `mkmk` attaches a circumflex to a circumflex before it (mark-to-mark).
 
+VerticalMarksCff.otf has the same glyphs as CFF outlines, the same metrics and features, and a VORG table (issue #223).
+HarfBuzz takes the vertical origin of a glyph along the line from VORG when the font has it, so each VORG origin is not
+where vmtx and the box put it. U+4E8C and the ligature have the default origin of the table.
+
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). Each row holds the case, the text, the
 direction, and the glyph ID, x and y of each glyph: where HarfBuzz puts the horizontal origin of the glyph, in font
 units from the start of the line, with y up. The start of a vertical line is the middle of the column, at its top.
@@ -35,12 +39,13 @@ os.environ["SOURCE_DATE_EPOCH"] = "0"
 import uharfbuzz as hb
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import newTable
 
 from harfbuzz_reference import FONTS, load_font, write_reference
 
-FONT = "VerticalMarks.ttf"
-REFERENCE = os.path.join(FONTS, "VerticalMarks.harfbuzz.json")
+FONTS_TO_BUILD = ["VerticalMarks.ttf", "VerticalMarksCff.otf"]
 UNITS_PER_EM = 2000
 
 LIGATURE = "u4E00_u4E8C"
@@ -56,6 +61,9 @@ GLYPHS = {
     "u4E09": (2001, (100, 0, 1300, 1400), 1600, 150),
     "u0304": (300, (-500, 1700, -100, 1900), 0, -1700),
 }
+# The vertical origin along the line that VORG gives a glyph of the CFF font, and the default for the others.
+VORG_ORIGINS = {"u4E00": 1660, "u0302": 260, "u0323": -90, "u4E09": 1480, "u0304": 150}
+VORG_DEFAULT_ORIGIN = 1760
 
 FEATURES = """
 languagesystem DFLT dflt;
@@ -100,29 +108,50 @@ CASES = [
 ]
 
 
-def build_font():
-    builder = FontBuilder(UNITS_PER_EM, isTTF=True)
+def draw_box(pen, box):
+    x_min, y_min, x_max, y_max = box
+    pen.moveTo((x_min, y_min))
+    pen.lineTo((x_min, y_max))
+    pen.lineTo((x_max, y_max))
+    pen.lineTo((x_max, y_min))
+    pen.closePath()
+
+
+def build_font(file_name):
+    is_ttf = file_name.endswith(".ttf")
+    family = os.path.splitext(file_name)[0]
+    builder = FontBuilder(UNITS_PER_EM, isTTF=is_ttf)
     builder.setupGlyphOrder([".notdef"] + GLYPH_ORDER)
     builder.setupCharacterMap({int(n[1:], 16): n for n in GLYPH_ORDER if n != LIGATURE})
-    glyphs = {".notdef": TTGlyphPen(None).glyph()}
-    for glyph_name, (_, (x_min, y_min, x_max, y_max), _, _) in GLYPHS.items():
-        pen = TTGlyphPen(None)
-        pen.moveTo((x_min, y_min))
-        pen.lineTo((x_min, y_max))
-        pen.lineTo((x_max, y_max))
-        pen.lineTo((x_max, y_min))
-        pen.closePath()
-        glyphs[glyph_name] = pen.glyph()
-    builder.setupGlyf(glyphs)
+    if is_ttf:
+        glyphs = {".notdef": TTGlyphPen(None).glyph()}
+        for glyph_name, (_, box, _, _) in GLYPHS.items():
+            pen = TTGlyphPen(None)
+            draw_box(pen, box)
+            glyphs[glyph_name] = pen.glyph()
+        builder.setupGlyf(glyphs)
+    else:
+        strings = {".notdef": T2CharStringPen(1000, None).getCharString()}
+        for glyph_name, (width, box, _, _) in GLYPHS.items():
+            pen = T2CharStringPen(width, None)
+            draw_box(pen, box)
+            strings[glyph_name] = pen.getCharString()
+        builder.setupCFF(family + "-Regular", {"FullName": family + " Regular"}, strings, {})
+        vorg = newTable("VORG")
+        vorg.majorVersion, vorg.minorVersion = 1, 0
+        vorg.defaultVertOriginY = VORG_DEFAULT_ORIGIN
+        vorg.VOriginRecords = dict(VORG_ORIGINS)
+        vorg.numVertOriginYMetrics = len(VORG_ORIGINS)
+        builder.font["VORG"] = vorg
     builder.setupHorizontalMetrics({".notdef": (1000, 0), **{n: (g[0], g[1][0]) for n, g in GLYPHS.items()}})
     builder.setupHorizontalHeader(ascent=1600, descent=-400)
     builder.setupVerticalMetrics({".notdef": (UNITS_PER_EM, 0), **{n: (g[2], g[3]) for n, g in GLYPHS.items()}})
     builder.setupVerticalHeader(ascent=1000, descent=-1000)
-    builder.setupNameTable({"familyName": "VerticalMarks", "styleName": "Regular"})
+    builder.setupNameTable({"familyName": family, "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=1600, sTypoDescender=-400, usWinAscent=1600, usWinDescent=400)
     builder.setupPost(keepGlyphNames=False)
     addOpenTypeFeaturesFromString(builder.font, FEATURES)
-    path = os.path.join(FONTS, FONT)
+    path = os.path.join(FONTS, file_name)
     builder.font.save(path)
     return path
 
@@ -143,13 +172,14 @@ def shape(font, code_points, direction):
 
 
 def main():
-    font = load_font(build_font())
-    rows = []
-    for case, code_points in CASES:
-        text = "".join(map(chr, code_points))
-        for direction in ("ltr", "ttb"):
-            rows.append([case, text, direction, shape(font, code_points, direction)])
-    write_reference(REFERENCE, rows)
+    for file_name in FONTS_TO_BUILD:
+        font = load_font(build_font(file_name))
+        rows = []
+        for case, code_points in CASES:
+            text = "".join(map(chr, code_points))
+            for direction in ("ltr", "ttb"):
+                rows.append([case, text, direction, shape(font, code_points, direction)])
+        write_reference(os.path.join(FONTS, os.path.splitext(file_name)[0] + ".harfbuzz.json"), rows)
 
 
 if __name__ == "__main__":

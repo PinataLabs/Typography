@@ -1304,8 +1304,12 @@ text is shaped in horizontal and in vertical text. A row gives where HarfBuzz pu
 from the start of the line. The start of a vertical line is the middle of the column, at its top. `VerticalMarksTests`
 checks that the layout places the glyphs as HarfBuzz does.
 
-To write the font and the file again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this from
-the repository root:
+The script also builds `VerticalMarksCff.otf` and writes `VerticalMarksCff.harfbuzz.json`, for issue #223. That font
+has the same glyphs as CFF outlines, the same metrics and features, and a `VORG` table. Each `VORG` origin is not where
+`vmtx` and the box of the glyph put the vertical origin, so the rows of the two fonts differ in vertical text.
+
+To write the fonts and the files again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this
+from the repository root:
 
 ```
 python tests/tools/generate_vertical_marks_reference.py

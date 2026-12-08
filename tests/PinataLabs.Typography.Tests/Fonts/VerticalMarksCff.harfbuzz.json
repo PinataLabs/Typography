@@ -1,0 +1,25 @@
+{
+  "harfbuzz": "15.0.0",
+  "rows": [
+    ["MarkToBase","\u4e8c\u0302","ltr",[[2,0,0],[3,300,1200]]],
+    ["MarkToBase","\u4e8c\u0302","ttb",[[2,-950,-1760],[3,-650,-560]]],
+    ["MarkToBaseAfterBase","\u4e8c\u4e8c\u0323","ltr",[[2,0,0],[2,1900,0],[4,2250,-150]]],
+    ["MarkToBaseAfterBase","\u4e8c\u4e8c\u0323","ttb",[[2,-950,-1760],[2,-950,-3460],[4,-600,-3610]]],
+    ["MarkToBaseAfterMark","\u4e8c\u0323\u0302","ltr",[[2,0,0],[4,350,-150],[3,300,1200]]],
+    ["MarkToBaseAfterMark","\u4e8c\u0323\u0302","ttb",[[2,-950,-1760],[4,-600,-1910],[3,-650,-560]]],
+    ["MarkToLigature","\u4e00\u4e8c\u0302","ltr",[[5,0,0],[3,2600,1100]]],
+    ["MarkToLigature","\u4e00\u4e8c\u0302","ttb",[[5,-1850,-1760],[3,750,-660]]],
+    ["MarkToLigatureAfterMark","\u4e00\u4e8c\u0323\u0302","ltr",[[5,0,0],[4,2450,-250],[3,2600,1100]]],
+    ["MarkToLigatureAfterMark","\u4e00\u4e8c\u0323\u0302","ttb",[[5,-1850,-1760],[4,600,-2010],[3,750,-660]]],
+    ["MarkToMark","\u4e8c\u0302\u0302","ltr",[[2,0,0],[3,300,1200],[3,300,1800]]],
+    ["MarkToMark","\u4e8c\u0302\u0302","ttb",[[2,-950,-1760],[3,-650,-560],[3,-650,40]]],
+    ["OffCentreBase","\u4e8c\u4e09","ltr",[[2,0,0],[6,1900,0]]],
+    ["OffCentreBase","\u4e8c\u4e09","ttb",[[2,-950,-1760],[6,-1000,-3180]]],
+    ["OffCentreBaseWithMark","\u4e09\u0302","ltr",[[6,0,0],[3,600,1100]]],
+    ["OffCentreBaseWithMark","\u4e09\u0302","ttb",[[6,-1000,-1480],[3,-400,-380]]],
+    ["OffCentreMark","\u4e8c\u0304","ltr",[[2,0,0],[7,700,-150]]],
+    ["OffCentreMark","\u4e8c\u0304","ttb",[[2,-950,-1760],[7,-250,-1910]]],
+    ["OffCentreBaseAndMark","\u4e09\u0304","ltr",[[6,0,0],[7,1000,-250]]],
+    ["OffCentreBaseAndMark","\u4e09\u0304","ttb",[[6,-1000,-1480],[7,0,-1730]]]
+  ]
+}
