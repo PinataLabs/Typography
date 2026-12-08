@@ -18,8 +18,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// holds for a default-ignorable glyph of one font between glyphs of the other. A default-ignorable character takes
 /// the font of the rest of its grapheme cluster, as a caller that takes a font for each grapheme cluster does: the
 /// fallback font, which hides it when it lacks it, also when the font of the text has it, or else the font of the
-/// text. In vertical mixed text, a run of the fallback font that starts at a mark keeps the orientation of
-/// the cluster of the mark.
+/// text. In vertical mixed text, a mark that the font of the text lacks takes the fallback font with its base, and
+/// keeps the orientation of the base.
 /// </summary>
 public class FontRunContextTests
 {

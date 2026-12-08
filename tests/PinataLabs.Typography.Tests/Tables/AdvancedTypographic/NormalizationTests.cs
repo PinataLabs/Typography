@@ -141,14 +141,24 @@ public class NormalizationTests
         await Assert.That(different).IsEmpty();
     }
 
-    // A fallback font replaces the glyphs that the primary font lacks, one character at a time.
-    // So it must not compose a mark into a base that the primary font has already drawn.
+    // In the fallback pass of each character, a fallback font replaces the glyphs that the primary font lacks, one
+    // character at a time. So it must not compose a mark into a base that the primary font has already drawn.
     [Test]
     public async Task FallbackFontKeepsTheMarkOfABaseThatThePrimaryFontHas()
     {
-        (int CodePoint, string Font)[] glyphs = ShapeWithFallback("ó");
+        (int CodePoint, string Font)[] glyphs = ShapeEachCharacterWithFallback("ó");
 
         await Assert.That(glyphs).IsEquivalentTo([(0x6F, BaseFont), (0x301, CaseFont)], CollectionOrdering.Matching);
+    }
+
+    // The fallback font has o and the acute that the primary font lacks, so it draws the whole grapheme cluster, and
+    // composes it as it does alone.
+    [Test]
+    public async Task FallbackFontComposesAGraphemeClusterThatThePrimaryFontLacksTheMarkOf()
+    {
+        (int CodePoint, string Font)[] glyphs = ShapeWithFallback("ó");
+
+        await Assert.That(glyphs).IsEquivalentTo([(0xF3, CaseFont)], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -164,7 +174,7 @@ public class NormalizationTests
     [Test]
     public async Task MarkThatThePrimaryFontLacksIsSortedWithTheOtherMarks()
     {
-        (int CodePoint, string Font)[] glyphs = ShapeWithFallback("q̣́");
+        (int CodePoint, string Font)[] glyphs = ShapeEachCharacterWithFallback("q̣́");
 
         await Assert.That(glyphs).IsEquivalentTo([(0x71, BaseFont), (0x323, BaseFont), (0x301, CaseFont)], CollectionOrdering.Matching);
     }
@@ -174,9 +184,18 @@ public class NormalizationTests
     [Test]
     public async Task FallbackFontKeepsTheVowelOfALeadThatThePrimaryFontHas()
     {
-        (int CodePoint, string Font)[] glyphs = ShapeWithFallback("\u1100\u1161", HangulLeadFont, HangulFont);
+        (int CodePoint, string Font)[] glyphs = ShapeEachCharacterWithFallback("\u1100\u1161", HangulLeadFont, HangulFont);
 
         await Assert.That(glyphs).IsEquivalentTo([(0x1100, HangulLeadFont), (0x1161, HangulFont)], CollectionOrdering.Matching);
+    }
+
+    // The fallback font has the lead too, so it draws the whole grapheme cluster, and composes the syllable.
+    [Test]
+    public async Task FallbackFontComposesASyllableThatThePrimaryFontLacksTheVowelOf()
+    {
+        (int CodePoint, string Font)[] glyphs = ShapeWithFallback("\u1100\u1161", HangulLeadFont, HangulFont);
+
+        await Assert.That(glyphs).IsEquivalentTo([(0xAC00, HangulFont)], CollectionOrdering.Matching);
     }
 
     // The Hangul shaper of each font moves a tone mark that the primary font lacks before its syllable, so the glyph
@@ -184,7 +203,7 @@ public class NormalizationTests
     [Test]
     public async Task ToneMarkThatThePrimaryFontLacksGoesBeforeTheSyllable()
     {
-        (int CodePoint, string Font)[] glyphs = ShapeWithFallback("\uAC00\u302E", HangulNotdefFont, HangulFont);
+        (int CodePoint, string Font)[] glyphs = ShapeEachCharacterWithFallback("\uAC00\u302E", HangulNotdefFont, HangulFont);
 
         await Assert.That(glyphs).IsEquivalentTo([(0x302E, HangulFont), (0xAC00, HangulNotdefFont)], CollectionOrdering.Matching);
     }
@@ -192,7 +211,7 @@ public class NormalizationTests
     [Test]
     public async Task ToneMarkGoesBeforeJamoThatTwoFontsDraw()
     {
-        (int CodePoint, string Font)[] glyphs = ShapeWithFallback("\u1100\u1161\u302E", HangulLeadFont, HangulFont);
+        (int CodePoint, string Font)[] glyphs = ShapeEachCharacterWithFallback("\u1100\u1161\u302E", HangulLeadFont, HangulFont);
 
         await Assert.That(glyphs).IsEquivalentTo([(0x302E, HangulFont), (0x1100, HangulLeadFont), (0x1161, HangulFont)], CollectionOrdering.Matching);
     }
@@ -234,6 +253,19 @@ public class NormalizationTests
 
         return TextLayout.GenerateLayout(text.AsSpan(), options)
             .Select(g => (g.Glyph.GlyphMetrics.CodePoint.Value, g.Glyph.GlyphMetrics.FontMetrics.Description.FontFamilyInvariantCulture))
+            .ToArray();
+    }
+
+    // Gives the glyphs of the fallback pass of each character, which the layout uses for a grapheme cluster that no
+    // fallback font draws whole.
+    private static (int CodePoint, string Font)[] ShapeEachCharacterWithFallback(string text, string primaryFont = BaseFont, string fallbackFont = CaseFont)
+    {
+        FontCollection collection = new();
+        Font primary = collection.Add(TestFonts.GetPath(primaryFont + ".ttf")).CreateFont(12);
+        Font fallback = collection.Add(TestFonts.GetPath(fallbackFont + ".ttf")).CreateFont(12);
+
+        return CharacterFallback.Shape(text, primary, fallback)
+            .Select(g => (g.CodePoint.Value, g.FontMetrics.Description.FontFamilyInvariantCulture))
             .ToArray();
     }
 

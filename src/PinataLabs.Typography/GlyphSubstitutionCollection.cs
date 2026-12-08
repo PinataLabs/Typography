@@ -77,8 +77,10 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     internal FontMetrics? FontMetrics { get; set; }
 
     /// <summary>
-    /// Gets or sets, for a fallback font, the <see cref="GlyphShapingData.SourceOffset"/> of each character that no earlier
-    /// font has a glyph for. <see langword="null"/> for the font of the text run.
+    /// Gets or sets, for a fallback font, the <see cref="GlyphShapingData.SourceOffset"/> of each character that the
+    /// font may replace: a character that no earlier font has a glyph for, or, in the pass of
+    /// <see cref="FallbackUnit.GraphemeCluster"/>, any character of the grapheme cluster of one.
+    /// <see langword="null"/> for the font of the text run.
     /// </summary>
     internal HashSet<int>? UnresolvedOffsets { get; set; }
 
@@ -140,9 +142,9 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     }
 
     /// <summary>
-    /// Gets a value indicating whether the glyphs in the range may become other glyphs. A fallback font replaces glyphs
-    /// character by character, so it may compose, ligate or decompose only characters that no earlier font has a glyph
-    /// for. Otherwise a glyph of an earlier font would lose the characters that the fallback font folded into it.
+    /// Gets a value indicating whether the glyphs in the range may become other glyphs. A fallback font may compose,
+    /// ligate or decompose only the characters of <see cref="UnresolvedOffsets"/>. Otherwise a glyph of an earlier font
+    /// would lose the characters that the fallback font folded into it.
     /// </summary>
     /// <param name="start">The zero-based index of the first glyph.</param>
     /// <param name="end">The zero-based index after the last glyph.</param>

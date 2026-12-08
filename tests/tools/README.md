@@ -947,8 +947,9 @@ shapes each run in a buffer of its font. A default-ignorable character takes the
 cluster (UAX #29), as a caller that takes a font for each grapheme cluster gives it: the fallback font when another
 character of the grapheme cluster takes it, and else the font of the text. So ZWNJ after a letter takes the font of
 the letter, and ZWJ between a letter and an emoji the font of the letter. HarfBuzz hides it in a font that lacks it,
-with the space glyph of a font that has one. A
-vertical case starts a run of the fallback font at a mark, which keeps the upright orientation of its cluster. As a control, it also shapes a text in one
+with the space glyph of a font that has one. Any other grapheme cluster takes the fallback font whole when the font of
+the text lacks one of its characters. A vertical case has a mark that the font of the text lacks: the fallback font
+draws the mark and its base, and the mark keeps the upright orientation of the base. As a control, it also shapes a text in one
 buffer of the font, where the lookup applies. The reference holds the glyph ID and the place of each glyph.
 
 `FontRunContextTests` checks that the layout gives the same glyphs in the same places.

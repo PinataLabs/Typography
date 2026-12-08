@@ -95,17 +95,20 @@ public class MarksWithoutGlyphClassesTests
     // MarksWithoutGlyphClassesGposAcute.ttf puts a second acute on the first, 50 units right and 900 up, wherever the
     // first goes. An acute that the GDEF table of MarksWithoutGlyphClassesGdefBaseAcute.ttf calls a base keeps its
     // advance and its place, and the marks after it go back over the base, as HarfBuzz moves them back by the advance of
-    // a glyph that it does not place. P is a glyph of the font and F a glyph of the fallback font. Places are in units of
+    // a glyph that it does not place. A fallback font that has the base too draws the whole grapheme cluster, as it
+    // does alone: MarksWithoutGlyphClassesBase.ttf draws f and the grave, and the GPOS of
+    // MarksWithoutGlyphClassesGposAcute.ttf attaches its acute to its a. P is a glyph of the font and F a glyph of the
+    // fallback font. Places are in units of
     // the font: MarksWithoutGlyphClassesLarge.ttf has an em of 2000 units.
     [Test]
     [Arguments("MarksWithoutGlyphClassesBase.ttf", "MarksWithoutGlyphClassesFallback.ttf", "f̀́", "2P@0,0 3P@300,62 4F@300,124")]
-    [Arguments("MarksWithoutGlyphClassesFallback.ttf", "MarksWithoutGlyphClassesBase.ttf", "f̀", "2F@0,0 3P@300,62")]
+    [Arguments("MarksWithoutGlyphClassesFallback.ttf", "MarksWithoutGlyphClassesBase.ttf", "f̀", "2F@0,0 3F@300,62")]
     [Arguments("MarksWithoutGlyphClassesBase.ttf", "MarksWithoutGlyphClassesLarge.ttf", "f̖́", "2P@0,0 2F@300,-62 1F@300,62")]
     [Arguments("MarksWithoutGlyphClassesLarge.ttf", "MarksWithoutGlyphClassesBase.ttf", "f̀́", "2F@0,0 3F@600,124 1P@600,248")]
     [Arguments("MarksWithoutGlyphClassesLigature.ttf", "MarksWithoutGlyphClassesFallback.ttf", "áb", "3P@0,0 4F@150,62")]
     [Arguments("MarksWithoutGlyphClassesGpos.ttf", "MarksWithoutGlyphClassesFallback.ttf", "f̀́", "2P@0,0 3P@300,700 4F@300,762")]
     [Arguments("MarksWithoutGlyphClassesBase.ttf", "MarksWithoutGlyphClassesGposAcute.ttf", "f́", "2P@0,0 2F@300,62")]
-    [Arguments("MarksWithoutGlyphClassesBase.ttf", "MarksWithoutGlyphClassesGposAcute.ttf", "á", "1P@0,0 2F@300,62")]
+    [Arguments("MarksWithoutGlyphClassesBase.ttf", "MarksWithoutGlyphClassesGposAcute.ttf", "á", "1F@0,0 2F@100,500")]
     [Arguments("MarksWithoutGlyphClassesGposAcute.ttf", "MarksWithoutGlyphClassesBase.ttf", "f́", "2F@0,0 2P@300,62")]
     [Arguments("MarksWithoutGlyphClassesGpos.ttf", "MarksWithoutGlyphClassesGposAcute.ttf", "f̀́", "2P@0,0 3P@300,700 2F@300,762")]
     [Arguments("MarksWithoutGlyphClassesGposAcute.ttf", "MarksWithoutGlyphClassesGpos.ttf", "f̀", "2F@0,0 3F@300,700")]

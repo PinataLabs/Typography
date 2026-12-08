@@ -171,7 +171,7 @@ internal static class TextLayout
                 ref textRunIndex,
                 ref codePointIndex,
                 ref bidiRunIndex,
-                false,
+                null,
                 textRun.Font!,
                 bidiRuns,
                 substitutions,
@@ -185,31 +185,8 @@ internal static class TextLayout
 
         if (!complete)
         {
-            // Finally try our fallback fonts.
-            // We do a complete run here across the whole collection.
-            foreach (Font font in fallbackFonts)
-            {
-                textRunIndex = 0;
-                codePointIndex = 0;
-                bidiRunIndex = 0;
-                if (FontRunShaper.Shape(
-                    text,
-                    [],
-                    [],
-                    0,
-                    textRuns,
-                    ref textRunIndex,
-                    ref codePointIndex,
-                    ref bidiRunIndex,
-                    true,
-                    font,
-                    bidiRuns,
-                    substitutions,
-                    positionings))
-                {
-                    break;
-                }
-            }
+            // Finally try our fallback fonts. Each shapes the whole text.
+            FontRunShaper.ShapeFallbacks(text, textRuns, fallbackFonts, bidiRuns, substitutions, positionings);
         }
 
         // Update the positions of the glyphs in the completed collection.

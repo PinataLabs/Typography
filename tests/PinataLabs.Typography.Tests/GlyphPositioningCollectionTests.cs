@@ -124,13 +124,11 @@ public class GlyphPositioningCollectionTests
         GlyphPositioningCollection positionings = new(options);
         TextRun[] textRuns = [new() { Start = 0, End = text.GetGraphemeCount(), Font = font }];
         BidiRun[] bidiRuns = [new(BidiCharacterType.LeftToRight, 0, 0, CodePoint.GetCodePointCount(text))];
-        foreach (Font runFont in new[] { font, fallback })
-        {
-            int textRunIndex = 0;
-            int codePointIndex = 0;
-            int bidiRunIndex = 0;
-            FontRunShaper.Shape(text, [], [], 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, runFont == fallback, runFont, bidiRuns, substitutions, positionings);
-        }
+        int textRunIndex = 0;
+        int codePointIndex = 0;
+        int bidiRunIndex = 0;
+        FontRunShaper.Shape(text, [], [], 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, null, font, bidiRuns, substitutions, positionings);
+        FontRunShaper.ShapeFallbacks(text, textRuns, [fallback], bidiRuns, substitutions, positionings);
 
         List<int> runLengths = [];
         ShapingRunEnumerator runs = new(positionings);

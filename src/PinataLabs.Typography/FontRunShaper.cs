@@ -33,7 +33,7 @@ internal static class FontRunShaper
         int textRunIndex = 0;
         int codePointIndex = 0;
         int bidiRunIndex = 0;
-        Shape(text, default, default, 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, false, font, bidiRuns, substitutions, positionings);
+        Shape(text, default, default, 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, null, font, bidiRuns, substitutions, positionings);
         font.FontMetrics.UpdatePositions(positionings);
         positionings.HideDefaultIgnorables();
         return positionings;
@@ -52,7 +52,9 @@ internal static class FontRunShaper
     /// <param name="textRunIndex">The index of the text run that the next grapheme belongs to.</param>
     /// <param name="codePointIndex">The index of the next codepoint in the text.</param>
     /// <param name="bidiRunIndex">The index of the bidi run that the next codepoint belongs to.</param>
-    /// <param name="isFallbackRun">Whether the font only replaces the glyphs that an earlier font lacks.</param>
+    /// <param name="fallbackUnit">
+    /// What the font replaces of the glyphs that an earlier font lacks, or <see langword="null"/> for the font of the run.
+    /// </param>
     /// <param name="font">The font of the run.</param>
     /// <param name="bidiRuns">The bidi runs of the text.</param>
     /// <param name="substitutions">The collection of glyphs to shape, which this method clears first.</param>
@@ -67,7 +69,7 @@ internal static class FontRunShaper
         ref int textRunIndex,
         ref int codePointIndex,
         ref int bidiRunIndex,
-        bool isFallbackRun,
+        FallbackUnit? fallbackUnit,
         Font font,
         BidiRun[] bidiRuns,
         GlyphSubstitutionCollection substitutions,
@@ -77,7 +79,13 @@ internal static class FontRunShaper
         // overwriting the glyph ids.
         substitutions.Clear();
         substitutions.SetContext(textBefore, textAfter);
-        substitutions.UnresolvedOffsets = isFallbackRun ? positionings.GetUnresolvedOffsets() : null;
+        HashSet<int>? unresolvedGraphemes = fallbackUnit == FallbackUnit.GraphemeCluster ? positionings.GetUnresolvedGraphemes() : null;
+        substitutions.UnresolvedOffsets = fallbackUnit switch
+        {
+            FallbackUnit.GraphemeCluster => [],
+            FallbackUnit.Character => positionings.GetUnresolvedOffsets(),
+            _ => null,
+        };
 
         // Enumerate through each grapheme in the text.
         int graphemeIndex = start;
@@ -99,6 +107,11 @@ internal static class FontRunShaper
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
+                if (unresolvedGraphemes?.Contains(graphemeIndex) == true)
+                {
+                    substitutions.UnresolvedOffsets!.Add(codePointIndex);
+                }
+
                 int codePointTextIndex = textIndex;
                 textIndex += codePointEnumerator.Current.Utf16SequenceLength;
                 if (codePointIndex == bidiRuns[bidiRunIndex].End)
@@ -139,9 +152,49 @@ internal static class FontRunShaper
         SubstituteVerticalForms(font.FontMetrics, substitutions);
         font.FontMetrics.ApplySubstitution(substitutions);
 
-        return !isFallbackRun
+        return fallbackUnit is null
             ? positionings.TryAdd(font, substitutions)
-            : positionings.TryUpdate(font, substitutions);
+            : positionings.TryUpdate(font, substitutions, fallbackUnit.Value);
+    }
+
+    /// <summary>
+    /// Replaces the glyphs that the fonts of the text runs lack with the glyphs of the fallback fonts. A grapheme cluster
+    /// takes the first fallback font that has a glyph for each of its characters, as a browser takes one font for a
+    /// grapheme cluster (CSS Fonts Level 4, cluster matching). When no fallback font has them all, each character with a
+    /// missing glyph takes the first fallback font that has it, and the other characters keep their font.
+    /// </summary>
+    /// <param name="text">The whole text.</param>
+    /// <param name="textRuns">The text runs of the text.</param>
+    /// <param name="fallbackFonts">The fallback fonts, in the order of their use.</param>
+    /// <param name="bidiRuns">The bidi runs of the text.</param>
+    /// <param name="substitutions">The collection of glyphs to shape, which each pass clears first.</param>
+    /// <param name="positionings">The glyphs of the text runs.</param>
+    public static void ShapeFallbacks(
+        ReadOnlySpan<char> text,
+        IReadOnlyList<TextRun> textRuns,
+        IReadOnlyList<Font> fallbackFonts,
+        BidiRun[] bidiRuns,
+        GlyphSubstitutionCollection substitutions,
+        GlyphPositioningCollection positionings)
+    {
+        foreach (FallbackUnit unit in (ReadOnlySpan<FallbackUnit>)[FallbackUnit.GraphemeCluster, FallbackUnit.Character])
+        {
+            if (unit == FallbackUnit.Character && !positionings.NeedsCharacterFallback)
+            {
+                return;
+            }
+
+            foreach (Font font in fallbackFonts)
+            {
+                int textRunIndex = 0;
+                int codePointIndex = 0;
+                int bidiRunIndex = 0;
+                if (Shape(text, [], [], 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, unit, font, bidiRuns, substitutions, positionings))
+                {
+                    return;
+                }
+            }
+        }
     }
 
     private static void SubstituteBidiMirrors(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
