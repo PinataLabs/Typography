@@ -138,11 +138,7 @@ public static class TestFonts
 
     public static string VerticalMarksCffHarfBuzzReference => GetFullPath("VerticalMarksCff.harfbuzz.json");
 
-    // Built by tests/tools/generate_font_fallback_cluster_reference.py, which also writes the HarfBuzz reference.
-    public static string FontFallbackClusterFile => GetFullPath("FontFallbackCluster.ttf");
-
-    public static string FontFallbackClusterFallbackFile => GetFullPath("FontFallbackClusterFallback.ttf");
-
+    // Written by tests/tools/generate_font_fallback_cluster_reference.py, with the FontFallbackCluster fonts.
     public static string FontFallbackClusterHarfBuzzReference => GetFullPath("FontFallbackCluster.harfbuzz.json");
 
     // Written by tests/tools/generate_thai_pua_reference.py, with the ThaiPua fonts.
