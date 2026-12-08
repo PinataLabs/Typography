@@ -9,13 +9,15 @@ Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
     python tests/tools/generate_vertical_marks_reference.py
 
 The font has 2000 units to the em and a box for each glyph. A vertical origin is half the advance width across the
-line and the top side bearing above the box, so the vmtx table gives each glyph its own: the boxes of the ideographs and
-the ligature are centred in their advance widths, and those of the zero-width marks on their origins. The advance
-heights of the ideographs are not the em, so that a mark that is placed one advance off is not one em off. Its features:
+line and the top side bearing above the box, so the vmtx table gives each glyph its own. The boxes of U+4E00, U+4E8C
+and the ligature are centred in their advance widths, and those of the zero-width marks on their origins. The boxes of
+U+4E09 and of the macron U+0304 are not (issue #222), and the advance width of U+4E09 is odd, so half of it is not a
+whole unit. The advance heights of the ideographs are not the em, so that a mark that is placed one advance off is not
+one em off. Its features:
 
 * `ccmp` ligates U+4E00 U+4E8C. HarfBuzz turns `liga` on only in horizontal text, and `ccmp` in both.
-* `mark` attaches the circumflex U+0302 and the dot below U+0323 to U+4E8C (mark-to-base), and to the second
-  component of the ligature (mark-to-ligature).
+* `mark` attaches the circumflex U+0302, the macron U+0304 and the dot below U+0323 to U+4E8C and to U+4E09
+  (mark-to-base), and to the second component of the ligature (mark-to-ligature).
 * `mkmk` attaches a circumflex to a circumflex before it (mark-to-mark).
 
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). Each row holds the case, the text, the
@@ -43,7 +45,7 @@ UNITS_PER_EM = 2000
 
 LIGATURE = "u4E00_u4E8C"
 # A glyph keeps its ID when a glyph is added after it.
-GLYPH_ORDER = ["u4E00", "u4E8C", "u0302", "u0323", LIGATURE]
+GLYPH_ORDER = ["u4E00", "u4E8C", "u0302", "u0323", LIGATURE, "u4E09", "u0304"]
 # The advance width, the box as x min, y min, x max, y max, and the advance height and top side bearing of each glyph.
 GLYPHS = {
     "u4E00": (1800, (100, 0, 1700, 1400), 1500, 200),
@@ -51,6 +53,8 @@ GLYPHS = {
     "u0302": (0, (-200, 1700, 200, 1900), 0, -1700),
     "u0323": (0, (-150, -400, 150, -250), 0, 100),
     LIGATURE: (3700, (200, -300, 3500, 1500), 1700, 50),
+    "u4E09": (2001, (100, 0, 1300, 1400), 1600, 150),
+    "u0304": (300, (-500, 1700, -100, 1900), 0, -1700),
 }
 
 FEATURES = """
@@ -62,11 +66,13 @@ feature ccmp {
 } ccmp;
 
 markClass u0302 <anchor 100 300> @TOP;
+markClass u0304 <anchor -300 1650> @TOP;
 markClass u0323 <anchor 150 -50> @BOTTOM;
 
 feature mark {
     lookup MARK_TO_BASE {
         pos base u4E8C <anchor 400 1500> mark @TOP <anchor 500 -200> mark @BOTTOM;
+        pos base u4E09 <anchor 700 1400> mark @TOP <anchor 700 0> mark @BOTTOM;
     } MARK_TO_BASE;
     lookup MARK_TO_LIGATURE {
         pos ligature u4E00_u4E8C <anchor 200 1600> mark @TOP <anchor 250 -100> mark @BOTTOM
@@ -87,6 +93,10 @@ CASES = [
     ("MarkToLigature", [0x4E00, 0x4E8C, 0x0302]),
     ("MarkToLigatureAfterMark", [0x4E00, 0x4E8C, 0x0323, 0x0302]),
     ("MarkToMark", [0x4E8C, 0x0302, 0x0302]),
+    ("OffCentreBase", [0x4E8C, 0x4E09]),
+    ("OffCentreBaseWithMark", [0x4E09, 0x0302]),
+    ("OffCentreMark", [0x4E8C, 0x0304]),
+    ("OffCentreBaseAndMark", [0x4E09, 0x0304]),
 ]
 
 

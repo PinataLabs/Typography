@@ -11,7 +11,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 
 /// <summary>
 /// VerticalMarks.ttf attaches marks to a base, to a ligature and to a mark with GPOS. In vertical text, HarfBuzz places
-/// a mark from the base along the line, past the advance height of the base (issue #217).
+/// a mark from the base along the line, past the advance height of the base (issue #217), and puts half the advance
+/// width of a glyph on the middle of the column (issue #222).
 /// </summary>
 public class VerticalMarksTests
 {
