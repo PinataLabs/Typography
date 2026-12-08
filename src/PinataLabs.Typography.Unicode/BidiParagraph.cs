@@ -111,6 +111,30 @@ public sealed class BidiParagraph
     }
 
     /// <summary>
+    /// Gets the direction of the first strong character of a text, for a caller that resolves a text of several
+    /// paragraphs at one level.
+    /// </summary>
+    /// <remarks>
+    /// Rules P2 and P3 read the direction from the first character of class L, R or AL that is not inside an isolate,
+    /// but unlike <see cref="ResolveAll"/> this looks past each paragraph separator, as rule HL1 allows. Pass the result
+    /// to <see cref="ResolveAll"/> to resolve every paragraph of one line of text at one level.
+    /// </remarks>
+    /// <param name="text">The text.</param>
+    /// <returns>
+    /// <see cref="BidiParagraphDirection.RightToLeft"/> when the first strong character is of class R or AL, and
+    /// <see cref="BidiParagraphDirection.LeftToRight"/> when it is of class L or the text has none. It is never
+    /// <see cref="BidiParagraphDirection.Auto"/>.
+    /// </returns>
+    public static BidiParagraphDirection GetTextDirection(ReadOnlySpan<char> text)
+    {
+        var data = new BidiData();
+        data.Init(text, 2);
+        return BidiAlgorithm.Instance.Value!.ResolveTextEmbeddingLevel(data.Types) == 1
+            ? BidiParagraphDirection.RightToLeft
+            : BidiParagraphDirection.LeftToRight;
+    }
+
+    /// <summary>
     /// Resolves a paragraph of text.
     /// </summary>
     /// <param name="text">The paragraph. A paragraph separator can only be its last code unit, or CR LF its last two.</param>

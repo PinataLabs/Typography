@@ -70,6 +70,29 @@ BidiParagraph paragraph = BidiParagraph.Resolve("abc كتب 123", BidiParagraphD
 `Resolve` throws `ArgumentException` when the text holds more than one paragraph, such as
 `"abc\nكتب"`. Use `ResolveAll` for text that can contain line feeds.
 
+### Resolve every paragraph of a line at one level
+
+`Auto` gives each paragraph its own level. A layout engine that holds one line with a paragraph
+separator in it, such as a line break inside formatted text, often wants the whole line at one
+level instead. `BidiParagraph.GetTextDirection` reads the direction of the first strong character
+anywhere in the text, as rule HL1 allows, and does not stop at a paragraph separator. It skips
+isolates as rule P2 does. It returns `LeftToRight` or `RightToLeft`, and `LeftToRight` when the text
+has no strong character. It never returns `Auto`.
+
+```csharp
+string text = "abc\u2029\u05D0\u05D1";
+
+BidiParagraphDirection direction = BidiParagraph.GetTextDirection(text);
+foreach (BidiParagraph paragraph in BidiParagraph.ResolveAll(text, direction))
+{
+    Console.WriteLine($"{paragraph.Start} {paragraph.Length} {paragraph.ParagraphLevel}");
+}
+// 0 4 0
+// 4 2 0
+```
+
+With `Auto`, the second paragraph would be at level 1.
+
 ## Order the runs of a line
 
 A paragraph that you wrap has more than one line. Rule L1 of the algorithm applies to each line,

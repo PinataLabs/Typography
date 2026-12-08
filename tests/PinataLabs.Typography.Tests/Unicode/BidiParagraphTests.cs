@@ -182,6 +182,55 @@ public class BidiParagraphTests
     }
 
     [Test]
+    public async Task GetTextDirectionReadsPastAParagraphSeparator()
+    {
+        string text = " \u2029\u05D0\u05D1";
+
+        await Assert.That(BidiParagraph.GetTextDirection(text)).IsEqualTo(BidiParagraphDirection.RightToLeft);
+    }
+
+    [Test]
+    public async Task GetTextDirectionOfTextWithALeadingLetterBeforeASeparatorIsThatLetterDirection()
+    {
+        string text = "abc\u2029\u05D0\u05D1";
+
+        BidiParagraphDirection direction = BidiParagraph.GetTextDirection(text);
+        BidiParagraph[] paragraphs = BidiParagraph.ResolveAll(text, direction);
+
+        await Assert.That(direction).IsEqualTo(BidiParagraphDirection.LeftToRight);
+        await Assert.That(paragraphs.Length).IsEqualTo(2);
+        await Assert.That(paragraphs[0].ParagraphLevel).IsEqualTo((byte)0);
+        await Assert.That(paragraphs[1].ParagraphLevel).IsEqualTo((byte)0);
+    }
+
+    [Test]
+    [Arguments("123 !", BidiParagraphDirection.LeftToRight)]
+    [Arguments("\u05D0", BidiParagraphDirection.RightToLeft)]
+    [Arguments("\u0627", BidiParagraphDirection.RightToLeft)]
+    [Arguments("a\u05D0", BidiParagraphDirection.LeftToRight)]
+    [Arguments("\u2067a\u2069\u05D0", BidiParagraphDirection.RightToLeft)]
+    [Arguments("\u2067\u05D0\u2069a", BidiParagraphDirection.LeftToRight)]
+    [Arguments("\u2067\u05D0\u2029a", BidiParagraphDirection.LeftToRight)]
+    [Arguments("\u2066\u05D0\u2029\u05D0", BidiParagraphDirection.RightToLeft)]
+    [Arguments("\u2069\u05D0", BidiParagraphDirection.RightToLeft)]
+    public async Task GetTextDirectionSkipsIsolates(string text, BidiParagraphDirection expected)
+    {
+        await Assert.That(BidiParagraph.GetTextDirection(text)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task GetTextDirectionOfOneParagraphMatchesAutoResolve()
+    {
+        foreach (string text in new[] { "abc", "\u05D0bc", "\u2067a\u2069\u05D0", "\u2068\u05D0\u2069a", "12\u05D0a" })
+        {
+            BidiParagraphDirection direction = BidiParagraph.GetTextDirection(text);
+            byte level = BidiParagraph.Resolve(text, BidiParagraphDirection.Auto).ParagraphLevel;
+
+            await Assert.That(direction == BidiParagraphDirection.RightToLeft).IsEqualTo(level == 1);
+        }
+    }
+
+    [Test]
     public async Task IsRemovedByX9IsTrueForEmbeddingControlsAndBoundaryNeutrals()
     {
         BidiParagraph paragraph = BidiParagraph.Resolve("a" + Zwj + "b" + Lre + "c" + SoftHyphen + Pdf, BidiParagraphDirection.Auto);

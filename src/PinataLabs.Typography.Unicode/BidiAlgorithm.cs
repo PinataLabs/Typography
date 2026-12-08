@@ -403,13 +403,17 @@ internal sealed class BidiAlgorithm
                 case BidiCharacterType.LeftToRightIsolate:
                 case BidiCharacterType.RightToLeftIsolate:
                     // Skip isolate pairs
-                    if (this.isolatePairs.TryGetValue(offset + i, out i))
+                    if (this.isolatePairs.TryGetValue(offset + i, out int matching))
                     {
-                        i -= offset;
+                        i = matching - offset;
                     }
                     else
                     {
-                        i = data.Length;
+                        // An isolate with no PDI runs to the end of its paragraph.
+                        while (i + 1 < data.Length && data[i + 1] != BidiCharacterType.ParagraphSeparator)
+                        {
+                            i++;
+                        }
                     }
 
                     break;
@@ -418,6 +422,21 @@ internal sealed class BidiAlgorithm
 
         // P3
         return 0;
+    }
+
+    /// <summary>
+    /// Resolves the level that rules P2 and P3 read from the first strong character of the types, past any paragraph
+    /// separator in them.
+    /// </summary>
+    /// <param name="types">The bidi types of the text.</param>
+    /// <returns>0 or 1.</returns>
+    public sbyte ResolveTextEmbeddingLevel(ReadOnlyArraySlice<BidiCharacterType> types)
+    {
+        this.isolatePairs.Clear();
+        this.originalTypes = types;
+        this.hasIsolates = true;
+        this.FindIsolatePairs();
+        return this.ResolveEmbeddingLevel(types);
     }
 
     /// <summary>

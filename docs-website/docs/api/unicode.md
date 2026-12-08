@@ -154,6 +154,7 @@ surrogate pair share a level. The paragraph holds a copy of the text.
 | --- | --- |
 | `static Resolve(ReadOnlySpan<char> text, BidiParagraphDirection direction)` | Resolves text that is one paragraph. A paragraph separator can only be the last code unit, or CR LF the last two. Throws `ArgumentException` when the text holds more than one paragraph. |
 | `static ResolveAll(ReadOnlySpan<char> text, BidiParagraphDirection direction)` | Splits the text into paragraphs by rule P1 and resolves each on its own. Returns a `BidiParagraph[]` in text order. The paragraphs cover the text. Empty text gives one empty paragraph, and a separator at the end of the text gives no empty paragraph after it. |
+| `static GetTextDirection(ReadOnlySpan<char> text)` | The `BidiParagraphDirection` of the first strong character of the whole text, past paragraph separators (rule HL1), skipping isolates (rule P2). `LeftToRight` when there is none. Never `Auto`. |
 | `Start` | The index of the first code unit of the paragraph. It is 0 for `Resolve`. |
 | `Length` | The number of code units in the paragraph, its paragraph separator included. |
 | `ParagraphLevel` | The embedding level of the paragraph, as a `byte`: even for left to right, odd for right to left. |
