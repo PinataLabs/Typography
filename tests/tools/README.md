@@ -962,6 +962,30 @@ python tests/tools/generate_font_run_context_reference.py
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 
+## Font fallback cluster reference
+
+`generate_font_fallback_cluster_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/FontFallbackCluster.ttf`,
+`FontFallbackClusterFallback.ttf` and `FontFallbackClusterSecond.ttf` and writes `FontFallbackCluster.harfbuzz.json`
+next to them. A caller of HarfBuzz that takes a font for each grapheme cluster, as a browser does, shapes a grapheme
+cluster in a buffer of the first font that has each of its characters. The font of the text has one character of each
+case and lacks another: the heart of heart, U+FE0F, ZWJ and fire, the ka and virama of a Devanagari conjunct with ZWJ,
+and the acute after a base. The first fallback font has them all, with a ZWJ ligature, a half form and a mark-to-base
+lookup that apply only in one buffer. As a control, the script also shapes grapheme clusters that the font of the text
+has whole. The reference holds the number of grapheme clusters of each text, and the glyph ID and the place of each
+glyph.
+
+`FontFallbackClusterTests` checks that the layout gives the same glyphs in the same places. `FontFallbackTests` uses
+the second fallback font for a grapheme cluster that the first fallback font has only a part of.
+
+To write the fonts and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
+repository root:
+
+```
+python tests/tools/generate_font_fallback_cluster_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+
 ## Thai private use reference
 
 `generate_thai_pua_reference.py` writes `tests/PinataLabs.Typography.Tests/Fonts/ThaiPua.harfbuzz.json`. When the

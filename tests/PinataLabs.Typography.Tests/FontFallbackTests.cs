@@ -177,6 +177,24 @@ public class FontFallbackTests
             .IsEqualTo(PenPositions(text, "FontFallbackPartsWhole.ttf"));
     }
 
+    // tests/tools/generate_font_fallback_cluster_reference.py builds the fonts. The font of the text has the circumflex
+    // and the acute and lacks y and z. The first fallback font has y and the acute, and the second has y, the circumflex
+    // and z.
+    [Test]
+
+    // The first fallback font has y and lacks the circumflex. The second has both, so it draws the grapheme cluster.
+    [Arguments("0079 0302", "1S 2S")]
+
+    // No font has both z and the acute. Each character then takes the first font that has it.
+    [Arguments("007A 0301", "3S 3P")]
+    public async Task GraphemeClusterTakesTheFirstFontThatDrawsItWholeOrElseAFontForEachCharacter(string codePoints, string expected)
+    {
+        string text = string.Concat(codePoints.Split(' ').Select(c => char.ConvertFromUtf32(Convert.ToInt32(c, 16))));
+
+        await Assert.That(Glyphs(text, "FontFallbackCluster.ttf", "FontFallbackClusterFallback.ttf", "FontFallbackClusterSecond.ttf"))
+            .IsEqualTo(expected);
+    }
+
     // Gives the place of each glyph of the text, in font units from the first.
     private static string PenPositions(string text, string font, string? fallback = null)
     {
@@ -192,22 +210,23 @@ public class FontFallbackTests
         return string.Join(' ', layout.Select(g => MathF.Round(g.PenLocation.X - layout[0].PenLocation.X)));
     }
 
-    // Gives the glyph ID of each glyph of the text, and, with a fallback font, the font that draws it.
-    private static string Glyphs(string text, string font, string? fallback = null)
+    // Gives the glyph ID of each glyph of the text, and, with fallback fonts, the font that draws it: P for the font of
+    // the text, F for the first fallback font and S for the second.
+    private static string Glyphs(string text, string font, params string[] fallbacks)
     {
         FontCollection collection = new();
         FontFamily family = collection.Add(TestFonts.GetPath(font));
-        TextOptions options = new(family.CreateFont(12));
-        if (fallback is not null)
+        TextOptions options = new(family.CreateFont(12))
         {
-            options.FallbackFontFamilies = [collection.Add(TestFonts.GetPath(fallback))];
-        }
+            FallbackFontFamilies = [.. fallbacks.Select(f => collection.Add(TestFonts.GetPath(f)))],
+        };
 
+        List<string> families = [family.Name, .. options.FallbackFontFamilies.Select(f => f.Name)];
         return string.Join(' ', TextLayout.GenerateLayout(text.AsSpan(), options).Select(g =>
         {
             GlyphMetrics metrics = g.Glyph.GlyphMetrics;
-            string drawnBy = fallback is null ? string.Empty
-                : metrics.FontMetrics.Description.FontFamilyInvariantCulture == family.Name ? "P" : "F";
+            string drawnBy = fallbacks.Length == 0 ? string.Empty
+                : "PFS"[families.IndexOf(metrics.FontMetrics.Description.FontFamilyInvariantCulture)].ToString();
             return metrics.GlyphId + drawnBy;
         }));
     }
