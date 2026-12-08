@@ -562,17 +562,12 @@ internal static class TextLayout
             Vector2 uprightPenLocation = penLocation + new Vector2((scaledMaxLineHeight - data.ScaledLineHeight) * .5F, 0);
             foreach (GlyphMetrics metric in data.Metrics)
             {
-                // Align the glyph horizontally and vertically centering horizontally around the baseline.
-                Vector2 scale = new Vector2(data.PointSize) / metric.ScaleFactor;
-                float oX = ((data.ScaledLineHeight - (metric.Bounds.Size().X * scale.X)) * .5F) - (metric.Bounds.Min.X * scale.X);
-                Vector2 offset = new(oX, (metric.Bounds.Max.Y + metric.TopSideBearing) * scale.Y);
-
                 glyphs.Add(new GlyphLayout(
                     new Glyph(metric, data.PointSize),
                     boxLocation,
                     uprightPenLocation,
                     uprightPenLocation,
-                    offset,
+                    GetUprightOffset(metric, data),
                     advanceX,
                     data.ScaledAdvance,
                     GlyphLayoutMode.Vertical,
@@ -722,17 +717,12 @@ internal static class TextLayout
             {
                 foreach (GlyphMetrics metric in data.Metrics)
                 {
-                    // Align the glyph horizontally and vertically centering horizontally around the baseline.
-                    Vector2 scale = new Vector2(data.PointSize) / metric.ScaleFactor;
-                    float oX = ((data.ScaledLineHeight - (metric.Bounds.Size().X * scale.X)) * .5F) - (metric.Bounds.Min.X * scale.X);
-                    Vector2 offset = new(oX, (metric.Bounds.Max.Y + metric.TopSideBearing) * scale.Y);
-
                     glyphs.Add(new GlyphLayout(
                         new Glyph(metric, data.PointSize),
                         boxLocation,
                         uprightPenLocation,
                         uprightPenLocation,
-                        offset,
+                        GetUprightOffset(metric, data),
                         advanceX,
                         data.ScaledAdvance,
                         GlyphLayoutMode.Vertical,
@@ -752,6 +742,14 @@ internal static class TextLayout
         }
 
         return glyphs;
+    }
+
+    // The pen of an upright glyph is at the left of its column and at the top of its advance. The vertical origin of the
+    // glyph goes on the middle of the column there.
+    private static Vector2 GetUprightOffset(GlyphMetrics metric, TextLine.GlyphLayoutData data)
+    {
+        Vector2 origin = metric.VerticalOrigin * new Vector2(data.PointSize) / metric.ScaleFactor;
+        return new((data.ScaledLineHeight * .5F) - origin.X, origin.Y);
     }
 
     private static TextBox BreakLines(

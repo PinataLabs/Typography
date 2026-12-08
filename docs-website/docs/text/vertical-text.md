@@ -64,6 +64,16 @@ The font must have vertical metrics (`vhea` and `vmtx` tables) for good results.
 Chinese, Japanese and Korean have them. For other fonts the library makes vertical metrics from the
 horizontal ones.
 
+## Where an upright glyph sits
+
+An upright glyph has a vertical origin, as in HarfBuzz. The library puts that point on the middle of
+the column, at the top of the advance height of the glyph:
+
+- Across the column, the origin is at half the advance width of the glyph. It is not the middle of
+  the outline. For example, the vertical form of the ideographic comma `、` stays in the upper right
+  of its column.
+- Along the column, the origin is the top side bearing (`vmtx`) above the top of the outline.
+
 ## Render vertical text
 
 The `GlyphRendererParameters.LayoutMode` of each glyph tells you how it was placed:

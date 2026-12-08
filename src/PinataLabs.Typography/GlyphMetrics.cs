@@ -122,6 +122,13 @@ public abstract class GlyphMetrics
     internal ushort FontAdvanceWidth { get; }
 
     /// <summary>
+    /// Gets the vertical origin of the glyph, in font units from its horizontal origin: the point that an upright glyph
+    /// puts on the middle of its column, at the top of its advance height. As in HarfBuzz, it is half the advance width
+    /// that the font gives, in whole units, and the top side bearing above the box.
+    /// </summary>
+    internal Vector2 VerticalOrigin => new(this.FontAdvanceWidth / 2, this.Bounds.Max.Y + this.TopSideBearing);
+
+    /// <summary>
     /// Gets the advance height that the font gives the glyph, before positioning in a layout, expressed in font units.
     /// </summary>
     internal ushort FontAdvanceHeight { get; }

@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using PinataLabs.Typography.Tables.AdvancedTypographic.GPos;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 using PinataLabs.Typography.Tables.Variations;
@@ -344,10 +345,9 @@ internal class GPosTable : Table
                 // offset of the mark is from its own vertical origin, so it moves by how far that is from the base's.
                 if (data.IsInUprightRun)
                 {
-                    GlyphMetrics mark = collection.GetMetrics(currentIndex);
-                    GlyphMetrics parent = collection.GetMetrics(j);
-                    data.Bounds.X += AdvancedTypographicUtils.Round(GetVerticalOriginX(mark) - GetVerticalOriginX(parent));
-                    data.Bounds.Y += AdvancedTypographicUtils.Round(GetVerticalOriginY(mark) - GetVerticalOriginY(parent));
+                    Vector2 origin = collection.GetMetrics(currentIndex).VerticalOrigin - collection.GetMetrics(j).VerticalOrigin;
+                    data.Bounds.X += AdvancedTypographicUtils.Round(origin.X);
+                    data.Bounds.Y += AdvancedTypographicUtils.Round(origin.Y);
                 }
 
                 // As in HarfBuzz, a default-ignorable glyph between them has no advance by now. The advance height
@@ -379,12 +379,6 @@ internal class GPosTable : Table
             }
         }
     }
-
-    // The point of an upright glyph that TextLayout places on the line: the middle of its box across the line, not
-    // half its advance width as in HarfBuzz, and the top of its advance height.
-    private static float GetVerticalOriginX(GlyphMetrics metrics) => (metrics.Bounds.Min.X + metrics.Bounds.Max.X) * .5F;
-
-    private static float GetVerticalOriginY(GlyphMetrics metrics) => metrics.Bounds.Max.Y + metrics.TopSideBearing;
 
     private static void ZeroMarkAdvances(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index, int count)
     {
