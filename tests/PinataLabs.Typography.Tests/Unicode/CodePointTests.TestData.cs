@@ -169,19 +169,6 @@ public partial class CodePointTests
         };
     }
 
-    public static IEnumerable<object[]> IsValidTestData()
-    {
-        foreach (var obj in GeneralTestData_BmpCodePoints_NoSurrogates().Concat(GeneralTestData_SupplementaryCodePoints_ValidOnly()))
-        {
-            yield return new object[] { ((GeneralTestData)obj[0]).ScalarValue /* value */, true /* isValid */ };
-        }
-
-        foreach (var obj in BmpCodePoints_SurrogatesOnly().Concat(SupplementaryCodePoints_InvalidOnly()))
-        {
-            yield return new object[] { Convert.ToInt32(obj[0], CultureInfo.InvariantCulture) /* value */, false /* isValid */ };
-        }
-    }
-
     public static IEnumerable<object[]> BmpCodePoints_SurrogatesOnly()
     {
         yield return new object[] { '\uD800' }; // first high surrogate code point
