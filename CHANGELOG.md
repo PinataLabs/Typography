@@ -71,6 +71,9 @@ Unicode conformance suites to that version.
 - A long run of marks on one base shapes in time linear in its length. Each mark searched back past every mark
   before it for its base, and added up the advances between them one glyph at a time. 16000 U+0951 after U+0915 took
   9.4 s and takes 0.27 s, and 16000 U+0301 after `a` in Open Sans took 12.7 s and takes 0.13 s (#238).
+- Finding the syllables of Indic, Khmer and USE text is linear in its length again. The longest-match scan of #240
+  read a long run of joiners again after each short match, so U+0915 and 64000 ZWJ took 5.8 s. It takes 1.2 s, with
+  the same syllables.
 - In vertical mixed text, a glyph in an upright cluster is positioned as upright everywhere: `vert` and `vrt2`, its
   starting advance, cursive attachment and the legacy `kern` table. A mark or other glyph that is sideways by its own
   code point was treated as horizontal there, unlike the layout and HarfBuzz (#233).
