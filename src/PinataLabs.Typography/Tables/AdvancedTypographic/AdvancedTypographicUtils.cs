@@ -28,6 +28,31 @@ internal static class AdvancedTypographicUtils
     private const int MaxShapingCharsLength = 0x3FFFFFFF; // Half int max.
 
     /// <summary>
+    /// Gets the direction that HarfBuzz gives a horizontal run of the script (<c>hb_script_get_horizontal_direction</c>).
+    /// </summary>
+    /// <param name="script">The script.</param>
+    /// <returns>
+    /// The direction, or <see langword="null"/> for Old Hungarian, Old Italic, Runic and Tifinagh, whose direction HarfBuzz
+    /// leaves open, and for Common, Inherited and Unknown, which have none of their own.
+    /// </returns>
+    public static TextDirection? GetHorizontalDirection(ScriptClass script)
+        => script switch
+        {
+            ScriptClass.Common or ScriptClass.Inherited or ScriptClass.Unknown
+                or ScriptClass.OldHungarian or ScriptClass.OldItalic or ScriptClass.Runic or ScriptClass.Tifinagh => null,
+            ScriptClass.Adlam or ScriptClass.Arabic or ScriptClass.Avestan or ScriptClass.Chorasmian or ScriptClass.Cypriot
+                or ScriptClass.Elymaic or ScriptClass.Garay or ScriptClass.HanifiRohingya or ScriptClass.Hatran or ScriptClass.Hebrew
+                or ScriptClass.ImperialAramaic or ScriptClass.InscriptionalPahlavi or ScriptClass.InscriptionalParthian
+                or ScriptClass.Kharoshthi or ScriptClass.Lydian or ScriptClass.Mandaic or ScriptClass.Manichaean
+                or ScriptClass.MendeKikakui or ScriptClass.MeroiticCursive or ScriptClass.MeroiticHieroglyphs or ScriptClass.Nabataean
+                or ScriptClass.Nko or ScriptClass.OldNorthArabian or ScriptClass.OldSogdian or ScriptClass.OldSouthArabian
+                or ScriptClass.OldTurkic or ScriptClass.OldUyghur or ScriptClass.Palmyrene or ScriptClass.Phoenician
+                or ScriptClass.PsalterPahlavi or ScriptClass.Samaritan or ScriptClass.Sidetic or ScriptClass.Sogdian
+                or ScriptClass.Syriac or ScriptClass.Thaana or ScriptClass.Yezidi => TextDirection.RightToLeft,
+            _ => TextDirection.LeftToRight,
+        };
+
+    /// <summary>
     /// Gets a value indicating whether the glyph represented by the codepoint should be interpreted vertically.
     /// </summary>
     /// <param name="codePoint">The codepoint represented by the glyph.</param>

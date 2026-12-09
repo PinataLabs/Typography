@@ -151,9 +151,14 @@ internal class GSubTable : Table
 
             // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
             collection.SetRun(index, runs.Count);
-            bool reversed = collection[index].IsShapedInReverse;
+            bool reversed = IsShapedInReverse(collection, index, runs.Count, script);
             if (reversed)
             {
+                for (int g = index; g < runs.End; g++)
+                {
+                    collection[g].IsShapedInReverse = true;
+                }
+
                 collection.ReverseClusters(index, runs.Count);
             }
 
@@ -201,6 +206,41 @@ internal class GSubTable : Table
 
             collection.SetRun(0, collection.Count);
         }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether a run is shaped with its clusters in reverse, as HarfBuzz shapes a horizontal buffer
+    /// whose direction is not the one of its script (<c>hb_ensure_native_direction</c>). A run of a right-to-left script
+    /// that has digits or regional indicators and no letter runs from left to right of its own accord.
+    /// </summary>
+    private static bool IsShapedInReverse(GlyphSubstitutionCollection collection, int start, int count, ScriptClass script)
+    {
+        GlyphShapingData first = collection[start];
+        if (first.IsInUprightRun
+            || AdvancedTypographicUtils.GetHorizontalDirection(script) is not TextDirection native
+            || first.Direction == native)
+        {
+            return false;
+        }
+
+        if (native == TextDirection.LeftToRight)
+        {
+            return true;
+        }
+
+        bool hasNumber = false;
+        for (int i = start; i < start + count; i++)
+        {
+            CodePoint codePoint = collection[i].CodePoint;
+            if (CodePoint.IsLetter(codePoint))
+            {
+                return true;
+            }
+
+            hasNumber |= CodePoint.IsDigit(codePoint) || UnicodeUtility.IsInRangeInclusive((uint)codePoint.Value, 0x1F1E6, 0x1F1FF);
+        }
+
+        return !hasNumber;
     }
 
     /// <summary>

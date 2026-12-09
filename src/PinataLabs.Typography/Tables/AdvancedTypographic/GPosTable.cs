@@ -364,9 +364,9 @@ internal class GPosTable : Table
                     data.Bounds.Y += AdvancedTypographicUtils.Round(origin.Y);
                 }
 
-                // The advance height goes down the line, against y. The glyphs of a run that is shaped in reverse are
-                // in the order of the pen here.
-                if (data.Direction == TextDirection.LeftToRight || data.IsShapedInReverse)
+                // The advance height goes down the line, against y, and an upright glyph runs from left to right. The
+                // glyphs of a run that is shaped in reverse are in the order that it is shaped in here.
+                if (data.ShapingDirection == TextDirection.LeftToRight)
                 {
                     data.Bounds.X -= widths[i] - widths[j - index];
                     data.Bounds.Y += heights[i] - heights[j - index];

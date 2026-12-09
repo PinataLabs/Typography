@@ -148,7 +148,7 @@ internal static class LookupType3SubTable
             if (horizontal)
             {
                 // Horizontal
-                if (exitGlyph.Direction == TextDirection.LeftToRight)
+                if (exitGlyph.ShapingDirection == TextDirection.LeftToRight)
                 {
                     exitGlyph.Bounds.Width = exitXY.XCoordinate + exitGlyph.Bounds.X;
 

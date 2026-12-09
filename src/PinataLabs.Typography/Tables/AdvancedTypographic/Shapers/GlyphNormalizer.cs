@@ -89,6 +89,14 @@ internal ref struct GlyphNormalizer
         {
             this.runStart = index;
             this.runEnd = ShapingRunEnumerator.GetScriptRunEnd(this.collection, index, out ScriptClass script);
+            if (ShapingRunEnumerator.HasOwnScript(script))
+            {
+                for (int i = this.runStart; i < this.runEnd; i++)
+                {
+                    this.collection[i].RunScript = script;
+                }
+            }
+
             Tag scriptTag = this.fontMetrics.GetGSubTable().GetScriptTag(script);
             this.profile = ShaperFactory.GetNormalizationProfile(script, scriptTag);
             this.composesPresentationForms = this.profile.ComposesPresentationForms && !this.fontMetrics.HasMarkPositioning(script, this.collection.TextOptions);

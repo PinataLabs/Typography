@@ -97,7 +97,7 @@ public static class TextShaper
             return TextDirection.RightToLeft;
         }
 
-        return script is ScriptClass named && IsRightToLeft(named) && !HasStrongCharacter(bidiData.Types)
+        return script is ScriptClass named && AdvancedTypographicUtils.GetHorizontalDirection(named) == TextDirection.RightToLeft && !HasStrongCharacter(bidiData.Types)
             ? TextDirection.RightToLeft
             : TextDirection.LeftToRight;
     }
@@ -114,19 +114,6 @@ public static class TextShaper
 
         return false;
     }
-
-    // The scripts that HarfBuzz sets from right to left. It leaves the direction of Old Hungarian, Old Italic, Runic and
-    // Tifinagh open, and a buffer of them runs from left to right.
-    private static bool IsRightToLeft(ScriptClass script)
-        => script is ScriptClass.Adlam or ScriptClass.Arabic or ScriptClass.Avestan or ScriptClass.Chorasmian or ScriptClass.Cypriot
-            or ScriptClass.Elymaic or ScriptClass.Garay or ScriptClass.HanifiRohingya or ScriptClass.Hatran or ScriptClass.Hebrew
-            or ScriptClass.ImperialAramaic or ScriptClass.InscriptionalPahlavi or ScriptClass.InscriptionalParthian
-            or ScriptClass.Kharoshthi or ScriptClass.Lydian or ScriptClass.Mandaic or ScriptClass.Manichaean
-            or ScriptClass.MendeKikakui or ScriptClass.MeroiticCursive or ScriptClass.MeroiticHieroglyphs or ScriptClass.Nabataean
-            or ScriptClass.Nko or ScriptClass.OldNorthArabian or ScriptClass.OldSogdian or ScriptClass.OldSouthArabian
-            or ScriptClass.OldTurkic or ScriptClass.OldUyghur or ScriptClass.Palmyrene or ScriptClass.Phoenician
-            or ScriptClass.PsalterPahlavi or ScriptClass.Samaritan or ScriptClass.Sidetic or ScriptClass.Sogdian
-            or ScriptClass.Syriac or ScriptClass.Thaana or ScriptClass.Yezidi;
 
     private static TextOptions CreateTextOptions(Font font, ShapingOptions options, ScriptClass? script)
     {

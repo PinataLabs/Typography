@@ -88,6 +88,13 @@ internal sealed class KerningTable : Table
                 && ShaperFactory.HasFallbackPositioning(script, substitutionScript)
                 && !(gpos?.PositionsScript(script) == true && gpos.HasFeature(script, GPosTable.KernTag, collection.TextOptions.Language, ShaperFactory.Create(script, substitutionScript, collection.TextOptions).DisabledFeatureTags)))
             {
+                // As in HarfBuzz, a run that is shaped in reverse is kerned in the order that it is shaped in.
+                bool reversed = collection[start].IsShapedInReverse;
+                if (reversed)
+                {
+                    collection.ReverseGlyphs(start, end - start);
+                }
+
                 // The change that the kerning makes to the advance and to the offset of each glyph of the run.
                 using Buffer<int> buffer = new((end - start) * 2);
                 Span<int> advances = buffer.GetSpan()[..(end - start)];
@@ -111,6 +118,11 @@ internal sealed class KerningTable : Table
                 if (kerned)
                 {
                     MoveAttachedMarks(fontMetrics, collection, start, advances, offsets);
+                }
+
+                if (reversed)
+                {
+                    collection.ReverseGlyphs(start, end - start);
                 }
             }
         }
@@ -136,7 +148,7 @@ internal sealed class KerningTable : Table
         }
 
         // The table has the pairs in the order of the line, so the glyph that comes later in backward text is first.
-        (int first, int second) = leftData.Direction == TextDirection.RightToLeft ? (right, left) : (left, right);
+        (int first, int second) = leftData.ShapingDirection == TextDirection.RightToLeft ? (right, left) : (left, right);
         if (!this.TryGetKerningOffset(collection[first].GlyphId, collection[second].GlyphId, out Vector2 kerning))
         {
             return false;
@@ -199,7 +211,7 @@ internal sealed class KerningTable : Table
 
     private static int GetMove(GlyphPositioningCollection collection, int start, Span<int> advancesBefore, Span<int> offsets, int total, int index)
     {
-        if (collection[start + index].Direction == TextDirection.RightToLeft)
+        if (collection[start + index].ShapingDirection == TextDirection.RightToLeft)
         {
             int advancesAfter = index + 1 < advancesBefore.Length ? total - advancesBefore[index + 1] : 0;
             return advancesAfter + offsets[index];

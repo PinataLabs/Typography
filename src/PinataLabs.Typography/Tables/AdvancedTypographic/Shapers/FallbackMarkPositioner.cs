@@ -106,7 +106,7 @@ internal static class FallbackMarkPositioner
 
             // The mark was drawn after the glyph before it. In text that runs forward it moves back by its advance,
             // so that it hangs over that glyph. In text that runs backward it already hangs over the glyph after it.
-            if (IsPlaceable(data) && data.Direction == TextDirection.LeftToRight)
+            if (IsPlaceable(data) && data.ShapingDirection == TextDirection.LeftToRight)
             {
                 data.Bounds.X -= GetAdvance(collection, i);
             }
@@ -126,6 +126,13 @@ internal static class FallbackMarkPositioner
     /// </summary>
     private static void PlaceMarks(GlyphPositioningCollection collection, ScriptClass script, int start, int end, FontMetrics? drawnBy)
     {
+        // As in HarfBuzz, the marks of a run that is shaped in reverse follow their base in the order that it is shaped in.
+        bool reversed = collection[start].IsShapedInReverse;
+        if (reversed)
+        {
+            collection.ReverseGlyphs(start, end - start);
+        }
+
         int index = start;
         while (index < end)
         {
@@ -154,6 +161,11 @@ internal static class FallbackMarkPositioner
 
             index = marksEnd;
         }
+
+        if (reversed)
+        {
+            collection.ReverseGlyphs(start, end - start);
+        }
     }
 
     /// <summary>
@@ -168,7 +180,7 @@ internal static class FallbackMarkPositioner
         GlyphMetrics baseMetrics = collection.GetMetrics(baseIndex);
         FontMetrics baseFont = baseMetrics.FontMetrics;
         Vector2 baseUnit = collection.GetUnitSize(baseIndex);
-        bool isForward = baseData.Direction == TextDirection.LeftToRight;
+        bool isForward = baseData.ShapingDirection == TextDirection.LeftToRight;
         int gap = baseFont.UnitsPerEm / GapDivisor;
 
         // The advance of the base, not its box, aligns the mark across the line. So a base without ink also works.
@@ -204,13 +216,14 @@ internal static class FallbackMarkPositioner
             }
 
             // A mark of a ligature goes on its own component, an equal part of the ligature. As in HarfBuzz, a glyph of one
-            // component or none is not split.
+            // component or none is not split, and the components run in the direction of the text, not the one that a run
+            // shaped in reverse is shaped in.
             int component = GetComponent(baseData, data, components);
             if (components > 1 && component != lastComponent)
             {
                 lastComponent = component;
                 componentBox = baseBox;
-                componentBox.Left += (isForward ? component : components - 1 - component) * baseBox.Width / components;
+                componentBox.Left += (baseData.Direction == TextDirection.LeftToRight ? component : components - 1 - component) * baseBox.Width / components;
                 componentBox.Width /= components;
                 last = default;
             }
