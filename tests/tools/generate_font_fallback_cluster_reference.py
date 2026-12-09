@@ -46,7 +46,9 @@ UprightMarkOnFallbackBase is vertical mixed text (issue #228): U+30FC and the ci
 VerticalMarks.ttf as the font of the text and NotoSansKR-Regular.otf as the fallback font. VerticalMarks.ttf, which
 generate_vertical_marks_reference.py builds, has the circumflex and lacks U+30FC, and NotoSansKR has U+30FC, with a vert
 form, and lacks the circumflex. The grapheme cluster is upright, so the caller shapes both of its runs top to bottom
-("ttb"), the circumflex alone in a buffer of the font of the text. The other cases are horizontal ("ltr").
+("ttb"), the circumflex alone in a buffer of the font of the text. UprightAdvanceOnFallbackBase is the same with
+VerticalMarksUprightClusters.ttf as the font of the text and two tildes U+0303, which that font makes a base and adds
+400 to the advance of, so each tilde keeps an advance down the column (issue #233). The other cases are horizontal ("ltr").
 
 Each case is the grapheme clusters of its text. The text is shaped as the runs of the caller, in a buffer for each
 run of grapheme clusters that one font draws. As a control, the grapheme clusters that the font of the text has whole
@@ -150,6 +152,7 @@ FONT_FILES = {
     "ligatureFallback": "FontFallbackClusterLigatureFallback.ttf",
     "verticalMarks": "VerticalMarks.ttf",
     "notoSansKR": "NotoSansKR-Regular.otf",
+    "uprightClusters": "VerticalMarksUprightClusters.ttf",
 }
 
 # The case, the font of the text and the fallback fonts, the grapheme clusters of its text, and the direction.
@@ -166,6 +169,7 @@ CASES = [
     ("LigatureBeforeZwnj", ["ligature", "ligatureFallback"], [[0x0061], [0x0062, 0x200C, 0x0301]], "ltr"),
     ("LigatureBeforeZwnjAlone", ["ligature", "ligatureFallback"], [[0x0061], [0x0062, 0x200C]], "ltr"),
     ("UprightMarkOnFallbackBase", ["verticalMarks", "notoSansKR"], [[0x30FC, 0x0302]], "ttb"),
+    ("UprightAdvanceOnFallbackBase", ["uprightClusters", "notoSansKR"], [[0x30FC, 0x0303, 0x0303]], "ttb"),
 ]
 
 
@@ -226,6 +230,7 @@ def main():
         "ligatureFallback": load_font(build_font("FontFallbackClusterLigatureFallback.ttf", LIGATURE_FALLBACK, LIGATURE_FALLBACK_FEATURES)),
         "verticalMarks": load_font(os.path.join(FONTS, "VerticalMarks.ttf")),
         "notoSansKR": load_font(os.path.join(FONTS, "NotoSansKR-Regular.otf")),
+        "uprightClusters": load_font(os.path.join(FONTS, "VerticalMarksUprightClusters.ttf")),
     }
     build_font("FontFallbackClusterSecond.ttf", SECOND, SECOND_FEATURES)
 

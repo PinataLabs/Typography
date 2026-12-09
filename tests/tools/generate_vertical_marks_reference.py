@@ -40,8 +40,8 @@ map. Its rows are shaped at three weights, and each ends with the variations of 
 VerticalMarksUprightClusters.ttf has an ideograph and four combining marks after it, one grapheme cluster that is
 upright in vertical mixed text, though each mark is sideways on its own (issue #233). Its GDEF table makes the
 circumflex U+0302 a mark and the others bases, so that HarfBuzz keeps their advances, which are not zero along either
-line. `vert` substitutes the circumflex, `mark` attaches it, adds 400 to the advance of the grave U+0300 and attaches a
-chain of acutes U+0301 cursively, and a `kern` table kerns two tildes U+0303. HarfBuzz applies the `kern` table in
+line. `vert` substitutes the circumflex, `mark` attaches it, adds 400 to the advances of the grave U+0300 and the tilde U+0303
+and attaches a chain of acutes U+0301 cursively, and a `kern` table kerns two tildes. HarfBuzz applies the `kern` table in
 horizontal text only.
 
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts are shaped from the
@@ -181,7 +181,7 @@ feature mark {
         pos base u4E8C <anchor 400 1500> mark @TOP;
     } MARK_TO_BASE;
     lookup ADVANCE {
-        pos u0300 <0 0 400 400>;
+        pos [u0300 u0303] <0 0 400 400>;
     } ADVANCE;
     lookup CURSIVE {
         pos cursive u0301 <anchor 300 200> <anchor 500 -400>;
