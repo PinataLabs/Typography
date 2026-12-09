@@ -222,17 +222,11 @@ internal static partial class AdobeGlyphListData
 
 
 def write_encodings(tables):
-    members = []
-    for label, table in tables:
-        names = [table.get(code) for code in range(256)]
-        members.append(
-            f"""    /// <summary>The glyph name of each code of the {label} encoding, <see langword="null"/> for a code without one.</summary>
-    public static readonly string?[] {label} = new string?[]
-    {{
-{cs_numbers(names, 6, lambda n: "null" if n is None else cs_string(n))}
-    }};
-"""
-        )
+    data = b""
+    for _, table in tables:
+        for code in range(256):
+            name = table.get(code)
+            data += b"\x00" if name is None else b"\x01" + dotnet_string(name)
     source = f"""// Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
@@ -242,12 +236,21 @@ def write_encodings(tables):
 // Foundation, Apache-2.0). Standard, Symbol and ZapfDingbats come from the Adobe Core 14 AFM files (Copyright (c)
 // 1985-1997 Adobe Systems Incorporated). See NOTICE.
 #nullable enable
+using System;
+
 namespace PinataLabs.Typography.Unicode;
 
-/// <summary>The code to glyph name table of each <c>SimpleFontEncoding</c>, 256 entries each.</summary>
-internal static class PdfEncodingData
+internal static partial class PdfEncodingData
 {{
-{chr(10).join(members)}}}
+    /// <summary>
+    /// The glyph name of each of the 256 codes of the {", ".join(label for label, _ in tables)} encodings, in that
+    /// order, compressed with deflate.
+    /// </summary>
+    private static ReadOnlySpan<byte> DeflatedData => new byte[]
+    {{
+{cs_numbers(list(deflate(data)), 25, str)}
+    }};
+}}
 """
     (OUT / "PdfEncodingData.Generated.cs").write_text(source, encoding="utf-8", newline="\n")
 

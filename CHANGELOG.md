@@ -45,9 +45,10 @@ Unicode conformance suites to that version.
 
 ### Changed
 
-- **`PinataLabs.Typography.Unicode.dll` is a quarter of the size.** The assembly stores its 13 Unicode property
-  tries, the Indic, Universal and Khmer shaping state machines and the Adobe Glyph List compressed with deflate, and
-  decompresses each one the first time it is used. On net10.0 the assembly is 272 KB, down from 1,089 KB. The first
+- **`PinataLabs.Typography.Unicode.dll` is a fifth of the size.** The assembly stores its 13 Unicode property
+  tries, the Indic, Universal and Khmer shaping state machines, the Adobe Glyph List, the PDF standard encodings and
+  the canonical decompositions and compositions compressed with deflate, and decompresses each one the first time it
+  is used. On net10.0 the assembly is 229 KB, down from 1,089 KB. The first
   Unicode property lookup in a process takes about 4 ms more, most of it to start zlib. The data is the same as
   before.
 - **`new CodePoint(char)` accepts a lone surrogate.** It threw `ArgumentOutOfRangeException` for U+D800..U+DFFF, but
