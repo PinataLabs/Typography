@@ -663,10 +663,12 @@ def shape(font, text):
     if whole.direction == "rtl":
         runs.reverse()
     glyphs = []
-    for start, end in runs:
+    for start, end, script in runs:
         buffer = hb.Buffer()
         buffer.add_codepoints(code_points, start, end - start)
         buffer.direction = whole.direction
+        if script:
+            buffer.script = script
         buffer.guess_segment_properties()
         hb.shape(font, buffer)
         glyphs += [info.codepoint for info in buffer.glyph_infos]
