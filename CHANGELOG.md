@@ -66,9 +66,16 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
-- A cursive attachment chain in a right-to-left run of a vertical line pairs the anchors as HarfBuzz does after it
-  turns the run top to bottom. In vertical text a cursive offset also allows for the vertical origin of each glyph, so
-  a chain of glyphs with different origins no longer drifts (#237).
+- A right-to-left run of a vertical line shapes as HarfBuzz 15.0.0 shapes a bottom-to-top buffer. HarfBuzz turns the
+  run top to bottom, its clusters in reverse, before GSUB and GPOS. The library applied the lookups in text order, so
+  ligatures, contextual lookups, pair kerning, mark attachment and cursive attachment matched the wrong glyphs. Arabic
+  and Syriac in upright vertical text take the default shaper, as in HarfBuzz, so their letters do not join. The
+  layout is the same. `GlyphLayout` now gives the glyphs of such a run in the order that HarfBuzz gives them, a base
+  before its marks (#242).
+- A GPOS value record adds only the advance along the line to a glyph, as in HarfBuzz. It also added the other
+  advance, which moved the marks on the glyph (#242).
+- In vertical text a cursive offset allows for the vertical origin of each glyph, so a chain of glyphs with different
+  origins no longer drifts (#237).
 - A long run of marks on one base shapes in time linear in its length. Each mark searched back past every mark
   before it for its base, and added up the advances between them one glyph at a time. 16000 U+0951 after U+0915 took
   9.4 s and takes 0.27 s, and 16000 U+0301 after `a` in Open Sans took 12.7 s and takes 0.13 s (#238).
