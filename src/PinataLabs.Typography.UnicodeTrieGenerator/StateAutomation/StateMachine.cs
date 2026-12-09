@@ -53,12 +53,21 @@ internal class StateMachine
 
         // As a Ragel scanner does in HarfBuzz, the next match starts right after the longest one, even when the
         // machine read further before it failed. With no match, the scan starts again at the next input.
+        //
+        // Restarting reads the input again, which is quadratic when the machine reads far past its last accepting
+        // state, as through a long run of joiners. No state that a scan reads after its last accepting state leads
+        // to an accepting state, so a later scan that reaches one of them at the same position stops there and
+        // finds the same match. Each state is read at most once at each position, which keeps the scan linear
+        // (Reps 1998, "Maximal-munch tokenization in linear time").
+        HashSet<long>? failing = null;
+        List<long>? sinceAccepting = null;
         int start = 0;
         while (start < input.Length)
         {
             int state = InitialState;
             int lastAccepting = -1;
             string[] lastAcceptingTags = [];
+            sinceAccepting?.Clear();
             for (int i = start; i < input.Length; i++)
             {
                 state = this.StateTable[state][input[i]];
@@ -71,7 +80,22 @@ internal class StateMachine
                 {
                     lastAccepting = i;
                     lastAcceptingTags = this.Tags[state];
+                    sinceAccepting?.Clear();
+                    continue;
                 }
+
+                long pair = ((long)i << 32) | (uint)state;
+                if (failing?.Contains(pair) == true)
+                {
+                    break;
+                }
+
+                (sinceAccepting ??= []).Add(pair);
+            }
+
+            if (sinceAccepting?.Count > 0)
+            {
+                (failing ??= []).UnionWith(sinceAccepting);
             }
 
             if (lastAccepting < 0)
