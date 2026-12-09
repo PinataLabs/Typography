@@ -15,7 +15,9 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// a mark from the base along the line, past the advance height of the base (issue #217), and puts half the advance
 /// width of a glyph on the middle of the column (issue #222). VerticalMarksCff.otf has the same glyphs as CFF outlines
 /// and a VORG table, from which HarfBuzz takes the vertical origin of each glyph along the line (issue #223).
-/// VerticalMarksWithoutGpos.ttf has the same glyphs and no GPOS table (issue #225).
+/// VerticalMarksWithoutGpos.ttf has the same glyphs and no GPOS table (issue #225). VerticalMarksWithoutVmtx.ttf and
+/// VerticalMarksCffWithoutVmtx.otf have no vmtx, so HarfBuzz centres the box of each glyph between the ascender and the
+/// descender (issue #227).
 /// </summary>
 public class VerticalMarksTests
 {
@@ -57,12 +59,13 @@ public class VerticalMarksTests
     [Test]
     [Arguments("VerticalMarks.ttf")]
     [Arguments("VerticalMarksCff.otf")]
+    [Arguments("VerticalMarksWithoutVmtx.ttf")]
+    [Arguments("VerticalMarksCffWithoutVmtx.otf")]
     public async Task LayoutPlacesTheMarksThatHarfBuzzPlaces(string fontFile)
     {
-        bool cff = fontFile == "VerticalMarksCff.otf";
         List<string> different = Compare(
-            cff ? TestFonts.VerticalMarksCffFile : TestFonts.VerticalMarksFile,
-            cff ? TestFonts.VerticalMarksCffHarfBuzzReference : TestFonts.VerticalMarksHarfBuzzReference,
+            TestFonts.GetPath(fontFile),
+            TestFonts.GetPath(Path.ChangeExtension(fontFile, ".harfbuzz.json")),
             recorded: null);
 
         await Assert.That(different).IsEmpty();
