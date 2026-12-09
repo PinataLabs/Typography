@@ -42,12 +42,19 @@ upright in vertical mixed text, though each mark is sideways on its own (issue #
 circumflex U+0302 a mark and the others bases, so that HarfBuzz keeps their advances, which are not zero along either
 line. `vert` substitutes the circumflex, `mark` attaches it, adds 400 to the advances of the grave U+0300 and the tilde U+0303
 and attaches a chain of acutes U+0301 cursively, and a `kern` table kerns two tildes. HarfBuzz applies the `kern` table in
-horizontal text only.
+horizontal text only. `mark` also adds to both advances of U+4E8C before two circumflexes. HarfBuzz adds to the advance
+along the line only, so the circumflexes do not move across it.
 
 VerticalMarksCursive.ttf chains ideographs, Hebrew letters and Arabic letters with cursive lookups, among glyphs whose
 vertical origins differ (issue #237). HarfBuzz shapes a bottom-to-top buffer top to bottom with its glyphs in reverse,
 so there the exit anchor of a glyph joins the entry anchor of the glyph before it in the text. The Hebrew and Arabic
 texts are also shaped right to left in horizontal text ("rtl").
+
+VerticalMarksBottomToTop.ttf has Hebrew and Arabic letters with lookups whose result depends on the order of the
+glyphs: a ligature, a contextual substitution, a pair adjustment, a contextual adjustment, marks on the components of
+a ligature, a multiple substitution, and the joining forms of Arabic (issue #242). HarfBuzz turns a bottom-to-top buffer top to bottom before
+GSUB and GPOS (`hb_ensure_native_direction`), so each lookup sees the last letter of the text first, and each letter
+keeps its marks after it. HarfBuzz gives the joining forms in that order too.
 
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts are shaped from the
 bottom of the column to its top ("btt") only, which is where the layout puts a right-to-left run of a vertical line.
@@ -191,6 +198,9 @@ feature mark {
     lookup CURSIVE {
         pos cursive u0301 <anchor 300 200> <anchor 500 -400>;
     } CURSIVE;
+    lookup BASE_ADVANCE {
+        pos u4E8C' <0 0 120 160> [u0302 u0302.vert] [u0302 u0302.vert];
+    } BASE_ADVANCE;
 } mark;
 """
 
@@ -265,11 +275,128 @@ RIGHT_TO_LEFT_CURSIVE_CASES = [
     ("ArabicCursiveChainOfThree", [0x0628, 0x062A, 0x062B]),
 ]
 
+BOTTOM_TO_TOP_FONT = "VerticalMarksBottomToTop.ttf"
+# As GLYPHS, for VerticalMarksBottomToTop.ttf.
+BOTTOM_TO_TOP_GLYPHS = {
+    "u05D1": (1200, (100, 0, 1100, 1000), 1300, 200),
+    "u05D2": (900, (100, 0, 800, 1000), 1100, 300),
+    "u05D3": (1100, (100, 0, 1000, 1000), 1500, 100),
+    "u05B4": (0, (-700, -300, -500, -100), 0, 400),
+    "u05B7": (0, (-800, -350, -400, -250), 0, 450),
+    "u05D1_u05D2": (2100, (100, 0, 2000, 1000), 1700, 150),
+    "u05D3.alt": (1150, (100, 0, 1050, 1100), 1450, 50),
+    "u05D4": (1000, (100, 0, 900, 1000), 1250, 180),
+    "u0627": (500, (100, 0, 400, 1400), 1600, 100),
+    "u0628": (1300, (100, -200, 1200, 600), 1400, 250),
+    "u062A": (1000, (100, -200, 900, 600), 1200, 350),
+    "u062B": (1500, (100, -200, 1400, 600), 1600, 150),
+    "u0627.fina": (550, (100, 0, 450, 1400), 1650, 120),
+    "u0628.init": (700, (100, -200, 600, 600), 1000, 260),
+    "u0628.medi": (750, (100, -200, 650, 600), 1050, 270),
+    "u0628.fina": (1350, (100, -200, 1250, 600), 1450, 280),
+    "u062A.init": (600, (100, -200, 500, 600), 900, 360),
+    "u062A.medi": (650, (100, -200, 550, 600), 950, 370),
+    "u062A.fina": (1050, (100, -200, 950, 600), 1250, 380),
+    "u062B.init": (800, (100, -200, 700, 600), 1100, 160),
+    "u062B.medi": (850, (100, -200, 750, 600), 1150, 170),
+    "u062B.fina": (1550, (100, -200, 1450, 600), 1650, 180),
+}
+
+# Each lookup matches two glyphs in one order only. HarfBuzz applies `kern` in horizontal text only, so `mark` holds the
+# adjustments, whose values move a glyph along the line and across it and change both of its advances.
+BOTTOM_TO_TOP_FEATURES = """
+languagesystem DFLT dflt;
+languagesystem hebr dflt;
+languagesystem arab dflt;
+
+feature ccmp {
+    script hebr;
+    lookup HEBREW_LIGATURE {
+        lookupflag IgnoreMarks;
+        sub u05D1 u05D2 by u05D1_u05D2;
+    } HEBREW_LIGATURE;
+    lookup HEBREW_CONTEXT {
+        lookupflag 0;
+        sub u05D3' u05D1 by u05D3.alt;
+    } HEBREW_CONTEXT;
+    lookup HEBREW_MULTIPLE {
+        sub u05D4 by u05D2 u05D3;
+    } HEBREW_MULTIPLE;
+} ccmp;
+
+feature init {
+    script arab;
+    sub u0628 by u0628.init;
+    sub u062A by u062A.init;
+    sub u062B by u062B.init;
+} init;
+
+feature medi {
+    script arab;
+    sub u0628 by u0628.medi;
+    sub u062A by u062A.medi;
+    sub u062B by u062B.medi;
+} medi;
+
+feature fina {
+    script arab;
+    sub u0627 by u0627.fina;
+    sub u0628 by u0628.fina;
+    sub u062A by u062A.fina;
+    sub u062B by u062B.fina;
+} fina;
+
+markClass u05B4 <anchor -600 -100> @BOTTOM;
+markClass u05B7 <anchor -600 -250> @BOTTOM;
+
+feature mark {
+    script hebr;
+    lookup HEBREW_PAIR {
+        pos u05D2 u05D3 <30 40 -200 -300>;
+    } HEBREW_PAIR;
+    lookup HEBREW_CONTEXT_ADJUSTMENT {
+        pos u05D1' <50 60 100 150> u05D1;
+    } HEBREW_CONTEXT_ADJUSTMENT;
+    lookup HEBREW_MARK_TO_BASE {
+        pos base u05D1 <anchor 650 -50> mark @BOTTOM;
+        pos base u05D2 <anchor 450 -80> mark @BOTTOM;
+    } HEBREW_MARK_TO_BASE;
+    lookup HEBREW_MARK_TO_LIGATURE {
+        pos ligature u05D1_u05D2 <anchor 600 -60> mark @BOTTOM
+            ligComponent <anchor 1600 -120> mark @BOTTOM;
+    } HEBREW_MARK_TO_LIGATURE;
+} mark;
+"""
+
+# The texts of VerticalMarksBottomToTop.ttf, which are shaped right to left in horizontal text, as a control, and from
+# the bottom of the column to its top. A lookup that matches a text in one of the two matches its reverse in the other.
+BOTTOM_TO_TOP_SHAPING_CASES = [
+    ("LigatureInTextOrder", [0x05D1, 0x05D2]),
+    ("LigatureAgainstTextOrder", [0x05D2, 0x05D1]),
+    ("ContextualSubstitutionInTextOrder", [0x05D3, 0x05D1]),
+    ("ContextualSubstitutionAgainstTextOrder", [0x05D1, 0x05D3]),
+    ("PairAdjustmentInTextOrder", [0x05D2, 0x05D3]),
+    ("PairAdjustmentAgainstTextOrder", [0x05D3, 0x05D2]),
+    ("ContextualAdjustment", [0x05D1, 0x05D1]),
+    ("ContextualAdjustmentOfThree", [0x05D1, 0x05D1, 0x05D3]),
+    ("MarkOnBase", [0x05D2, 0x05B4, 0x05D3]),
+    ("MarksOnLigatureInTextOrder", [0x05D1, 0x05B4, 0x05D2, 0x05B7]),
+    ("MarksOnLigatureAgainstTextOrder", [0x05D2, 0x05B4, 0x05D1, 0x05B7]),
+    ("MultipleSubstitutionBeforeLetter", [0x05D4, 0x05D1]),
+    ("MultipleSubstitutionAfterLetter", [0x05D1, 0x05D4]),
+    ("MultipleSubstitutionWithMark", [0x05D4, 0x05B4, 0x05D1]),
+    ("ArabicJoiningOfThree", [0x0628, 0x062A, 0x062B]),
+    ("ArabicJoiningAfterAlef", [0x0627, 0x0628]),
+    ("ArabicJoiningBeforeAlef", [0x0628, 0x0627]),
+    ("ArabicJoiningAroundAlef", [0x062A, 0x0627, 0x062B, 0x0628]),
+]
+
 UPRIGHT_CLUSTERS_CASES = [
     ("VertOnMarkOfUprightCluster", [0x4E8C, 0x0302]),
     ("AdvanceOfUprightCluster", [0x4E8C, 0x0300, 0x4E8C]),
     ("CursiveInUprightCluster", [0x4E8C, 0x0301, 0x0301, 0x0301]),
     ("KernInUprightCluster", [0x4E8C, 0x0303, 0x0303, 0x4E8C]),
+    ("AdvanceOfBaseBeforeMarks", [0x4E8C, 0x0302, 0x0302]),
 ]
 
 # The case and the code points of each text.
@@ -348,7 +475,7 @@ def build_box_font(file_name, glyph_metrics):
     """Builds a TrueType font with a box for each glyph and the metrics of GLYPHS, without features."""
     builder = FontBuilder(UNITS_PER_EM, isTTF=True)
     builder.setupGlyphOrder([".notdef"] + list(glyph_metrics))
-    builder.setupCharacterMap({int(n[1:], 16): n for n in glyph_metrics if "." not in n})
+    builder.setupCharacterMap({int(n[1:], 16): n for n in glyph_metrics if "." not in n and "_" not in n})
     glyphs = {".notdef": TTGlyphPen(None).glyph()}
     for glyph_name, (_, box, _, _) in glyph_metrics.items():
         pen = TTGlyphPen(None)
@@ -368,6 +495,12 @@ def build_box_font(file_name, glyph_metrics):
 def build_cursive_font():
     builder = build_box_font(CURSIVE_FONT, CURSIVE_GLYPHS)
     addOpenTypeFeaturesFromString(builder.font, CURSIVE_FEATURES)
+    return builder.font
+
+
+def build_bottom_to_top_font():
+    builder = build_box_font(BOTTOM_TO_TOP_FONT, BOTTOM_TO_TOP_GLYPHS)
+    addOpenTypeFeaturesFromString(builder.font, BOTTOM_TO_TOP_FEATURES)
     return builder.font
 
 
@@ -449,6 +582,10 @@ def main():
     font = load_font(save(build_cursive_font(), CURSIVE_FONT))
     rows = shape_cases(font, ((CURSIVE_CASES, ("ltr", "ttb")), (RIGHT_TO_LEFT_CURSIVE_CASES, ("rtl", "btt"))))
     write_reference(os.path.join(FONTS, os.path.splitext(CURSIVE_FONT)[0] + ".harfbuzz.json"), rows)
+
+    font = load_font(save(build_bottom_to_top_font(), BOTTOM_TO_TOP_FONT))
+    rows = shape_cases(font, ((BOTTOM_TO_TOP_SHAPING_CASES, ("rtl", "btt")),))
+    write_reference(os.path.join(FONTS, os.path.splitext(BOTTOM_TO_TOP_FONT)[0] + ".harfbuzz.json"), rows)
 
     font = load_font(build_variable_font())
     rows = []

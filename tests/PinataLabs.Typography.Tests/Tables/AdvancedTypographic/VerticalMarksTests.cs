@@ -23,6 +23,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// they keep advances, and lookups that apply to them in their upright grapheme cluster (issue #233).
 /// VerticalMarksCursive.ttf chains glyphs of differing vertical origins cursively, in vertical text and in a right-to-left
 /// run of a vertical line, which HarfBuzz shapes top to bottom with its glyphs in reverse (issue #237).
+/// VerticalMarksBottomToTop.ttf has Hebrew and Arabic lookups that match two glyphs in one order only, which GSUB and GPOS
+/// see in that reversed order too (issue #242).
 /// </summary>
 public class VerticalMarksTests
 {
@@ -71,6 +73,7 @@ public class VerticalMarksTests
     [Arguments("VerticalMarksCff2.otf")]
     [Arguments("VerticalMarksUprightClusters.ttf")]
     [Arguments("VerticalMarksCursive.ttf")]
+    [Arguments("VerticalMarksBottomToTop.ttf")]
     public async Task LayoutPlacesTheMarksThatHarfBuzzPlaces(string fontFile)
     {
         List<string> different = Compare(
