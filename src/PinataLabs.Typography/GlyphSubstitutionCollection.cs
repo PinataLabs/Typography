@@ -355,7 +355,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <summary>
     /// Gives each glyph the orientation of the first glyph of its grapheme cluster, which
     /// <see cref="GlyphShapingData.IsInUprightRun"/> keeps. Call it once the orientation of each <c>Tr</c> glyph is
-    /// resolved, before a shaper reorders the glyphs.
+    /// resolved, before a shaper reorders the glyphs. An upright glyph reads from top to bottom in the order of the
+    /// text, as CSS <c>text-orientation: upright</c> reads it, so it is shaped left to right whatever its bidi level.
     /// </summary>
     internal void ResolveRunOrientations()
     {
@@ -367,6 +368,10 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             data.IsInUprightRun = previous?.Grapheme == data.Grapheme
                 ? previous.IsInUprightRun
                 : AdvancedTypographicUtils.IsVerticalGlyph(data.CodePoint, layoutMode, data.HasVerticalForm);
+            if (data.IsInUprightRun)
+            {
+                data.Direction = TextDirection.LeftToRight;
+            }
         }
 
         this.AreRunOrientationsResolved = true;
