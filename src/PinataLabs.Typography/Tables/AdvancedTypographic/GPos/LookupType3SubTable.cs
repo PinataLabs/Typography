@@ -166,13 +166,13 @@ internal static class LookupType3SubTable
             }
             else
             {
-                // Vertical : Top to bottom
+                // Vertical, top to bottom. The advance height goes down the line, against y.
                 if (current.Direction == TextDirection.LeftToRight)
                 {
-                    current.Bounds.Height = exitXY.YCoordinate + current.Bounds.Y;
+                    current.Bounds.Height = -(exitXY.YCoordinate + current.Bounds.Y);
 
                     int delta = entryXY.YCoordinate + next.Bounds.Y;
-                    next.Bounds.Height -= delta;
+                    next.Bounds.Height += delta;
                     next.Bounds.Y -= delta;
                 }
                 else
