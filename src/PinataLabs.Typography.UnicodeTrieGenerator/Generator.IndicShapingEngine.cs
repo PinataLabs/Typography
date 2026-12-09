@@ -39,7 +39,7 @@ public static partial class Generator
         { ISC.ConsonantPrefixed, Categories.X },
         { ISC.ConsonantSubjoined, Categories.CM },
         { ISC.ConsonantSucceedingRepha, Categories.N },
-        { ISC.ConsonantWithStacker, Categories.Repha },
+        { ISC.ConsonantWithStacker, Categories.CS },
         { ISC.GeminationMark, Categories.SM },
         { ISC.InvisibleStacker, Categories.Coeng },
         { ISC.Joiner, Categories.ZWJ },
@@ -51,7 +51,7 @@ public static partial class Generator
         { ISC.PureKiller, Categories.M },
         { ISC.RegisterShifter, Categories.RS },
         { ISC.ReorderingKiller, Categories.H },
-        { ISC.SyllableModifier, Categories.M },
+        { ISC.SyllableModifier, Categories.SM },
         { ISC.ToneLetter, Categories.X },
         { ISC.ToneMark, Categories.N },
         { ISC.Virama, Categories.H },
@@ -70,8 +70,19 @@ public static partial class Generator
         { 0x0A40, Categories.MPst },
         { 0x0A72, Categories.C },
         { 0x0A73, Categories.C },
-        { 0x1CF5, Categories.C },
-        { 0x1CF6, Categories.C },
+        { 0x0A51, Categories.M },
+        { 0x0AFB, Categories.N },
+        { 0x0B55, Categories.N },
+        { 0x09FC, Categories.Placeholder },
+        { 0x0C80, Categories.Placeholder },
+        { 0x0D04, Categories.Placeholder },
+
+        // Grantha marks that Tamil can use.
+        { 0x11301, Categories.SM },
+        { 0x11302, Categories.SM },
+        { 0x11303, Categories.SM },
+        { 0x1133B, Categories.N },
+        { 0x1133C, Categories.N },
         { 0x1CE2, Categories.A },
         { 0x1CE3, Categories.A },
         { 0x1CE4, Categories.A },
@@ -135,6 +146,31 @@ public static partial class Generator
         { 0x17DD, Categories.Ygroup },
         { 0x17D9, Categories.Placeholder }
     };
+
+    // HarfBuzz gives a category only to the characters of these blocks and to the overrides.
+    private static readonly HashSet<string> IndicShapingBlocks =
+    [
+        "Basic Latin",
+        "Latin-1 Supplement",
+        "Devanagari",
+        "Bengali",
+        "Gurmukhi",
+        "Gujarati",
+        "Oriya",
+        "Tamil",
+        "Telugu",
+        "Kannada",
+        "Malayalam",
+        "Myanmar",
+        "Khmer",
+        "Vedic Extensions",
+        "General Punctuation",
+        "Superscripts and Subscripts",
+        "Devanagari Extended",
+        "Myanmar Extended-B",
+        "Myanmar Extended-A",
+        "Myanmar Extended-C"
+    ];
 
     // The Khmer grammar has a category for each place of a vowel sign.
     private static readonly Dictionary<Positions, Categories> KhmerVowelMap = new()
@@ -226,7 +262,7 @@ public static partial class Generator
         {
             position = MatraPosition(codepoint, position);
         }
-        else if (category is Categories.SM or Categories.VD or Categories.A or Categories.Symbol)
+        else if (category is Categories.SM or Categories.SMPst or Categories.VD or Categories.A or Categories.Symbol)
         {
             position = Positions.SMVD;
         }
@@ -235,6 +271,10 @@ public static partial class Generator
         if (codepoint.Code == 0x0B01)
         {
             position = Positions.Before_Sub;
+        }
+        else if (codepoint.Code == 0x0A51)
+        {
+            position = Positions.Below_C;
         }
 
         return (int)Math.Log((int)position, 2);
@@ -250,7 +290,19 @@ public static partial class Generator
         for (int i = 0; i < codePoints.Length; i++)
         {
             Codepoint codePoint = codePoints[i];
-            Categories category = IndicShapingOverrides.GetValueOrDefault(codePoint.Code, CategoryMap.GetValueOrDefault(codePoint.IndicSyllabicCategory, Categories.X));
+            if (!IndicShapingOverrides.TryGetValue(codePoint.Code, out Categories category))
+            {
+                category = codePoint.Block is not null && IndicShapingBlocks.Contains(codePoint.Block)
+                    ? CategoryMap.GetValueOrDefault(codePoint.IndicSyllabicCategory, Categories.X)
+                    : Categories.X;
+
+                // As in HarfBuzz, a syllable modifier with no place can stand alone, with no dotted circle.
+                if (category == Categories.SM && codePoint.IndicPositionalCategory == IPC.NA)
+                {
+                    category = Categories.SMPst;
+                }
+            }
+
             if (category == Categories.M && codePoint.Block == "Khmer")
             {
                 category = KhmerVowelMap[PositionMap[codePoint.IndicPositionalCategory]];

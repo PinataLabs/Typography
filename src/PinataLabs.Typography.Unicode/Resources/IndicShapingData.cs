@@ -9,7 +9,7 @@ namespace PinataLabs.Typography.Unicode.Resources;
 
 internal static partial class IndicShapingData
 {
-    public const Categories ConsonantFlags = Categories.C | Categories.Ra | Categories.CM | Categories.V | Categories.Placeholder | Categories.Dotted_Circle;
+    public const Categories ConsonantFlags = Categories.C | Categories.CS | Categories.Ra | Categories.CM | Categories.V | Categories.Placeholder | Categories.Dotted_Circle;
     public const Categories JoinerFlags = Categories.ZWJ | Categories.ZWNJ;
     public const Categories HalantOrCoengFlags = Categories.H | Categories.Coeng;
     public const Categories MatraFlags = Categories.M | Categories.MPst;
@@ -51,7 +51,13 @@ internal static partial class IndicShapingData
 
         // A matra after the base that a syllable modifier can come before, as HarfBuzz gives U+0A40 GURMUKHI VOWEL SIGN II,
         // which can follow U+0A02 GURMUKHI SIGN BINDI.
-        MPst = 1 << 26
+        MPst = 1 << 26,
+
+        // A consonant with stacker, such as U+1CF5 VEDIC SIGN JIHVAMULIYA, which can come before a consonant.
+        CS = 1 << 27,
+
+        // A syllable modifier with no place, such as U+00B2 SUPERSCRIPT TWO. Alone, it is not a broken cluster.
+        SMPst = 1 << 28
     }
 
     // Visual positions in a syllable from left to right.
