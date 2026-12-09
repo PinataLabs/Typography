@@ -933,6 +933,31 @@ python tests/tools/generate_nesting_limit_reference.py
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 
+## Operation budget reference
+
+`generate_operation_budget_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/OperationBudget.ttf` and
+writes `OperationBudget.harfbuzz.json` next to it (issue #209). HarfBuzz gives each buffer a budget of 4096 operations
+for each glyph and at least 65536, `HB_BUFFER_MAX_OPS_FACTOR` and `HB_BUFFER_MAX_OPS_MIN`. Each nested lookup of a
+context lookup takes one operation, and HarfBuzz applies no nested lookup after the budget is spent. The font has a GSUB
+chain and a GPOS chain of 60 context lookups, each of which names the next one twice, so a glyph at the top of a chain
+would take 2^60 nested lookups. The last lookup of the GPOS chain moves the glyph up 1 unit, so its place counts the
+nested lookups that HarfBuzz applied, for one glyph and for 32. The other cases show that no lookup applies after the
+buffer is in error, in GSUB and in GPOS, and two control cases take fewer nested lookups than the budget. feaLib builds
+context positioning as chain context lookups, which take one more operation each time they match, so the script turns
+the GPOS chain into context lookups. The reference holds the glyph ID and the place of each glyph.
+
+`OperationBudgetTests` checks that the library gives the same glyphs in the same places, and that it shapes each case
+in bounded time.
+
+To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
+repository root:
+
+```
+python tests/tools/generate_operation_budget_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+
 ## Font run context reference
 
 `generate_font_run_context_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/FontRunContext.ttf` and
