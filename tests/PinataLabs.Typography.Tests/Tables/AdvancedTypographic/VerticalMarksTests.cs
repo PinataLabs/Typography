@@ -21,6 +21,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// descender (issue #227). VerticalMarksCff2.otf is a variable font whose VVAR moves the VORG origins with wght.
 /// VerticalMarksUprightClusters.ttf has combining marks after an ideograph that its GDEF table makes bases, so that
 /// they keep advances, and lookups that apply to them in their upright grapheme cluster (issue #233).
+/// VerticalMarksCursive.ttf chains glyphs of differing vertical origins cursively, in vertical text and in a right-to-left
+/// run of a vertical line, which HarfBuzz shapes top to bottom with its glyphs in reverse (issue #237).
 /// </summary>
 public class VerticalMarksTests
 {
@@ -59,6 +61,7 @@ public class VerticalMarksTests
     // text too, in which the ideographs and the marks of their clusters are upright. A "btt" row is a right-to-left
     // text, which the layout puts from the bottom of the column to its top (issue #224). The layout gives a mark of
     // such a text before its base, so the glyphs of the row are compared in any order. Vertical mixed text turns Hebrew.
+    // An "rtl" row is a horizontal right-to-left text.
     // A row of a variable font ends with the variations of the instance that HarfBuzz shaped it at.
     [Test]
     [Arguments("VerticalMarks.ttf")]
@@ -67,6 +70,7 @@ public class VerticalMarksTests
     [Arguments("VerticalMarksCffWithoutVmtx.otf")]
     [Arguments("VerticalMarksCff2.otf")]
     [Arguments("VerticalMarksUprightClusters.ttf")]
+    [Arguments("VerticalMarksCursive.ttf")]
     public async Task LayoutPlacesTheMarksThatHarfBuzzPlaces(string fontFile)
     {
         List<string> different = Compare(
@@ -108,10 +112,10 @@ public class VerticalMarksTests
             Font font = family.CreateFont(72 * 2000, default, variations);
             string text = row[1].GetString()!;
             string direction = row[2].GetString()!;
-            bool vertical = direction != "ltr";
+            bool vertical = direction is "ttb" or "btt";
             LayoutMode[] modes = direction switch
             {
-                "ltr" => [LayoutMode.HorizontalTopBottom],
+                "ltr" or "rtl" => [LayoutMode.HorizontalTopBottom],
                 "ttb" => [LayoutMode.VerticalLeftRight, LayoutMode.VerticalMixedLeftRight],
                 _ => [LayoutMode.VerticalLeftRight],
             };

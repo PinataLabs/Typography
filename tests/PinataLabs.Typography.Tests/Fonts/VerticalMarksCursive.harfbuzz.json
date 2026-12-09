@@ -1,0 +1,17 @@
+{
+  "harfbuzz": "15.0.0",
+  "rows": [
+    ["IdeographCursiveChainOfThree","\u4e00\u4e8c\u4e09","ltr",[[7,0,0],[8,-400,-1700],[9,-100,-3450]]],
+    ["IdeographCursiveChainOfThree","\u4e00\u4e8c\u4e09","ttb",[[7,-900,-1600],[8,-1300,-3300],[9,-1000,-5050]]],
+    ["IdeographCursiveChainReattached","\u4e03\u4e07\u4e08","ltr",[[10,0,3200],[11,-400,1600],[12,700,0]]],
+    ["IdeographCursiveChainReattached","\u4e03\u4e07\u4e08","ttb",[[10,-700,-1650],[11,-1100,-3250],[12,0,-4850]]],
+    ["HebrewCursiveChain","\u05d1\u05d1\u05d1","rtl",[[1,0,-1000],[1,1000,-500],[1,2000,0]]],
+    ["HebrewCursiveChain","\u05d1\u05d1\u05d1","btt",[[1,-600,-1200],[1,-1600,-1700],[1,-2600,-2200]]],
+    ["HebrewCursiveChainOfThree","\u05d1\u05d2\u05d3","rtl",[[3,0,0],[2,950,-100],[1,1700,0]]],
+    ["HebrewCursiveChainOfThree","\u05d1\u05d2\u05d3","btt",[[3,-550,-1100],[2,-1200,-1350],[1,-2250,-1400]]],
+    ["ArabicCursiveChain","\u0628\u0628\u0628","rtl",[[4,0,0],[4,1200,350],[4,2400,700]]],
+    ["ArabicCursiveChain","\u0628\u0628\u0628","btt",[[4,1750,-850],[4,550,-1200],[4,-650,-1550]]],
+    ["ArabicCursiveChainOfThree","\u0628\u062a\u062b","rtl",[[6,0,0],[5,1450,-200],[4,2350,-300]]],
+    ["ArabicCursiveChainOfThree","\u0628\u062a\u062b","btt",[[6,1400,-750],[5,600,-800],[4,-650,-700]]]
+  ]
+}
