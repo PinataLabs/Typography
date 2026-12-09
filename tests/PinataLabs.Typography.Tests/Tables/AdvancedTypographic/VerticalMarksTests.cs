@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 
 namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 
@@ -15,7 +16,9 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// a mark from the base along the line, past the advance height of the base (issue #217), and puts half the advance
 /// width of a glyph on the middle of the column (issue #222). VerticalMarksCff.otf has the same glyphs as CFF outlines
 /// and a VORG table, from which HarfBuzz takes the vertical origin of each glyph along the line (issue #223).
-/// VerticalMarksWithoutGpos.ttf has the same glyphs and no GPOS table (issue #225).
+/// VerticalMarksWithoutGpos.ttf has the same glyphs and no GPOS table (issue #225). VerticalMarksWithoutVmtx.ttf and
+/// VerticalMarksCffWithoutVmtx.otf have no vmtx, so HarfBuzz centres the box of each glyph between the ascender and the
+/// descender (issue #227). VerticalMarksCff2.otf is a variable font whose VVAR moves the VORG origins with wght.
 /// </summary>
 public class VerticalMarksTests
 {
@@ -54,15 +57,18 @@ public class VerticalMarksTests
     // text too, in which the ideographs and the marks of their clusters are upright. A "btt" row is a right-to-left
     // text, which the layout puts from the bottom of the column to its top (issue #224). The layout gives a mark of
     // such a text before its base, so the glyphs of the row are compared in any order. Vertical mixed text turns Hebrew.
+    // A row of a variable font ends with the variations of the instance that HarfBuzz shaped it at.
     [Test]
     [Arguments("VerticalMarks.ttf")]
     [Arguments("VerticalMarksCff.otf")]
+    [Arguments("VerticalMarksWithoutVmtx.ttf")]
+    [Arguments("VerticalMarksCffWithoutVmtx.otf")]
+    [Arguments("VerticalMarksCff2.otf")]
     public async Task LayoutPlacesTheMarksThatHarfBuzzPlaces(string fontFile)
     {
-        bool cff = fontFile == "VerticalMarksCff.otf";
         List<string> different = Compare(
-            cff ? TestFonts.VerticalMarksCffFile : TestFonts.VerticalMarksFile,
-            cff ? TestFonts.VerticalMarksCffHarfBuzzReference : TestFonts.VerticalMarksHarfBuzzReference,
+            TestFonts.GetPath(fontFile),
+            TestFonts.GetPath(Path.ChangeExtension(fontFile, ".harfbuzz.json")),
             recorded: null);
 
         await Assert.That(different).IsEmpty();
@@ -88,11 +94,15 @@ public class VerticalMarksTests
         FontFamily family = new FontCollection().Add(fontPath);
         JsonElement[][] rows = JsonSerializer.Deserialize<Reference>(File.ReadAllText(referencePath), Options)!.Rows;
 
-        // The layout scales font units by size / (72 * UnitsPerEm), so at this size it keeps them unscaled.
-        Font font = family.CreateFont(72 * 2000);
         List<string> different = [];
         foreach (JsonElement[] row in rows)
         {
+            FontVariation[] variations = row.Length > 4
+                ? [.. row[4].EnumerateObject().Select(axis => new FontVariation(Tag.Parse(axis.Name), axis.Value.GetSingle()))]
+                : [];
+
+            // The layout scales font units by size / (72 * UnitsPerEm), so at this size it keeps them unscaled.
+            Font font = family.CreateFont(72 * 2000, default, variations);
             string text = row[1].GetString()!;
             string direction = row[2].GetString()!;
             bool vertical = direction != "ltr";
@@ -120,7 +130,7 @@ public class VerticalMarksTests
 
                 if (expected != actual)
                 {
-                    different.Add($"{row[0].GetString()} {direction} {mode} expected [{expected}] actual [{actual}]");
+                    different.Add($"{row[0].GetString()} {direction} {mode} {(row.Length > 4 ? row[4] : null)} expected [{expected}] actual [{actual}]");
                 }
             }
         }

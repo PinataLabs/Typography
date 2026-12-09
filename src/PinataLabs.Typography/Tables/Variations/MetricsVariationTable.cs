@@ -14,9 +14,9 @@ namespace PinataLabs.Typography.Tables.Variations;
 /// </summary>
 /// <remarks>
 /// A table that is truncated, has another major version, or has a store or a map that is malformed is absent, so
-/// that a table that is read always answers. A map of no entries is no map. The right side bearing and bottom side bearing maps, and the vertical
-/// origin map of 'VVAR', are not read: <see cref="GlyphMetrics.RightSideBearing"/> and
-/// <see cref="GlyphMetrics.BottomSideBearing"/> follow from the advance, the other bearing and the size of the glyph.
+/// that a table that is read always answers. A map of no entries is no map. The right side bearing and bottom side bearing maps are
+/// not read: <see cref="GlyphMetrics.RightSideBearing"/> and <see cref="GlyphMetrics.BottomSideBearing"/> follow from the advance,
+/// the other bearing and the size of the glyph. <see cref="VvarTable"/> reads its vertical origin map.
 /// </remarks>
 internal abstract class MetricsVariationTable : Table
 {
@@ -116,7 +116,7 @@ internal abstract class MetricsVariationTable : Table
         return value <= int.MaxValue;
     }
 
-    private static bool TryReadMap(ReadOnlyMemory<byte> table, int position, out DeltaSetIndexMap? map)
+    private protected static bool TryReadMap(ReadOnlyMemory<byte> table, int position, out DeltaSetIndexMap? map)
     {
         map = null;
         if (!TryReadOffset(table.Span, position, out int offset))

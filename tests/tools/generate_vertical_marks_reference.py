@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) PinataLabs.
 # Licensed under the Apache License, Version 2.0.
-"""Builds VerticalMarks.ttf, VerticalMarksCff.otf and VerticalMarksWithoutGpos.ttf and writes a HarfBuzz reference for
-each, the glyphs that HarfBuzz gives for marks that GPOS attaches in horizontal and in vertical text (issue #217), and
-for marks that it places itself in a font without GPOS (issue #225).
+"""Builds the VerticalMarks fonts and writes a HarfBuzz reference for each, the glyphs that HarfBuzz gives for marks that
+GPOS attaches in horizontal and in vertical text (issue #217), for marks that it places itself in a font without GPOS
+(issue #225), and for the vertical origins of fonts without vmtx and of a variable font with VORG (issue #227).
 
 Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
 
@@ -32,6 +32,11 @@ there: it ignores the offset of the base to the middle of the column and drops t
 circumflex lands off the column edge and about 960 units above the base. The layout keeps each mark at its own vertical
 origin and VerticalMarksTests records that difference.
 
+VerticalMarksWithoutVmtx.ttf and VerticalMarksCffWithoutVmtx.otf have no vhea or vmtx table, so HarfBuzz centres the
+box of each glyph between the ascender and the descender. VerticalMarksCff2.otf is a CFF2 variable font with VORG, built
+from a regular and a bold master whose VORG origins and advance heights differ, so that its VVAR has a vertical origin
+map. Its rows are shaped at three weights, and each ends with the variations of its instance.
+
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts are shaped from the
 bottom of the column to its top ("btt") only, which is where the layout puts a right-to-left run of a vertical line.
 HarfBuzz gives the glyphs of such a line from its top, each mark after its base. Each row holds the case, the text, the
@@ -47,6 +52,8 @@ import os
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 
 import uharfbuzz as hb
+from fontTools import varLib
+from fontTools.designspaceLib import AxisDescriptor, DesignSpaceDocument, SourceDescriptor
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
@@ -55,7 +62,15 @@ from fontTools.ttLib import newTable
 
 from harfbuzz_reference import FONTS, load_font, write_reference
 
-FONTS_TO_BUILD = ["VerticalMarks.ttf", "VerticalMarksCff.otf", "VerticalMarksWithoutGpos.ttf"]
+# The fonts and what each has: a VORG table, vhea and vmtx tables, and GPOS.
+FONTS_TO_BUILD = {
+    "VerticalMarks.ttf": {},
+    "VerticalMarksCff.otf": {"vorg": True},
+    "VerticalMarksWithoutGpos.ttf": {"gpos": False},
+    "VerticalMarksWithoutVmtx.ttf": {"vmtx": False},
+    "VerticalMarksCffWithoutVmtx.otf": {"vmtx": False},
+}
+VARIABLE_FONT = "VerticalMarksCff2.otf"
 UNITS_PER_EM = 2000
 
 LIGATURE = "u4E00_u4E8C"
@@ -76,6 +91,14 @@ GLYPHS = {
 # The vertical origin along the line that VORG gives a glyph of the CFF font, and the default for the others.
 VORG_ORIGINS = {"u4E00": 1660, "u0302": 260, "u0323": -90, "u4E09": 1480, "u0304": 150}
 VORG_DEFAULT_ORIGIN = 1760
+# What the bold master of VerticalMarksCff2.otf adds to the VORG origins, to their default and to the advance heights. The
+# deltas are even, so that half of each is a whole unit.
+BOLD_ORIGIN_DELTAS = {"u4E00": 120, "u0302": -80, "u0323": 40, "u4E09": -60, "u0304": 100}
+BOLD_DEFAULT_ORIGIN_DELTA = -140
+BOLD_HEIGHT_DELTA = 200
+# The weights at which VerticalMarksCff2.otf is shaped. HarfBuzz adds the VVAR origin deltas at an instance other than the
+# default only.
+VARIABLE_WEIGHTS = [100, 500, 900]
 
 FEATURES = """
 languagesystem DFLT dflt;
@@ -150,7 +173,7 @@ def draw_box(pen, box):
     pen.closePath()
 
 
-def build_font(file_name):
+def build_master(file_name, vorg=False, vmtx=True, gpos=True, origin_deltas=None, default_origin_delta=0, height_delta=0):
     is_ttf = file_name.endswith(".ttf")
     family = os.path.splitext(file_name)[0]
     builder = FontBuilder(UNITS_PER_EM, isTTF=is_ttf)
@@ -170,23 +193,54 @@ def build_font(file_name):
             draw_box(pen, box)
             strings[glyph_name] = pen.getCharString()
         builder.setupCFF(family + "-Regular", {"FullName": family + " Regular"}, strings, {})
-        vorg = newTable("VORG")
-        vorg.majorVersion, vorg.minorVersion = 1, 0
-        vorg.defaultVertOriginY = VORG_DEFAULT_ORIGIN
-        vorg.VOriginRecords = dict(VORG_ORIGINS)
-        vorg.numVertOriginYMetrics = len(VORG_ORIGINS)
-        builder.font["VORG"] = vorg
+    if vorg:
+        deltas = origin_deltas or {}
+        table = newTable("VORG")
+        table.majorVersion, table.minorVersion = 1, 0
+        table.defaultVertOriginY = VORG_DEFAULT_ORIGIN + default_origin_delta
+        table.VOriginRecords = {n: y + deltas.get(n, 0) for n, y in VORG_ORIGINS.items()}
+        table.numVertOriginYMetrics = len(VORG_ORIGINS)
+        builder.font["VORG"] = table
     builder.setupHorizontalMetrics({".notdef": (1000, 0), **{n: (g[0], g[1][0]) for n, g in GLYPHS.items()}})
     builder.setupHorizontalHeader(ascent=1600, descent=-400)
-    builder.setupVerticalMetrics({".notdef": (UNITS_PER_EM, 0), **{n: (g[2], g[3]) for n, g in GLYPHS.items()}})
-    builder.setupVerticalHeader(ascent=1000, descent=-1000)
+    if vmtx:
+        heights = {n: (g[2] + height_delta if g[2] else 0, g[3]) for n, g in GLYPHS.items()}
+        builder.setupVerticalMetrics({".notdef": (UNITS_PER_EM, 0), **heights})
+        builder.setupVerticalHeader(ascent=1000, descent=-1000)
     builder.setupNameTable({"familyName": family, "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=1600, sTypoDescender=-400, usWinAscent=1600, usWinDescent=400)
     builder.setupPost(keepGlyphNames=False)
-    addOpenTypeFeaturesFromString(builder.font, FEATURES_WITHOUT_GPOS if "WithoutGpos" in file_name else FEATURES)
+    addOpenTypeFeaturesFromString(builder.font, FEATURES if gpos else FEATURES_WITHOUT_GPOS)
+    return builder.font
+
+
+def save(font, file_name):
     path = os.path.join(FONTS, file_name)
-    builder.font.save(path)
+    font.save(path)
     return path
+
+
+def build_variable_font():
+    """Builds VerticalMarksCff2.otf from a regular and a bold master that differ in their VORG origins and advance heights,
+    so that its VVAR has a vertical origin map (issue #227)."""
+    document = DesignSpaceDocument()
+    axis = AxisDescriptor()
+    axis.name, axis.tag = "Weight", "wght"
+    axis.minimum, axis.default, axis.maximum = 100, 100, 900
+    document.addAxis(axis)
+    masters = [
+        (100, build_master(VARIABLE_FONT, vorg=True)),
+        (900, build_master(VARIABLE_FONT, vorg=True, origin_deltas=BOLD_ORIGIN_DELTAS,
+                           default_origin_delta=BOLD_DEFAULT_ORIGIN_DELTA, height_delta=BOLD_HEIGHT_DELTA)),
+    ]
+    for index, (weight, master) in enumerate(masters):
+        source = SourceDescriptor()
+        source.name = source.styleName = "master%d" % index
+        source.location = {"Weight": weight}
+        source.font = master
+        document.addSource(source)
+    font, _, _ = varLib.build(document)
+    return save(font, VARIABLE_FONT)
 
 
 def shape(font, code_points, direction):
@@ -204,16 +258,27 @@ def shape(font, code_points, direction):
     return glyphs
 
 
+def shape_cases(font, **header):
+    rows = []
+    for cases, directions in ((CASES, ("ltr", "ttb")), (BOTTOM_TO_TOP_CASES, ("btt",))):
+        for case, code_points in cases:
+            text = "".join(map(chr, code_points))
+            for direction in directions:
+                rows.append([case, text, direction, shape(font, code_points, direction), *header.values()])
+    return rows
+
+
 def main():
-    for file_name in FONTS_TO_BUILD:
-        font = load_font(build_font(file_name))
-        rows = []
-        for cases, directions in ((CASES, ("ltr", "ttb")), (BOTTOM_TO_TOP_CASES, ("btt",))):
-            for case, code_points in cases:
-                text = "".join(map(chr, code_points))
-                for direction in directions:
-                    rows.append([case, text, direction, shape(font, code_points, direction)])
-        write_reference(os.path.join(FONTS, os.path.splitext(file_name)[0] + ".harfbuzz.json"), rows)
+    for file_name, options in FONTS_TO_BUILD.items():
+        font = load_font(save(build_master(file_name, **options), file_name))
+        write_reference(os.path.join(FONTS, os.path.splitext(file_name)[0] + ".harfbuzz.json"), shape_cases(font))
+
+    font = load_font(build_variable_font())
+    rows = []
+    for weight in VARIABLE_WEIGHTS:
+        font.set_variations({"wght": weight})
+        rows += shape_cases(font, variations={"wght": weight})
+    write_reference(os.path.join(FONTS, os.path.splitext(VARIABLE_FONT)[0] + ".harfbuzz.json"), rows)
 
 
 if __name__ == "__main__":

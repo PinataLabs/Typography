@@ -128,8 +128,9 @@ public abstract class GlyphMetrics
     /// <summary>
     /// Gets the vertical origin of the glyph, in font units from its horizontal origin: the point that an upright glyph
     /// puts on the middle of its column, at the top of its advance height. As in HarfBuzz, it is half the advance width
-    /// that the font gives, in whole units, and the origin of the 'VORG' table, or else the top side bearing above the
-    /// box.
+    /// that the font gives, in whole units, and the origin of the 'VORG' table with the delta of 'VVAR', or else the top
+    /// side bearing above the box. A font without 'vmtx' or 'VORG' has the box centred between the ascender and the
+    /// descender.
     /// </summary>
     internal Vector2 VerticalOrigin => new(this.FontAdvanceWidth / 2, this.verticalOriginY);
 

@@ -134,6 +134,10 @@ internal partial class StreamFontMetrics
             }
         }
 
+        short? verticalOriginY = tables.Vorg is VerticalOriginTable vorg
+            ? this.vvar.VaryVerticalOrigin(glyphId, vorg.GetOriginY(glyphId))
+            : vtmx is null ? this.GetCentredVerticalOriginY(bounds) : null;
+
         GlyphColor? color = null;
         if (glyphType == GlyphType.ColrLayer)
         {
@@ -160,6 +164,6 @@ internal partial class StreamFontMetrics
             textDecorations,
             glyphType,
             color,
-            tables.Vorg?.GetOriginY(glyphId));
+            verticalOriginY);
     }
 }

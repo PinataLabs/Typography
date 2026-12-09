@@ -239,7 +239,8 @@ internal partial class StreamFontMetrics
             textDecorations,
             glyphType,
             color,
-            varied);
+            varied,
+            vtmx is null ? this.GetCentredVerticalOriginY(bounds) : null);
     }
 
     // The phantom points of a glyph are the origin and the end of its advance on the x axis, and the top and the bottom of
