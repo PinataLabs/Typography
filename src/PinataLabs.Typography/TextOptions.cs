@@ -151,6 +151,10 @@ public class TextOptions
     /// A paragraph separator, such as a line feed, ends a paragraph, and with <see cref="TextDirection.Auto"/> each
     /// paragraph takes the direction of its own first strong character. Each line is ordered and aligned in the direction
     /// of its paragraph, so <see cref="TextAlignment.Start"/> puts the lines of a right-to-left paragraph at the right.
+    /// <see cref="LayoutMode.VerticalLeftRight"/> and <see cref="LayoutMode.VerticalRightLeft"/> lay every glyph upright,
+    /// and, as CSS <c>text-orientation: upright</c>, read every character as left to right, so the text goes down the
+    /// column in the order of its characters and this direction has no effect. In vertical mixed text an upright glyph
+    /// also reads down the column in that order, and the sideways glyphs keep the order of the bidirectional algorithm.
     /// </summary>
     public TextDirection TextDirection { get; set; } = TextDirection.Auto;
 

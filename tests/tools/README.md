@@ -1396,10 +1396,10 @@ text is shaped in horizontal and in vertical text. A row gives where HarfBuzz pu
 from the start of the line. The start of a vertical line is the middle of the column, at its top. `VerticalMarksTests`
 checks that the layout places the glyphs as HarfBuzz does.
 
-The `mark` feature also attaches the Hebrew point hiriq to the letter bet, for issue #224. The layout puts a
-right-to-left run of a vertical line from the bottom of the column to its top, so the Hebrew texts are shaped in that
-direction only ("btt"). HarfBuzz gives the glyphs of such a row from the top of the column, each mark after its base,
-and so does the layout.
+The `mark` feature also attaches the Hebrew point hiriq to the letter bet, for issue #224. The Hebrew texts are shaped
+in vertical text only ("ttb"). Upright text in a vertical line reads from the top of the column to its bottom in the
+order of its characters, as CSS `text-orientation: upright` reads it, whatever its direction in horizontal text (issue
+#226). Vertical mixed text turns Hebrew, so `VerticalMarksTests` checks these rows in vertical text only.
 
 The script also builds `VerticalMarksCff.otf` and writes `VerticalMarksCff.harfbuzz.json`, for issue #223. That font
 has the same glyphs as CFF outlines, the same metrics and features, and a `VORG` table. Each `VORG` origin is not where
@@ -1422,14 +1422,13 @@ For issue #227, the script also builds three more fonts and writes a reference f
 
 `VerticalMarksTests` checks that the layout gives the rows of these fonts.
 
-For issue #242, the script also builds `VerticalMarksBottomToTop.ttf` and writes `VerticalMarksBottomToTop.harfbuzz.json`.
-The font has Hebrew and Arabic letters and lookups whose result depends on the order of the glyphs: a ligature, a
-contextual substitution, a multiple substitution, a pair adjustment, a contextual adjustment, marks on the components
-of a ligature, and the joining forms of Arabic. Each text is shaped from right to left in horizontal text ("rtl"), as a
-control, and from the bottom of the column to its top ("btt"). HarfBuzz turns a bottom-to-top buffer top to bottom
-before GSUB and GPOS, so a lookup that matches a text in an "rtl" row matches the reverse of that text in a "btt" row.
-In vertical text HarfBuzz shapes Arabic with its default shaper, so the letters of the "btt" rows do not join. The
-layout gives the glyphs of a "btt" row in the order of HarfBuzz, from the top of the column.
+For issues #242 and #226, the script also builds `VerticalMarksRightToLeft.ttf` and writes
+`VerticalMarksRightToLeft.harfbuzz.json`. The font has Hebrew and Arabic letters and lookups whose result depends on the
+order of the glyphs: a ligature, a contextual substitution, a multiple substitution, a pair adjustment, a contextual
+adjustment, marks on the components of a ligature, and the joining forms of Arabic. Each text is shaped from right to
+left in horizontal text ("rtl"), as a control, and from top to bottom ("ttb"). Each lookup matches in one order only, so
+the "ttb" rows show that the text is shaped in the order of its characters. In vertical text HarfBuzz shapes Arabic with
+its default shaper, so the letters of the "ttb" rows do not join.
 
 To write the fonts and the files again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this
 from the repository root:

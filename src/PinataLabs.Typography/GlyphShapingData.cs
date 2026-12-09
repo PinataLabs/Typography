@@ -287,11 +287,12 @@ internal class GlyphShapingData
     public bool IsInUprightRun { get; set; }
 
     /// <summary>
-    /// Gets a value indicating whether the glyph is in a right-to-left run of a vertical line, which the layout puts
-    /// from the bottom of the column to its top. HarfBuzz shapes such a run top to bottom with its clusters in reverse
-    /// (<c>hb_ensure_native_direction</c>), so GSUB and GPOS see the last cluster of the text first.
+    /// Gets a value indicating whether the run of the glyph is shaped with its clusters in reverse, as HarfBuzz shapes a
+    /// buffer against the native direction of its script (<c>hb_ensure_native_direction</c>), so that GSUB and GPOS see
+    /// the last cluster of the text first. An upright run of a vertical line never is: it reads from top to bottom in
+    /// the order of its characters and is shaped as a HarfBuzz top-to-bottom buffer (issue #226).
     /// </summary>
-    public bool IsShapedInReverse => this.IsInUprightRun && this.Direction == TextDirection.RightToLeft;
+    public bool IsShapedInReverse => false;
 
     /// <summary>
     /// Gets or sets a value indicating whether a nested GSUB lookup of the glyph's script run would have gone past

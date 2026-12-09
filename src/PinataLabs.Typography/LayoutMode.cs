@@ -23,12 +23,14 @@ public enum LayoutMode
     HorizontalBottomTop = 1 << 0,
 
     /// <summary>
-    /// Text is laid out vertically from left to right.
+    /// Text is laid out vertically from left to right. Every glyph is upright, and each column reads from top to bottom
+    /// in the order of the characters, whatever their direction in horizontal text.
     /// </summary>
     VerticalLeftRight = 1 << 1,
 
     /// <summary>
-    /// Text is laid out vertically from right to left.
+    /// Text is laid out vertically from right to left. Every glyph is upright, and each column reads from top to bottom
+    /// in the order of the characters, whatever their direction in horizontal text.
     /// </summary>
     VerticalRightLeft = 1 << 2,
 
