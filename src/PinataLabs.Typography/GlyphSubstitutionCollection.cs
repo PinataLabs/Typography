@@ -85,6 +85,12 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     internal HashSet<int>? UnresolvedOffsets { get; set; }
 
     /// <summary>
+    /// Gets or sets, in the pass of <see cref="FallbackUnit.GraphemeCluster"/>, the <see cref="GlyphShapingData.SourceOffset"/>
+    /// of the first character of each grapheme cluster of the text, by the index of the grapheme cluster.
+    /// </summary>
+    internal List<int>? GraphemeOffsets { get; set; }
+
+    /// <summary>
     /// Gets the characters of the text before the glyphs, nearest first. As the context of a HarfBuzz buffer, they
     /// give the letters at the start of a text run their joining form.
     /// </summary>

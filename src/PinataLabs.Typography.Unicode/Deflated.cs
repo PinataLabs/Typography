@@ -17,13 +17,12 @@ internal static class Deflated
     /// </summary>
     /// <param name="deflatedData">The data, compressed with deflate.</param>
     /// <returns>A reader of the decompressed data. The caller disposes it.</returns>
-    public static unsafe BinaryReader OpenReader(ReadOnlySpan<byte> deflatedData)
+    public static BinaryReader OpenReader(ReadOnlySpan<byte> deflatedData)
     {
         MemoryStream inflated = new();
 
-        fixed (byte* pointer = deflatedData)
+        using (DeflateStream deflate = new(new MemoryStream(deflatedData.ToArray(), writable: false), CompressionMode.Decompress))
         {
-            using DeflateStream deflate = new(new UnmanagedMemoryStream(pointer, deflatedData.Length), CompressionMode.Decompress);
             deflate.CopyTo(inflated);
         }
 

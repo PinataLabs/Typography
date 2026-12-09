@@ -28,26 +28,22 @@ internal sealed class UnicodeTrie
     /// Initializes a new instance of the <see cref="UnicodeTrie"/> class.
     /// </summary>
     /// <param name="deflatedData">The output of <see cref="Save(Stream)"/>, compressed with deflate.</param>
-    public unsafe UnicodeTrie(ReadOnlySpan<byte> deflatedData)
+    public UnicodeTrie(ReadOnlySpan<byte> deflatedData)
     {
+        using DeflateStream deflate = new(new MemoryStream(deflatedData.ToArray(), writable: false), CompressionMode.Decompress);
+
         UnicodeTrieHeader header = default;
-        uint[] data;
+        ReadExactly(deflate, MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref header, 1)));
 
-        fixed (byte* pointer = deflatedData)
+        if (!BitConverter.IsLittleEndian)
         {
-            using var deflate = new DeflateStream(new UnmanagedMemoryStream(pointer, deflatedData.Length), CompressionMode.Decompress);
-            ReadExactly(deflate, MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref header, 1)));
-
-            if (!BitConverter.IsLittleEndian)
-            {
-                header.HighStart = BinaryPrimitives.ReverseEndianness(header.HighStart);
-                header.ErrorValue = BinaryPrimitives.ReverseEndianness(header.ErrorValue);
-                header.DataLength = BinaryPrimitives.ReverseEndianness(header.DataLength);
-            }
-
-            data = new uint[header.DataLength / sizeof(uint)];
-            ReadExactly(deflate, MemoryMarshal.AsBytes(data.AsSpan()));
+            header.HighStart = BinaryPrimitives.ReverseEndianness(header.HighStart);
+            header.ErrorValue = BinaryPrimitives.ReverseEndianness(header.ErrorValue);
+            header.DataLength = BinaryPrimitives.ReverseEndianness(header.DataLength);
         }
+
+        uint[] data = new uint[header.DataLength / sizeof(uint)];
+        ReadExactly(deflate, MemoryMarshal.AsBytes(data.AsSpan()));
 
         if (!BitConverter.IsLittleEndian)
         {

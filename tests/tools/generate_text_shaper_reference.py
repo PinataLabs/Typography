@@ -45,6 +45,8 @@ Other cases:
   presentation forms; the reph of Devanagari without `rphf`; Arabic fonts with no joining forms of their own, with each
   of isol, fina, medi and init off; Segoe UI in Turkish, whose language system has no `kern` feature, so that the `kern`
   table applies; and Sumana in the language systems of Marathi and Nepali, which have no Indic features.
+* Devanagari syllables with many vowel signs, cantillation marks, conjoined consonants or joiners, which HarfBuzz keeps
+  in one syllable however many there are.
 * Runs with no direction, so that HarfBuzz guesses it from the script: digits and brackets in an Arabic, a Hebrew and a
   Latin run, and runs with a strong character.
 * Variable fonts at three weights each, with the advances and the GPOS deltas that the weight gives.
@@ -474,6 +476,17 @@ ARABIC_FALLBACK_FONTS = ["NormalizationArabicFallback.ttf", "NormalizationArabic
 ARABIC_FALLBACK_WORDS = [U("0622 0627 0628"), U("0628 0628 0628"), U("0644 0627 0020 0633 0644 0645")]
 JOINING_FEATURES = ["isol", "fina", "medi", "init"]
 
+# Devanagari syllables with more of a repeated part than an Indic syllable machine with a bounded count would take: vowel
+# signs after a base, after a dotted circle and alone, cantillation marks, consonants joined by a virama, and joiners
+# before a vowel sign. HarfBuzz keeps each in one cluster with no dotted circle inside it.
+LONG_SYLLABLE_FACE = "NotoSansDevanagari-Regular.ttf"
+LONG_SYLLABLES = [
+    U("0947 0947 0947 0947 0947"), U("0947 0947 0947 0947 0947 0947"), U("0915 0947 094E 0963 0947 0946"),
+    U("0947 094E 0963 0947 0946"), U("0947 094E 0963 0947"), U("094E 0963 0947 0946"), U("25CC 0947 0947 0947 0947 0947"),
+    U("0915 0947 0947 0947 0947 0947 0947 0947 0947"), U("0915 0951 0951 0951 0951 0951"),
+    U("0915 094D 0915 094D 0915 094D 0915 094D 0915 094D 0915"), U("0915 200D 200D 200D 200D 200D 0947"),
+]
+
 BASES_PER_CASE = 8
 MARKS_PER_CASE = 10
 
@@ -706,6 +719,10 @@ def main():
         for text in REPH_WORDS:
             rows.append(row("Reph", font_name, hb_font, text, script="Deva", direction="ltr"))
             rows.append(row("RephOff", font_name, hb_font, text, script="Deva", direction="ltr", features={"rphf": False}))
+
+    hb_font = ref.load_font(os.path.join(ref.FONTS, LONG_SYLLABLE_FACE))
+    for text in LONG_SYLLABLES:
+        rows.append(row("LongSyllable", LONG_SYLLABLE_FACE, hb_font, text, script="Deva", direction="ltr"))
 
     for font_name, script, languages, texts in LANGUAGE_FACES:
         hb_font = ref.load_font(os.path.join(ref.FONTS, font_name))
