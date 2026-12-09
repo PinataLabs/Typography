@@ -55,8 +55,11 @@ The script builds these fonts in tests/PinataLabs.Typography.Tests/Fonts:
 The comment above the cases of each group says what the group shows.
 
 The glyphs of the two scan fonts have no outline. The scan shapes each character alone in both fonts,
-the two parts of each decomposition and the full decomposition in NormalizationScan.ttf, and each pair of
-combining classes after a base.
+the two parts of each decomposition and the full decomposition in NormalizationScan.ttf, each pair of
+combining classes after a base, and e with the Hebrew hiriq and the acute (issue #212).
+
+A caller of HarfBuzz shapes each script run in a buffer of its own, so the script shapes each text so, with the runs
+that `script_runs` of harfbuzz_reference.py gives. A mark of another script than its base is a run of its own.
 
 The reference holds five lists, in the order of the HarfBuzz output. `cases` and `scan` hold the glyph IDs
 that HarfBuzz gives. `positioned`, `scripts` and `kernedScripts` also hold where HarfBuzz draws each glyph, in font
@@ -78,6 +81,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import newTable
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 from fontTools.ttLib.tables._k_e_r_n import KernTable_format_0
+from harfbuzz_reference import script_runs
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 RULES = os.path.join(ROOT, "src", "PinataLabs.Typography.UnicodeTrieGenerator", "Rules")
@@ -210,7 +214,7 @@ HANGUL_CASES = [
     ("MovesToneMarkBeforeJamo", "\u1100\u1161\u11AB\u302E"),
     ("PutsDottedCircleAfterLoneToneMark", "\u302E"),
     ("ComposesEachSyllableInAWord", "\u1100\u1161\u11A8\u1102\u1161 \u1100\u1161"),
-    ("ComposesAfterLatinText", ("aa", "\u1100\u1161\u11AB\u302E\uAC00\u11A8")),
+    ("ComposesAfterLatinText", "aa\u1100\u1161\u11AB\u302E\uAC00\u11A8"),
 ]
 
 # NormalizationHangulLead.ttf has only the lead U+1100. The tests use it as a primary font with Hangul.ttf as its fallback.
@@ -647,21 +651,30 @@ def build(file_name, code_points, outlines, features=None, advances=None, boxes=
 
 
 def shape(font, text):
-    buffer = hb.Buffer()
-    buffer.add_str(text)
-    buffer.guess_segment_properties()
-    hb.shape(font, buffer)
-    return [info.codepoint for info in buffer.glyph_infos]
+    """Shapes each script run of the text in a buffer of its own, with the rest of the text as context, as a caller of
+    HarfBuzz does, and gives the glyph IDs from left to right. The runs are those of `script_runs`, which the library
+    uses too. Each run takes the direction that HarfBuzz guesses for the whole text: a run after the first starts with
+    a mark of another script than its base, and the bidi algorithm gives a mark the direction of its base."""
+    whole = hb.Buffer()
+    whole.add_str(text)
+    whole.guess_segment_properties()
+    code_points = [ord(c) for c in text]
+    runs = script_runs(text)
+    if whole.direction == "rtl":
+        runs.reverse()
+    glyphs = []
+    for start, end in runs:
+        buffer = hb.Buffer()
+        buffer.add_codepoints(code_points, start, end - start)
+        buffer.direction = whole.direction
+        buffer.guess_segment_properties()
+        hb.shape(font, buffer)
+        glyphs += [info.codepoint for info in buffer.glyph_infos]
+    return glyphs
 
 
 def named_cases(prefix, font_name, font, cases):
-    """Shapes each text. A caller of HarfBuzz shapes each script alone, so a text of two scripts is a tuple of runs."""
-    result = []
-    for name, text in cases:
-        runs = (text,) if isinstance(text, str) else text
-        glyphs = [glyph for run in runs for glyph in shape(font, run)]
-        result.append({"name": prefix + name, "font": font_name, "text": "".join(runs), "glyphs": glyphs})
-    return result
+    return [{"name": prefix + name, "font": font_name, "text": text, "glyphs": shape(font, text)} for name, text in cases]
 
 
 def shape_positions(font, text, direction=None):
@@ -872,6 +885,7 @@ def main():
         for second in probes:
             if first != second:
                 add("scan", scan_font, [BASE, first, second])
+    add("scan", scan_font, [ord("e"), 0x05B4, 0x0301])
 
     with open(REFERENCE, "w", encoding="utf-8", newline="\n") as file:
         file.write("{\n")

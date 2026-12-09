@@ -10,7 +10,7 @@ Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
 
 A caller of HarfBuzz itemizes text by script and shapes each run in a buffer of its own, with the text around it as
 context. A lookup then matches and attaches only glyphs of the run it shapes. The script itemizes each text as the
-library does: a character of the scripts Common, Inherited or Unknown joins the run before it, or the run after it at
+library does, with `script_runs` of `harfbuzz_reference.py`: a character of the scripts Common, Inherited or Unknown joins the run before it, or the run after it at
 the start of the text. Each case of the font has a lookup that applies only when the glyph of the other run is there:
 
 * BrahmiBefore and BrahmiAfter, the probe of the issue: a calt lookup gives Devanagari ka its alternate after Brahmi
@@ -69,10 +69,9 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 import os
 
 import uharfbuzz as hb
-from fontTools import unicodedata
 from fontTools.ttLib import TTFont
 
-from harfbuzz_reference import FONTS, build_font, load_font, write_reference
+from harfbuzz_reference import FONTS, build_font, load_font, script_runs, write_reference
 
 FILE_NAME = "ScriptRunContext.ttf"
 REFERENCE = os.path.join(FONTS, "ScriptRunContext.harfbuzz.json")
@@ -303,24 +302,6 @@ EXTRA_GLYPHS = [
 ]
 
 
-def itemize(text):
-    """Splits the text into script runs from left to right, as the library does. A character of no script of its own
-    joins the run before it, or the first run at the start of the text."""
-    runs = []
-    start = 0
-    script = None
-    for i, character in enumerate(text):
-        current = unicodedata.script(character)
-        if current in ("Zyyy", "Zinh", "Zzzz"):
-            continue
-        if script is not None and current != script:
-            runs.append((start, i, "ltr"))
-            start = i
-        script = current
-    runs.append((start, len(text), "ltr"))
-    return runs
-
-
 def shape(font, code_points, runs, script=None):
     """Shapes each run in a buffer of its own, with the rest of the text as context, and gives the glyph ID, x and y of
     each glyph, in font units from the left of the line. The runs are in their order from left to right. A glyph of a
@@ -361,7 +342,7 @@ def main():
     rows = []
     for case, text, script in CASES:
         string = "".join(map(chr, text))
-        rows.append([case, string, "", shape(font, text, itemize(string))])
+        rows.append([case, string, "", shape(font, text, [(start, end, "ltr") for start, end in script_runs(string)])])
         if script:
             rows.append([case, string, script, shape(font, text, [(0, len(text), "ltr")], script)])
 
