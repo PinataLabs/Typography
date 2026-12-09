@@ -324,7 +324,8 @@ internal class GPosTable : Table
         }
         else
         {
-            data.Bounds.X += parent.Bounds.X;
+            // As in HarfBuzz, which adds the offset of the parent from its horizontal origin.
+            data.Bounds.X += parent.Bounds.X - AdvancedTypographicUtils.Round(collection.GetMetrics(j).VerticalOrigin.X);
         }
     }
 

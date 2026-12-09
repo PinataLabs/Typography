@@ -44,6 +44,11 @@ line. `vert` substitutes the circumflex, `mark` attaches it, adds 400 to the adv
 and attaches a chain of acutes U+0301 cursively, and a `kern` table kerns two tildes. HarfBuzz applies the `kern` table in
 horizontal text only.
 
+VerticalMarksCursive.ttf chains ideographs, Hebrew letters and Arabic letters with cursive lookups, among glyphs whose
+vertical origins differ (issue #237). HarfBuzz shapes a bottom-to-top buffer top to bottom with its glyphs in reverse,
+so there the exit anchor of a glyph joins the entry anchor of the glyph before it in the text. The Hebrew and Arabic
+texts are also shaped right to left in horizontal text ("rtl").
+
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts are shaped from the
 bottom of the column to its top ("btt") only, which is where the layout puts a right-to-left run of a vertical line.
 HarfBuzz gives the glyphs of such a line from its top, each mark after its base. Each row holds the case, the text, the
@@ -189,6 +194,77 @@ feature mark {
 } mark;
 """
 
+CURSIVE_FONT = "VerticalMarksCursive.ttf"
+# As GLYPHS, for VerticalMarksCursive.ttf.
+CURSIVE_GLYPHS = {
+    "u05D1": (1200, (100, 0, 1100, 1000), 1300, 200),
+    "u05D2": (900, (100, 0, 800, 1000), 1100, 300),
+    "u05D3": (1100, (100, 0, 1000, 1000), 1500, 100),
+    "u0628": (1300, (100, -200, 1200, 600), 1400, 250),
+    "u062A": (1000, (100, -200, 900, 600), 1200, 350),
+    "u062B": (1500, (100, -200, 1400, 600), 1600, 150),
+    "u4E00": (1800, (100, 0, 1700, 1400), 1500, 200),
+    "u4E8C": (1900, (150, -200, 1750, 1500), 1700, 100),
+    "u4E09": (2001, (100, 0, 1300, 1400), 1600, 150),
+    "u4E03": (1600, (100, 0, 1500, 1400), 1800, 250),
+    "u4E07": (2200, (100, -100, 2100, 1400), 1400, 100),
+    "u4E08": (1400, (100, 0, 1300, 1300), 1900, 300),
+}
+
+# Each entry and exit anchor is off both axes, so that a chain moves its glyphs along the line and across it. HarfBuzz
+# applies `curs` in horizontal text only, so `mark` holds the lookups. The Arabic lookup has the RightToLeft flag. In
+# U+4E03 U+4E07 U+4E08, the lookup with the RightToLeft flag attaches U+4E07 to U+4E08 after the first lookup attached
+# U+4E08 to U+4E07 and U+4E07 to U+4E03, so HarfBuzz reverses the chain and separates U+4E08 from U+4E07.
+CURSIVE_FEATURES = """
+languagesystem DFLT dflt;
+languagesystem hani dflt;
+languagesystem hebr dflt;
+languagesystem arab dflt;
+
+feature mark {
+    script hani;
+    lookup IDEOGRAPH_CURSIVE {
+        pos cursive u4E00 <anchor 900 1500> <anchor 600 -100>;
+        pos cursive u4E8C <anchor 1000 1600> <anchor 1100 -300>;
+        pos cursive u4E09 <anchor 800 1450> <anchor 700 -50>;
+        pos cursive u4E03 <anchor 700 1550> <anchor 900 -150>;
+        pos cursive u4E07 <anchor 1300 1450> <anchor 800 -250>;
+        pos cursive u4E08 <anchor 600 1350> <anchor 500 -100>;
+    } IDEOGRAPH_CURSIVE;
+    lookup IDEOGRAPH_REATTACH {
+        lookupflag RightToLeft;
+        pos cursive u4E07 <anchor NULL> <anchor 1500 -350>;
+        pos cursive u4E08 <anchor 400 1250> <anchor NULL>;
+    } IDEOGRAPH_REATTACH;
+    script hebr;
+    lookup HEBREW_CURSIVE {
+        pos cursive u05D1 <anchor 1100 300> <anchor 100 -200>;
+        pos cursive u05D2 <anchor 850 -100> <anchor 50 250>;
+        pos cursive u05D3 <anchor 1000 150> <anchor 200 -350>;
+    } HEBREW_CURSIVE;
+    script arab;
+    lookup ARABIC_CURSIVE {
+        lookupflag RightToLeft;
+        pos cursive u0628 <anchor 1250 200> <anchor 50 -150>;
+        pos cursive u062A <anchor 950 -250> <anchor 0 300>;
+        pos cursive u062B <anchor 1450 100> <anchor 150 -300>;
+    } ARABIC_CURSIVE;
+} mark;
+"""
+
+# The texts of VerticalMarksCursive.ttf. The ideographs are shaped in horizontal and in vertical text. The Hebrew and
+# Arabic texts are shaped right to left in horizontal text, as a control, and from the bottom of the column to its top.
+CURSIVE_CASES = [
+    ("IdeographCursiveChainOfThree", [0x4E00, 0x4E8C, 0x4E09]),
+    ("IdeographCursiveChainReattached", [0x4E03, 0x4E07, 0x4E08]),
+]
+RIGHT_TO_LEFT_CURSIVE_CASES = [
+    ("HebrewCursiveChain", [0x05D1, 0x05D1, 0x05D1]),
+    ("HebrewCursiveChainOfThree", [0x05D1, 0x05D2, 0x05D3]),
+    ("ArabicCursiveChain", [0x0628, 0x0628, 0x0628]),
+    ("ArabicCursiveChainOfThree", [0x0628, 0x062A, 0x062B]),
+]
+
 UPRIGHT_CLUSTERS_CASES = [
     ("VertOnMarkOfUprightCluster", [0x4E8C, 0x0302]),
     ("AdvanceOfUprightCluster", [0x4E8C, 0x0300, 0x4E8C]),
@@ -268,23 +344,35 @@ def build_master(file_name, vorg=False, vmtx=True, gpos=True, origin_deltas=None
     return builder.font
 
 
-def build_upright_clusters_font():
+def build_box_font(file_name, glyph_metrics):
+    """Builds a TrueType font with a box for each glyph and the metrics of GLYPHS, without features."""
     builder = FontBuilder(UNITS_PER_EM, isTTF=True)
-    builder.setupGlyphOrder([".notdef"] + list(UPRIGHT_CLUSTERS_GLYPHS))
-    builder.setupCharacterMap({int(n[1:], 16): n for n in UPRIGHT_CLUSTERS_GLYPHS if "." not in n})
+    builder.setupGlyphOrder([".notdef"] + list(glyph_metrics))
+    builder.setupCharacterMap({int(n[1:], 16): n for n in glyph_metrics if "." not in n})
     glyphs = {".notdef": TTGlyphPen(None).glyph()}
-    for glyph_name, (_, box, _, _) in UPRIGHT_CLUSTERS_GLYPHS.items():
+    for glyph_name, (_, box, _, _) in glyph_metrics.items():
         pen = TTGlyphPen(None)
         draw_box(pen, box)
         glyphs[glyph_name] = pen.glyph()
     builder.setupGlyf(glyphs)
-    builder.setupHorizontalMetrics({".notdef": (1000, 0), **{n: (g[0], g[1][0]) for n, g in UPRIGHT_CLUSTERS_GLYPHS.items()}})
+    builder.setupHorizontalMetrics({".notdef": (1000, 0), **{n: (g[0], g[1][0]) for n, g in glyph_metrics.items()}})
     builder.setupHorizontalHeader(ascent=1600, descent=-400)
-    builder.setupVerticalMetrics({".notdef": (UNITS_PER_EM, 0), **{n: (g[2], g[3]) for n, g in UPRIGHT_CLUSTERS_GLYPHS.items()}})
+    builder.setupVerticalMetrics({".notdef": (UNITS_PER_EM, 0), **{n: (g[2], g[3]) for n, g in glyph_metrics.items()}})
     builder.setupVerticalHeader(ascent=1000, descent=-1000)
-    builder.setupNameTable({"familyName": "VerticalMarksUprightClusters", "styleName": "Regular"})
+    builder.setupNameTable({"familyName": os.path.splitext(file_name)[0], "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=1600, sTypoDescender=-400, usWinAscent=1600, usWinDescent=400)
     builder.setupPost(keepGlyphNames=False)
+    return builder
+
+
+def build_cursive_font():
+    builder = build_box_font(CURSIVE_FONT, CURSIVE_GLYPHS)
+    addOpenTypeFeaturesFromString(builder.font, CURSIVE_FEATURES)
+    return builder.font
+
+
+def build_upright_clusters_font():
+    builder = build_box_font(UPRIGHT_CLUSTERS_FONT, UPRIGHT_CLUSTERS_GLYPHS)
     kerning = KernTable_format_0()
     kerning.version, kerning.format, kerning.coverage, kerning.tupleIndex = 0, 0, 1, 0
     kerning.kernTable = dict(UPRIGHT_CLUSTERS_KERNING)
@@ -357,6 +445,10 @@ def main():
     font = load_font(save(build_upright_clusters_font(), UPRIGHT_CLUSTERS_FONT))
     rows = shape_cases(font, ((UPRIGHT_CLUSTERS_CASES, ("ltr", "ttb")),))
     write_reference(os.path.join(FONTS, os.path.splitext(UPRIGHT_CLUSTERS_FONT)[0] + ".harfbuzz.json"), rows)
+
+    font = load_font(save(build_cursive_font(), CURSIVE_FONT))
+    rows = shape_cases(font, ((CURSIVE_CASES, ("ltr", "ttb")), (RIGHT_TO_LEFT_CURSIVE_CASES, ("rtl", "btt"))))
+    write_reference(os.path.join(FONTS, os.path.splitext(CURSIVE_FONT)[0] + ".harfbuzz.json"), rows)
 
     font = load_font(build_variable_font())
     rows = []
