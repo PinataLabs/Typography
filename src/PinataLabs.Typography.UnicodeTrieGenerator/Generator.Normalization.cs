@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using PinataLabs.Typography.Unicode;
 
 namespace UnicodeTrieGenerator;
@@ -217,7 +218,7 @@ public static partial class Generator
         writer.WriteLine($"    {string.Join(", ", MarkSides.Select(ToPascalCase))},");
         writer.WriteLine("}");
         writer.WriteLine();
-        writer.WriteLine("internal static class CanonicalMappingData");
+        writer.WriteLine("internal static partial class CanonicalMappingData");
         writer.WriteLine("{");
         writer.WriteLine("    /// <summary>The shift, in a value of the combining class trie, of the <see cref=\"MarkAlignment\"/> of a mark.</summary>");
         writer.WriteLine($"    public const int MarkAlignmentShift = {MarkAlignmentShift};");
@@ -234,26 +235,28 @@ public static partial class Generator
         writer.WriteLine("    /// <summary>The flag in a value of <see cref=\"Composed\"/> for a character that CompositionExclusions.txt lists.</summary>");
         writer.WriteLine($"    public const uint ExcludedFromComposition = 0x{ExcludedFromComposition:X};");
         writer.WriteLine();
-        WriteTable(writer, "uint", "Decomposed", "The characters that have a canonical decomposition, in ascending order.", decompositions.Keys.Select(x => $"0x{x:X}"));
-        writer.WriteLine();
-        WriteTable(writer, "uint", "DecomposedParts", "The two parts of each character of <see cref=\"Decomposed\"/>. The second part is 0 when the decomposition has one character.", decompositions.Values.SelectMany(x => new[] { $"0x{x[0]:X}", x.Length > 1 ? $"0x{x[1]:X}" : "0" }));
-        writer.WriteLine();
-        WriteTable(writer, "ulong", "ComposablePairs", "The pairs that compose, as the first character shifted left by 32 bits or the second, in ascending order.", compositions.Keys.Select(x => $"0x{x:X}"));
-        writer.WriteLine();
-        WriteTable(writer, "uint", "Composed", "The character that each pair of <see cref=\"ComposablePairs\"/> composes to, with its flag.", compositions.Values.Select(x => $"0x{x:X}"));
+        WriteDeflatedProperty(writer, "DeflatedData", stream =>
+        {
+            using BinaryWriter binaryWriter = new(stream, Encoding.UTF8, leaveOpen: true);
+            WriteValues(binaryWriter, decompositions.Keys.Select(x => (uint)x).ToArray());
+            WriteValues(binaryWriter, decompositions.Values.SelectMany(x => new[] { (uint)x[0], x.Length > 1 ? (uint)x[1] : 0 }).ToArray());
+            binaryWriter.Write(compositions.Count);
+            foreach (ulong pair in compositions.Keys)
+            {
+                binaryWriter.Write(pair);
+            }
+
+            WriteValues(binaryWriter, compositions.Values.ToArray());
+        });
         writer.WriteLine("}");
     }
 
-    private static void WriteTable(StreamWriter writer, string type, string name, string summary, IEnumerable<string> values)
+    private static void WriteValues(BinaryWriter writer, uint[] values)
     {
-        writer.WriteLine($"    /// <summary>{summary}</summary>");
-        writer.WriteLine($"    public static ReadOnlySpan<{type}> {name} => new {type}[]");
-        writer.WriteLine("    {");
-        foreach (string[] row in values.Chunk(16))
+        writer.Write(values.Length);
+        foreach (uint value in values)
         {
-            writer.WriteLine($"        {string.Join(", ", row)},");
+            writer.Write(value);
         }
-
-        writer.WriteLine("    };");
     }
 }

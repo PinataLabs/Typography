@@ -924,13 +924,6 @@ public static partial class Generator
     /// <param name="trie">The Unicode trie.</param>
     private static void GenerateTrieClass(string name, UnicodeTrie trie)
     {
-        var stream = new MemoryStream();
-
-        using (var deflate = new DeflateStream(stream, CompressionLevel.SmallestSize, leaveOpen: true))
-        {
-            trie.Save(deflate);
-        }
-
         using FileStream fileStream = GetStreamWriter($"{name}Trie.Generated.cs");
         using var writer = new StreamWriter(fileStream);
 
@@ -945,7 +938,25 @@ public static partial class Generator
         writer.WriteLine();
         writer.WriteLine($"internal static class {name}Trie");
         writer.WriteLine("{");
-        writer.WriteLine("    public static ReadOnlySpan<byte> DeflatedData => new byte[]");
+        WriteDeflatedProperty(writer, "DeflatedData", trie.Save);
+        writer.WriteLine("}");
+    }
+
+    /// <summary>
+    /// Writes a property that returns the bytes that <paramref name="write"/> writes, compressed with deflate.
+    /// </summary>
+    /// <param name="writer">The writer of the class.</param>
+    /// <param name="name">The name of the property.</param>
+    /// <param name="write">Writes the uncompressed bytes.</param>
+    private static void WriteDeflatedProperty(StreamWriter writer, string name, Action<Stream> write)
+    {
+        using MemoryStream stream = new();
+        using (DeflateStream deflate = new(stream, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            write(deflate);
+        }
+
+        writer.WriteLine($"    public static ReadOnlySpan<byte> {name} => new byte[]");
         writer.WriteLine("    {");
 
         stream.Position = 0;
@@ -981,7 +992,6 @@ public static partial class Generator
         }
 
         writer.WriteLine("    };");
-        writer.WriteLine("}");
     }
 
     private static StreamReader GetStreamReader(string path)

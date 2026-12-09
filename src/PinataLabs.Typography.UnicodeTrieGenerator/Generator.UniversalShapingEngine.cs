@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using PinataLabs.Typography.Unicode;
 using UnicodeTrieGenerator.StateAutomation;
@@ -225,75 +226,11 @@ public static partial class Generator
             writer.Write(Environment.NewLine);
         }
 
-        // Writes the state machine state table.
-        writer.WriteLine($"    public static int[][] StateTable => new int[{machine.StateTable.Length}][]");
-        writer.WriteLine("    {");
-
-        counter = 0;
-        max = machine.StateTable.Length - 1;
-        foreach (int[] item in machine.StateTable)
+        WriteDeflatedProperty(writer, "DeflatedStateMachine", stream =>
         {
-            writer.Write($"        new int[] {{ {string.Join(',', item.Select(x => x))} }}");
-            if (counter != max)
-            {
-                writer.Write(",");
-            }
-
-            counter++;
-            writer.Write(Environment.NewLine);
-        }
-
-        writer.WriteLine("    };");
-
-        // Writes the state machine accepting states.
-        writer.Write(Environment.NewLine);
-        writer.WriteLine("    public static bool[] AcceptingStates => new bool[]");
-        writer.WriteLine("    {");
-
-        counter = 0;
-        max = machine.Accepting.Length - 1;
-        foreach (bool item in machine.Accepting)
-        {
-            writer.Write($"        {item}".ToLowerInvariant());
-            if (counter != max)
-            {
-                writer.Write(",");
-            }
-
-            counter++;
-            writer.Write(Environment.NewLine);
-        }
-
-        writer.WriteLine("    };");
-
-        // Writes the state machine tags.
-        writer.Write(Environment.NewLine);
-        writer.WriteLine($"    public static string[][] Tags => new string[{machine.Tags.Length}][]");
-        writer.WriteLine("    {");
-
-        counter = 0;
-        max = machine.Tags.Length - 1;
-        foreach (ICollection<string> item in machine.Tags)
-        {
-            if (item.Count == 0)
-            {
-                writer.Write($"        Array.Empty<string>()");
-            }
-            else
-            {
-                writer.Write($"        new string[] {{ {string.Join(',', item.Select(x => $"\"{x}\""))} }}");
-            }
-
-            if (counter != max)
-            {
-                writer.Write(",");
-            }
-
-            counter++;
-            writer.Write(Environment.NewLine);
-        }
-
-        writer.WriteLine("    };");
+            using BinaryWriter binaryWriter = new(stream, Encoding.UTF8, leaveOpen: true);
+            machine.Write(binaryWriter);
+        });
 
         writer.WriteLine("}");
     }
