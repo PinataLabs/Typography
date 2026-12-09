@@ -65,6 +65,12 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A cursive attachment chain in a right-to-left run of a vertical line pairs the anchors as HarfBuzz does after it
+  turns the run top to bottom. In vertical text a cursive offset also allows for the vertical origin of each glyph, so
+  a chain of glyphs with different origins no longer drifts (#237).
+- A long run of marks on one base shapes in time linear in its length. Each mark searched back past every mark
+  before it for its base, and added up the advances between them one glyph at a time. 16000 U+0951 after U+0915 took
+  9.4 s and takes 0.27 s, and 16000 U+0301 after `a` in Open Sans took 12.7 s and takes 0.13 s (#238).
 - In vertical mixed text, a glyph in an upright cluster is positioned as upright everywhere: `vert` and `vrt2`, its
   starting advance, cursive attachment and the legacy `kern` table. A mark or other glyph that is sideways by its own
   code point was treated as horizontal there, unlike the layout and HarfBuzz (#233).
