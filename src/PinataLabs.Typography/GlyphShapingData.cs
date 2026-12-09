@@ -286,6 +286,13 @@ internal class GlyphShapingData
     public bool IsInUprightRun { get; set; }
 
     /// <summary>
+    /// Gets a value indicating whether the glyph is in a right-to-left run of a vertical line, which the layout puts
+    /// from the bottom of the column to its top. HarfBuzz shapes such a run top to bottom with its clusters in reverse
+    /// (<c>hb_ensure_native_direction</c>), so GSUB and GPOS see the last cluster of the text first.
+    /// </summary>
+    public bool IsShapedInReverse => this.IsInUprightRun && this.Direction == TextDirection.RightToLeft;
+
+    /// <summary>
     /// Gets or sets a value indicating whether a nested GSUB lookup of the glyph's script run would have gone past
     /// <see cref="AdvancedTypographicUtils.MaxNestingLevel"/>. HarfBuzz keeps the buffer in error, so no GPOS lookup
     /// applies to the run either.

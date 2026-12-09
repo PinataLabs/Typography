@@ -37,11 +37,15 @@ internal static class ShaperFactory
     /// <param name="script">The script of the text.</param>
     /// <param name="substitutionScript">The tag that <see cref="GSubTable.GetScriptTag"/> gives for the script.</param>
     /// <param name="textOptions">The text options.</param>
+    /// <param name="isUpright">
+    /// Whether the text is a run of upright glyphs of a vertical line. As in HarfBuzz, the default shaper shapes Arabic
+    /// and Syriac there, so their letters do not join.
+    /// </param>
     /// <returns>A shaper for the text.</returns>
-    public static BaseShaper Create(ScriptClass script, Tag substitutionScript, TextOptions textOptions)
+    public static BaseShaper Create(ScriptClass script, Tag substitutionScript, TextOptions textOptions, bool isUpright = false)
         => GetShaperKind(script, substitutionScript) switch
         {
-            ShaperKind.Arabic => new ArabicShaper(script, textOptions),
+            ShaperKind.Arabic when !isUpright => new ArabicShaper(script, textOptions),
             ShaperKind.Hangul => new HangulShaper(script, textOptions),
             ShaperKind.Indic => new IndicShaper(script, substitutionScript, textOptions),
             ShaperKind.Khmer => new KhmerShaper(script, textOptions),

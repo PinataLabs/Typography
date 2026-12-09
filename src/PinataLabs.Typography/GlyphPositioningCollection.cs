@@ -86,6 +86,26 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
+    /// Puts the glyphs of a run in reverse order. Each glyph keeps its offset, and a mark still points to its base,
+    /// which <see cref="Tables.General.Kern.KerningTable"/> reads after GPOS.
+    /// </summary>
+    /// <param name="start">The zero-based index of the first glyph of the run.</param>
+    /// <param name="count">The number of glyphs of the run.</param>
+    public void ReverseGlyphs(int start, int count)
+    {
+        this.glyphs.Reverse(start, count);
+        int last = start + count - 1;
+        for (int i = start; i <= last; i++)
+        {
+            GlyphShapingData data = this.glyphs[i].Data;
+            if (data.MarkAttachment >= start && data.MarkAttachment <= last)
+            {
+                data.MarkAttachment = start + last - data.MarkAttachment;
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets the searches of a subtable for the base of a mark in the run, which its next search continues.
     /// </summary>
     /// <param name="subTable">The mark to base or mark to ligature subtable.</param>

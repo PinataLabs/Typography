@@ -149,10 +149,15 @@ internal class GSubTable : Table
             // Each run has a shaper of its script, so that the shapers of different scripts do not interfere.
             ScriptClass script = runs.Script;
             int index = runs.Start;
-            BaseShaper shaper = ShaperFactory.Create(script, this.GetScriptTag(script), collection.TextOptions);
+            BaseShaper shaper = ShaperFactory.Create(script, this.GetScriptTag(script), collection.TextOptions, collection[index].IsInUprightRun);
 
             // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
             collection.SetRun(index, runs.Count);
+            bool reversed = collection[index].IsShapedInReverse;
+            if (reversed)
+            {
+                collection.ReverseClusters(index, runs.Count);
+            }
 
             // Plan substitution features for each glyph. A shaper can change the number of glyphs of the run, which
             // the run follows.
@@ -191,6 +196,11 @@ internal class GSubTable : Table
                 {
                     collection[g].SubstitutionReachedNestingLimit = true;
                 }
+            }
+
+            if (reversed)
+            {
+                collection.ReverseGlyphs(index, runs.Count);
             }
 
             collection.SetRun(0, collection.Count);

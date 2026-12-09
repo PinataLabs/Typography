@@ -150,9 +150,15 @@ internal class GPosTable : Table
                 continue;
             }
 
+            bool reversed = collection[index].IsShapedInReverse;
+            if (reversed)
+            {
+                collection.ReverseGlyphs(index, count);
+            }
+
             // As in HarfBuzz, the script of the GSUB table chooses the shaper for both tables.
             Tag substitutionScript = fontMetrics.GetGSubTable().GetScriptTag(current);
-            BaseShaper shaper = ShaperFactory.Create(current, substitutionScript, collection.TextOptions);
+            BaseShaper shaper = ShaperFactory.Create(current, substitutionScript, collection.TextOptions, collection[index].IsInUprightRun);
 
             if (shaper.MarkZeroingMode == MarkZeroingMode.PreGPos)
             {
@@ -219,6 +225,11 @@ internal class GPosTable : Table
 
             FixCursiveAttachment(collection, index, count);
             FixMarkAttachment(collection, index, count);
+            if (reversed)
+            {
+                collection.ReverseGlyphs(index, count);
+            }
+
             UpdatePositions(fontMetrics, collection, index, count);
 
             if (maxOperationsReached)
@@ -367,16 +378,15 @@ internal class GPosTable : Table
                     data.Bounds.Y += AdvancedTypographicUtils.Round(origin.Y);
                 }
 
-                // The advance height goes down the line, against y.
-                if (data.Direction == TextDirection.LeftToRight)
+                // The advance height goes down the line, against y. The glyphs of a run that is shaped in reverse are
+                // in the order of the pen here.
+                if (data.Direction == TextDirection.LeftToRight || data.IsShapedInReverse)
                 {
                     data.Bounds.X -= widths[i] - widths[j - index];
                     data.Bounds.Y += heights[i] - heights[j - index];
                 }
                 else
                 {
-                    // Also for a right-to-left run of a vertical line, which the layout puts from the bottom of the
-                    // column to its top: the glyphs come to the pen in reverse order, the mark before its base.
                     data.Bounds.X += widths[i + 1] - widths[j + 1 - index];
                     data.Bounds.Y -= heights[i + 1] - heights[j + 1 - index];
                 }

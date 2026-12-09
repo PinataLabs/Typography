@@ -53,16 +53,16 @@ public class VerticalMarksTests
         ["OffCentreMark VerticalMixedLeftRight"] = "2@-950,-1600 7@-150,-1900",
         ["OffCentreBaseAndMark VerticalLeftRight"] = "6@-1000,-1550 7@-150,-1800",
         ["OffCentreBaseAndMark VerticalMixedLeftRight"] = "6@-1000,-1550 7@-150,-1800",
-        ["RightToLeftMark VerticalLeftRight"] = "8@-600,-1200 9@0,-300",
-        ["RightToLeftMarkAfterBase VerticalLeftRight"] = "8@-600,-1200 8@-600,-2500 9@0,-300",
-        ["RightToLeftMarkBeforeBase VerticalLeftRight"] = "8@-600,-1200 8@-600,-2500 9@0,-1600",
+        ["RightToLeftMark VerticalLeftRight"] = "8@-600,-1200 9@0,-1600",
+        ["RightToLeftMarkAfterBase VerticalLeftRight"] = "8@-600,-1200 9@0,-1600 8@-600,-2500",
+        ["RightToLeftMarkBeforeBase VerticalLeftRight"] = "8@-600,-1200 8@-600,-2500 9@0,-2900",
     };
 
     // Each row is a case, a text, the direction, and the glyph ID, x and y of each glyph. A "ttb" row gives the
     // horizontal origin of each glyph from the middle of the column at its top, with y up. It holds for vertical mixed
     // text too, in which the ideographs and the marks of their clusters are upright. A "btt" row is a right-to-left
-    // text, which the layout puts from the bottom of the column to its top (issue #224). The layout gives a mark of
-    // such a text before its base, so the glyphs of the row are compared in any order. Vertical mixed text turns Hebrew.
+    // text, which the layout puts from the bottom of the column to its top (issue #224), and gives from the top of the
+    // column as HarfBuzz does (issue #242). Vertical mixed text turns Hebrew.
     // An "rtl" row is a horizontal right-to-left text.
     // A row of a variable font ends with the variations of the instance that HarfBuzz shaped it at.
     [Test]
@@ -132,12 +132,6 @@ public class VerticalMarksTests
                     expected = recorded.GetValueOrDefault($"{row[0].GetString()} {mode}", "missing");
                 }
 
-                if (direction == "btt")
-                {
-                    expected = SortGlyphs(expected);
-                    actual = SortGlyphs(actual);
-                }
-
                 if (expected != actual)
                 {
                     different.Add($"{row[0].GetString()} {direction} {mode} {(row.Length > 4 ? row[4] : null)} expected [{expected}] actual [{actual}]");
@@ -147,8 +141,6 @@ public class VerticalMarksTests
 
         return different;
     }
-
-    private static string SortGlyphs(string glyphs) => string.Join(' ', glyphs.Split(' ').Order(StringComparer.Ordinal));
 
     private sealed class Reference
     {

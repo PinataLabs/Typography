@@ -107,15 +107,9 @@ internal static class LookupType3SubTable
                 return false;
             }
 
-            // HarfBuzz shapes a right-to-left run of a vertical line, which the layout puts from the bottom of the column
-            // to its top, as a top-to-bottom run of its glyphs in reverse. There the exit anchor of the next glyph
-            // joins the entry anchor of this one.
             bool horizontal = !collection[index].IsInUprightRun;
-            bool reversed = !horizontal && collection[index].Direction == TextDirection.RightToLeft;
-            int exitIndex = reversed ? nextIndex : index;
-            int entryIndex = reversed ? index : nextIndex;
 
-            int entryCoverage = this.coverageTable.CoverageIndexOf(collection[entryIndex].GlyphId);
+            int entryCoverage = this.coverageTable.CoverageIndexOf(collection[nextIndex].GlyphId);
             if (entryCoverage < 0)
             {
                 return false;
@@ -127,7 +121,7 @@ internal static class LookupType3SubTable
                 return false;
             }
 
-            int exitCoverage = this.coverageTable.CoverageIndexOf(collection[exitIndex].GlyphId);
+            int exitCoverage = this.coverageTable.CoverageIndexOf(collection[index].GlyphId);
             if (exitCoverage < 0)
             {
                 return false;
@@ -139,8 +133,8 @@ internal static class LookupType3SubTable
                 return false;
             }
 
-            GlyphShapingData exitGlyph = collection[exitIndex];
-            GlyphShapingData entryGlyph = collection[entryIndex];
+            GlyphShapingData exitGlyph = collection[index];
+            GlyphShapingData entryGlyph = collection[nextIndex];
 
             // The delta of a variation instance makes an anchor fractional. As in HarfBuzz, the advance of each glyph takes
             // its anchor rounded on its own, and the offset between the glyphs is the difference of the anchors rounded once.
@@ -172,16 +166,16 @@ internal static class LookupType3SubTable
             else
             {
                 // Vertical, top to bottom. The advance height goes down the line, against y.
-                exitGlyph.Bounds.Height = -(exitXY.YCoordinate + exitGlyph.Bounds.Y - OriginY(collection, exitIndex));
+                exitGlyph.Bounds.Height = -(exitXY.YCoordinate + exitGlyph.Bounds.Y - OriginY(collection, index));
 
-                int delta = entryXY.YCoordinate + entryGlyph.Bounds.Y - OriginY(collection, entryIndex);
+                int delta = entryXY.YCoordinate + entryGlyph.Bounds.Y - OriginY(collection, nextIndex);
                 entryGlyph.Bounds.Height += delta;
                 entryGlyph.Bounds.Y -= delta;
             }
 
             // As in HarfBuzz, the first glyph of a chain is its root, or the last one with the RightToLeft flag.
-            int child = exitIndex;
-            int parent = entryIndex;
+            int child = index;
+            int parent = nextIndex;
             int xOffset = AdvancedTypographicUtils.Round(entryAnchor.XCoordinate - exitAnchor.XCoordinate);
             int yOffset = AdvancedTypographicUtils.Round(entryAnchor.YCoordinate - exitAnchor.YCoordinate);
             if (!this.LookupFlags.HasFlag(LookupFlags.RightToLeft))

@@ -369,6 +369,54 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     }
 
     /// <summary>
+    /// Puts the clusters of a run in reverse order, the last one first, and leaves the glyphs of each cluster in their
+    /// order, as <c>_hb_ot_layout_reverse_graphemes</c> of HarfBuzz does. Each glyph takes its offset with it, so a
+    /// substitution in the run adds or removes the offset of the glyph that it changes.
+    /// </summary>
+    /// <param name="start">The zero-based index of the first glyph of the run.</param>
+    /// <param name="count">The number of glyphs of the run.</param>
+    public void ReverseClusters(int start, int count)
+    {
+        this.glyphs.Reverse(start, count);
+        int end = start + count;
+        while (start < end)
+        {
+            int next = start + 1;
+            while (next < end && this.glyphs[next].Data.Cluster == this.glyphs[start].Data.Cluster)
+            {
+                next++;
+            }
+
+            this.glyphs.Reverse(start, next - start);
+            start = next;
+        }
+    }
+
+    /// <summary>
+    /// Puts the glyphs of a run in reverse order and gives them the offsets of the run in ascending order, as the layout
+    /// reads them. The layout draws a right-to-left run from its last glyph, so it draws the glyphs in the order that
+    /// they had here.
+    /// </summary>
+    /// <param name="start">The zero-based index of the first glyph of the run.</param>
+    /// <param name="count">The number of glyphs of the run.</param>
+    public void ReverseGlyphs(int start, int count)
+    {
+        this.glyphs.Reverse(start, count);
+
+        int[] offsets = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            offsets[i] = this.glyphs[start + i].Offset;
+        }
+
+        Array.Sort(offsets);
+        for (int i = 0; i < count; i++)
+        {
+            this.glyphs[start + i].Offset = offsets[i];
+        }
+    }
+
+    /// <summary>
     /// Moves the specified glyph to the specified position.
     /// </summary>
     /// <param name="fromIndex">The index to move from.</param>

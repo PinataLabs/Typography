@@ -494,8 +494,17 @@ internal static class AdvancedTypographicUtils
         ValueRecord record)
     {
         GlyphShapingData current = collection[index];
-        current.Bounds.Width += record.XAdvance + Round(fontMetrics.GetDeviceDelta(record.XAdvanceVariation));
-        current.Bounds.Height += record.YAdvance + Round(fontMetrics.GetDeviceDelta(record.YAdvanceVariation));
+
+        // As in HarfBuzz, a glyph takes the advance along its line only. The other one would move the marks of the glyph.
+        if (current.IsInUprightRun)
+        {
+            current.Bounds.Height += record.YAdvance + Round(fontMetrics.GetDeviceDelta(record.YAdvanceVariation));
+        }
+        else
+        {
+            current.Bounds.Width += record.XAdvance + Round(fontMetrics.GetDeviceDelta(record.XAdvanceVariation));
+        }
+
         current.Bounds.X += record.XPlacement + Round(fontMetrics.GetDeviceDelta(record.XPlacementVariation));
         current.Bounds.Y += record.YPlacement + Round(fontMetrics.GetDeviceDelta(record.YPlacementVariation));
     }
