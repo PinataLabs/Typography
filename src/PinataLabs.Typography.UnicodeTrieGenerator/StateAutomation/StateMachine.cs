@@ -103,68 +103,45 @@ internal class StateMachine
     /// <returns>The <see cref="IEnumerable{StateMatch}"/>.</returns>
     public IEnumerable<StateMatch> Match(ReadOnlySpan<int> input)
     {
-        int state = InitialState;
-        int? startRun = null;
-        int? lastAccepting = null;
-
-        // A match ends at the last accepting state, which can be before the state that failed.
-        string[] lastAcceptingTags = [];
-
         List<StateMatch> matches = new(input.Length);
 
-        for (int i = 0; i < input.Length; i++)
+        // As a Ragel scanner does in HarfBuzz, the next match starts right after the longest one, even when the
+        // machine read further before it failed. With no match, the scan starts again at the next input.
+        int start = 0;
+        while (start < input.Length)
         {
-            int c = input[i];
-
-            state = this.StateTable[state][c];
-
-            if (state == FailState)
+            int state = InitialState;
+            int lastAccepting = -1;
+            string[] lastAcceptingTags = [];
+            for (int i = start; i < input.Length; i++)
             {
-                // yield the last match if any.
-                if (startRun != null && lastAccepting != null && lastAccepting >= startRun)
+                state = this.StateTable[state][input[i]];
+                if (state == FailState)
                 {
-                    matches.Add(new StateMatch()
-                    {
-                        StartIndex = startRun.Value,
-                        EndIndex = lastAccepting.Value,
-                        Tags = lastAcceptingTags
-                    });
+                    break;
                 }
 
-                // reset the state as if we started over from the initial state
-                state = this.StateTable[InitialState][c];
-                startRun = null;
+                if (this.Accepting[state])
+                {
+                    lastAccepting = i;
+                    lastAcceptingTags = this.Tags[state];
+                }
             }
 
-            // start a run if not in the failure state
-            if (state != FailState && startRun == null)
+            if (lastAccepting < 0)
             {
-                startRun = i;
+                start++;
+                continue;
             }
 
-            // if accepting, mark the potential match end
-            if (this.Accepting[state])
-            {
-                lastAccepting = i;
-                lastAcceptingTags = this.Tags[state];
-            }
-
-            // reset the state to the initial state if we get into the failure state
-            if (state == FailState)
-            {
-                state = InitialState;
-            }
-        }
-
-        // yield the last match if any.
-        if (startRun != null && lastAccepting != null && lastAccepting >= startRun)
-        {
             matches.Add(new StateMatch()
             {
-                StartIndex = startRun.Value,
-                EndIndex = lastAccepting.Value,
+                StartIndex = start,
+                EndIndex = lastAccepting,
                 Tags = lastAcceptingTags
             });
+
+            start = lastAccepting + 1;
         }
 
         return matches;

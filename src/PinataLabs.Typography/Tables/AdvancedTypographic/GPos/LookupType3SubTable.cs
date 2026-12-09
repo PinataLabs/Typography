@@ -143,8 +143,8 @@ internal static class LookupType3SubTable
             (int XCoordinate, int YCoordinate) exitXY = exitAnchor.Round();
             (int XCoordinate, int YCoordinate) entryXY = entryAnchor.Round();
 
-            bool isVerticalLayout = AdvancedTypographicUtils.IsVerticalGlyph(current.CodePoint, collection.TextOptions.LayoutMode, current.HasVerticalForm);
-            if (!isVerticalLayout)
+            bool horizontal = !current.IsInUprightRun;
+            if (horizontal)
             {
                 // Horizontal
                 if (current.Direction == TextDirection.LeftToRight)
@@ -166,13 +166,13 @@ internal static class LookupType3SubTable
             }
             else
             {
-                // Vertical : Top to bottom
+                // Vertical, top to bottom. The advance height goes down the line, against y.
                 if (current.Direction == TextDirection.LeftToRight)
                 {
-                    current.Bounds.Height = exitXY.YCoordinate + current.Bounds.Y;
+                    current.Bounds.Height = -(exitXY.YCoordinate + current.Bounds.Y);
 
                     int delta = entryXY.YCoordinate + next.Bounds.Y;
-                    next.Bounds.Height -= delta;
+                    next.Bounds.Height += delta;
                     next.Bounds.Y -= delta;
                 }
                 else
@@ -202,7 +202,6 @@ internal static class LookupType3SubTable
             // chain and reverse the link direction, such that the whole tree of its
             // previous connection now attaches to new parent.Watch out for case
             // where new parent is on the path from old chain...
-            bool horizontal = !isVerticalLayout;
             ReverseCursiveMinorOffset(collection, index, child, horizontal, parent);
 
             GlyphShapingData c = collection[child];

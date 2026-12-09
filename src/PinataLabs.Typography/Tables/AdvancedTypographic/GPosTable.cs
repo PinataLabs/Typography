@@ -318,7 +318,7 @@ internal class GPosTable : Table
         PropagateCursiveOffset(collection, j, index, count, nesting - 1);
 
         GlyphShapingData parent = collection[j];
-        if (!AdvancedTypographicUtils.IsVerticalGlyph(data.CodePoint, collection.TextOptions.LayoutMode, data.HasVerticalForm))
+        if (!data.IsInUprightRun)
         {
             data.Bounds.Y += parent.Bounds.Y;
         }

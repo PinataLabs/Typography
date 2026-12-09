@@ -98,7 +98,8 @@ public class DfaTests
 
         var expected = new StateMatch[]
         {
-            new StateMatch() { StartIndex = 3, EndIndex = 6 }
+            new StateMatch() { StartIndex = 3, EndIndex = 6 },
+            new StateMatch() { StartIndex = 8, EndIndex = 11 }
         };
 
         await Assert.That(matches).IsEquivalentTo(expected, EqualityComparer<StateMatch>.Default, CollectionOrdering.Matching);
@@ -129,7 +130,7 @@ public class DfaTests
         {
             new StateMatch() { StartIndex = 0, EndIndex = 2 },
             new StateMatch() { StartIndex = 3, EndIndex = 6 },
-            new StateMatch() { StartIndex = 10, EndIndex = 11 },
+            new StateMatch() { StartIndex = 8, EndIndex = 11 },
             new StateMatch() { StartIndex = 12, EndIndex = 12 }
         };
 
@@ -145,7 +146,8 @@ public class DfaTests
         var expected = new StateMatch[]
         {
             new StateMatch() { StartIndex = 3, EndIndex = 6 },
-            new StateMatch() { StartIndex = 7, EndIndex = 11 }
+            new StateMatch() { StartIndex = 7, EndIndex = 11 },
+            new StateMatch() { StartIndex = 13, EndIndex = 18 }
         };
 
         await Assert.That(matches).IsEquivalentTo(expected, EqualityComparer<StateMatch>.Default, CollectionOrdering.Matching);

@@ -184,7 +184,7 @@ internal class DefaultShaper : BaseShaper
         LayoutMode layoutMode = collection.TextOptions.LayoutMode;
         for (int i = index; i < index + count; i++)
         {
-            if (!AdvancedTypographicUtils.IsVerticalGlyph(collection[i].CodePoint, layoutMode, collection[i].HasVerticalForm))
+            if (!collection[i].IsInUprightRun)
             {
                 // Add horizontal features.
                 this.AddFeature(collection, i, 1, CaltTag);
@@ -234,7 +234,7 @@ internal class DefaultShaper : BaseShaper
             {
                 for (int i = index; i < index + count; i++)
                 {
-                    if (AdvancedTypographicUtils.IsVerticalGlyph(collection[i].CodePoint, layoutMode, collection[i].HasVerticalForm))
+                    if (collection[i].IsInUprightRun)
                     {
                         this.AddFeature(collection, i, 1, feature);
                     }
@@ -328,10 +328,9 @@ internal class DefaultShaper : BaseShaper
         // A count of zero plans the feature in the open stage for a run that has only upright glyphs.
         this.AddFeature(collection, index, 0, feature);
 
-        LayoutMode layoutMode = collection.TextOptions.LayoutMode;
         for (int i = index; i < index + count; i++)
         {
-            if (!AdvancedTypographicUtils.IsVerticalGlyph(collection[i].CodePoint, layoutMode, collection[i].HasVerticalForm))
+            if (!collection[i].IsInUprightRun)
             {
                 this.AddFeature(collection, i, 1, feature);
             }
