@@ -11,7 +11,6 @@ internal static partial class IndicShapingData
 {
     public const Categories ConsonantFlags = Categories.C | Categories.CS | Categories.Ra | Categories.CM | Categories.V | Categories.Placeholder | Categories.Dotted_Circle;
     public const Categories JoinerFlags = Categories.ZWJ | Categories.ZWNJ;
-    public const Categories HalantOrCoengFlags = Categories.H | Categories.Coeng;
     public const Categories MatraFlags = Categories.M | Categories.MPst;
 
     // Categories used in the OpenType spec:
