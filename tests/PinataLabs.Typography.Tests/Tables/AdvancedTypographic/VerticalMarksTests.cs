@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
+using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 
@@ -21,10 +22,9 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// descender (issue #227). VerticalMarksCff2.otf is a variable font whose VVAR moves the VORG origins with wght.
 /// VerticalMarksUprightClusters.ttf has combining marks after an ideograph that its GDEF table makes bases, so that
 /// they keep advances, and lookups that apply to them in their upright grapheme cluster (issue #233).
-/// VerticalMarksCursive.ttf chains glyphs of differing vertical origins cursively, in vertical text and in a right-to-left
-/// run of a vertical line, which HarfBuzz shapes top to bottom with its glyphs in reverse (issue #237).
-/// VerticalMarksBottomToTop.ttf has Hebrew and Arabic lookups that match two glyphs in one order only, which GSUB and GPOS
-/// see in that reversed order too (issue #242).
+/// VerticalMarksCursive.ttf chains glyphs of differing vertical origins cursively, in vertical text, of Hebrew and Arabic
+/// too (issue #237). VerticalMarksRightToLeft.ttf has Hebrew and Arabic lookups that match two glyphs in one order only,
+/// so its rows tell whether upright text in a vertical line is shaped in the order of its characters (issue #226).
 /// </summary>
 public class VerticalMarksTests
 {
@@ -54,15 +54,14 @@ public class VerticalMarksTests
         ["OffCentreBaseAndMark VerticalLeftRight"] = "6@-1000,-1550 7@-150,-1800",
         ["OffCentreBaseAndMark VerticalMixedLeftRight"] = "6@-1000,-1550 7@-150,-1800",
         ["RightToLeftMark VerticalLeftRight"] = "8@-600,-1200 9@0,-1600",
-        ["RightToLeftMarkAfterBase VerticalLeftRight"] = "8@-600,-1200 9@0,-1600 8@-600,-2500",
-        ["RightToLeftMarkBeforeBase VerticalLeftRight"] = "8@-600,-1200 8@-600,-2500 9@0,-2900",
+        ["RightToLeftMarkAfterBase VerticalLeftRight"] = "8@-600,-1200 8@-600,-2500 9@0,-2900",
+        ["RightToLeftMarkBeforeBase VerticalLeftRight"] = "8@-600,-1200 9@0,-1600 8@-600,-2500",
     };
 
     // Each row is a case, a text, the direction, and the glyph ID, x and y of each glyph. A "ttb" row gives the
     // horizontal origin of each glyph from the middle of the column at its top, with y up. It holds for vertical mixed
-    // text too, in which the ideographs and the marks of their clusters are upright. A "btt" row is a right-to-left
-    // text, which the layout puts from the bottom of the column to its top (issue #224), and gives from the top of the
-    // column as HarfBuzz does (issue #242). Vertical mixed text turns Hebrew.
+    // text too, in which the ideographs and the marks of their clusters are upright. Vertical mixed text turns Hebrew
+    // and Arabic, so a "ttb" row of them holds for vertical text only (issue #226).
     // An "rtl" row is a horizontal right-to-left text.
     // A row of a variable font ends with the variations of the instance that HarfBuzz shaped it at.
     [Test]
@@ -73,7 +72,7 @@ public class VerticalMarksTests
     [Arguments("VerticalMarksCff2.otf")]
     [Arguments("VerticalMarksUprightClusters.ttf")]
     [Arguments("VerticalMarksCursive.ttf")]
-    [Arguments("VerticalMarksBottomToTop.ttf")]
+    [Arguments("VerticalMarksRightToLeft.ttf")]
     public async Task LayoutPlacesTheMarksThatHarfBuzzPlaces(string fontFile)
     {
         List<string> different = Compare(
@@ -115,12 +114,12 @@ public class VerticalMarksTests
             Font font = family.CreateFont(72 * 2000, default, variations);
             string text = row[1].GetString()!;
             string direction = row[2].GetString()!;
-            bool vertical = direction is "ttb" or "btt";
+            bool vertical = direction == "ttb";
             LayoutMode[] modes = direction switch
             {
                 "ltr" or "rtl" => [LayoutMode.HorizontalTopBottom],
-                "ttb" => [LayoutMode.VerticalLeftRight, LayoutMode.VerticalMixedLeftRight],
-                _ => [LayoutMode.VerticalLeftRight],
+                _ when IsSidewaysInVerticalMixedText(text) => [LayoutMode.VerticalLeftRight],
+                _ => [LayoutMode.VerticalLeftRight, LayoutMode.VerticalMixedLeftRight],
             };
             foreach (LayoutMode mode in modes)
             {
@@ -141,6 +140,9 @@ public class VerticalMarksTests
 
         return different;
     }
+
+    private static bool IsSidewaysInVerticalMixedText(string text)
+        => CodePoint.GetVerticalOrientationType(new CodePoint(char.ConvertToUtf32(text, 0))) == VerticalOrientationType.Rotate;
 
     private sealed class Reference
     {
