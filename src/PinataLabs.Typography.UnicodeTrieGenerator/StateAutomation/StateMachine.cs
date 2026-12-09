@@ -4,8 +4,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using PinataLabs.Typography;
+using PinataLabs.Typography.Unicode;
 
 namespace UnicodeTrieGenerator.StateAutomation;
 
@@ -41,6 +43,58 @@ internal class StateMachine
     /// Gets the tags.
     /// </summary>
     public string[][] Tags { get; }
+
+    /// <summary>
+    /// Reads a state machine that <see cref="Write(BinaryWriter)"/> wrote and deflate compressed.
+    /// </summary>
+    /// <param name="deflatedData">The compressed state machine.</param>
+    /// <returns>The <see cref="StateMachine"/>.</returns>
+    public static StateMachine FromDeflated(ReadOnlySpan<byte> deflatedData)
+    {
+        using BinaryReader reader = Deflated.OpenReader(deflatedData);
+
+        int stateCount = reader.ReadInt32();
+        int symbolCount = reader.ReadInt32();
+
+        int[][] stateTable = new int[stateCount][];
+        for (int i = 0; i < stateCount; i++)
+        {
+            int[] row = new int[symbolCount];
+            for (int j = 0; j < symbolCount; j++)
+            {
+                row[j] = reader.ReadUInt16();
+            }
+
+            stateTable[i] = row;
+        }
+
+        bool[] accepting = new bool[stateCount];
+        for (int i = 0; i < stateCount; i++)
+        {
+            accepting[i] = reader.ReadBoolean();
+        }
+
+        string[] distinctTags = new string[reader.ReadInt32()];
+        for (int i = 0; i < distinctTags.Length; i++)
+        {
+            distinctTags[i] = reader.ReadString();
+        }
+
+        string[][] tags = new string[stateCount][];
+        for (int i = 0; i < stateCount; i++)
+        {
+            int count = reader.ReadInt32();
+            string[] stateTags = count == 0 ? [] : new string[count];
+            for (int j = 0; j < count; j++)
+            {
+                stateTags[j] = distinctTags[reader.ReadUInt16()];
+            }
+
+            tags[i] = stateTags;
+        }
+
+        return new StateMachine(stateTable, accepting, tags);
+    }
 
     /// <summary>
     /// Returns an iterable object that yields pattern matches over the input sequence.
@@ -114,6 +168,52 @@ internal class StateMachine
         }
 
         return matches;
+    }
+
+    /// <summary>
+    /// Writes the state machine in the form that <see cref="FromDeflated(ReadOnlySpan{byte})"/> reads once it is
+    /// deflate compressed. Each state is a ushort and each tag is written once.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    public void Write(BinaryWriter writer)
+    {
+        int symbolCount = this.StateTable[0].Length;
+        if (this.StateTable.Any(row => row.Length != symbolCount) || this.Accepting.Length != this.StateTable.Length || this.Tags.Length != this.StateTable.Length)
+        {
+            throw new InvalidOperationException("Every state needs one row of the same length, an accepting flag and tags.");
+        }
+
+        writer.Write(this.StateTable.Length);
+        writer.Write(symbolCount);
+
+        foreach (int[] row in this.StateTable)
+        {
+            foreach (int state in row)
+            {
+                writer.Write(checked((ushort)state));
+            }
+        }
+
+        foreach (bool accepting in this.Accepting)
+        {
+            writer.Write(accepting);
+        }
+
+        string[] distinctTags = this.Tags.SelectMany(t => t).Distinct().ToArray();
+        writer.Write(distinctTags.Length);
+        foreach (string tag in distinctTags)
+        {
+            writer.Write(tag);
+        }
+
+        foreach (string[] stateTags in this.Tags)
+        {
+            writer.Write(stateTags.Length);
+            foreach (string tag in stateTags)
+            {
+                writer.Write(checked((ushort)Array.IndexOf(distinctTags, tag)));
+            }
+        }
     }
 
     /// <summary>

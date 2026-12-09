@@ -24,8 +24,7 @@ internal sealed class KhmerShaper : DefaultShaper
 
     private const int DottedCircle = 0x25CC;
 
-    private static readonly StateMachine StateMachine =
-        new(KhmerShapingData.StateTable, KhmerShapingData.AcceptingStates, KhmerShapingData.Tags);
+    private static readonly StateMachine StateMachine = StateMachine.FromDeflated(KhmerShapingData.DeflatedStateMachine);
 
     private static readonly Tag PrefTag = Tag.Parse("pref");
     private static readonly Tag BlwfTag = Tag.Parse("blwf");

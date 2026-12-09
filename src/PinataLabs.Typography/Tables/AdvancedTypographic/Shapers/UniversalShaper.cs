@@ -18,8 +18,7 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 /// </summary>
 internal sealed class UniversalShaper : DefaultShaper
 {
-    private static readonly StateMachine StateMachine =
-        new(UniversalShapingData.StateTable, UniversalShapingData.AcceptingStates, UniversalShapingData.Tags);
+    private static readonly StateMachine StateMachine = StateMachine.FromDeflated(UniversalShapingData.DeflatedStateMachine);
 
     private static readonly Tag RphfTag = Tag.Parse("rphf");
     private static readonly Tag NuktTag = Tag.Parse("nukt");

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.IO;
 
 namespace PinataLabs.Typography.Unicode;
 
@@ -25,6 +26,14 @@ internal sealed class GlyphNameTable
     }
 
     public int Count => this.nameOffsets.Length - 1;
+
+    /// <summary>
+    /// Reads a table that tests/tools/generate_glyph_names.py wrote: the names, their offsets, the text and its offsets.
+    /// </summary>
+    /// <param name="reader">The reader.</param>
+    /// <returns>The <see cref="GlyphNameTable"/>.</returns>
+    public static GlyphNameTable Read(BinaryReader reader)
+        => new(reader.ReadString(), ReadOffsets(reader), reader.ReadString(), ReadOffsets(reader));
 
     public string GetName(int index) => this.names.Substring(this.nameOffsets[index], this.nameOffsets[index + 1] - this.nameOffsets[index]);
 
@@ -57,5 +66,16 @@ internal sealed class GlyphNameTable
 
         text = string.Empty;
         return false;
+    }
+
+    private static ushort[] ReadOffsets(BinaryReader reader)
+    {
+        ushort[] offsets = new ushort[reader.ReadInt32()];
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            offsets[i] = reader.ReadUInt16();
+        }
+
+        return offsets;
     }
 }

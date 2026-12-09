@@ -17,8 +17,7 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 /// </summary>
 internal sealed class IndicShaper : DefaultShaper
 {
-    private static readonly StateMachine StateMachine =
-        new(StateTable, AcceptingStates, Tags);
+    private static readonly StateMachine StateMachine = StateMachine.FromDeflated(DeflatedStateMachine);
 
     private static readonly Tag RphfTag = Tag.Parse("rphf");
     private static readonly Tag NuktTag = Tag.Parse("nukt");
