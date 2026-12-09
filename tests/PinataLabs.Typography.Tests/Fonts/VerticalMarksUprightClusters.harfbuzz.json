@@ -1,0 +1,13 @@
+{
+  "harfbuzz": "15.0.0",
+  "rows": [
+    ["VertOnMarkOfUprightCluster","\u4e8c\u0302","ltr",[[1,0,0],[2,300,1200]]],
+    ["VertOnMarkOfUprightCluster","\u4e8c\u0302","ttb",[[1,-950,-1600],[6,-650,-400]]],
+    ["AdvanceOfUprightCluster","\u4e8c\u0300\u4e8c","ltr",[[1,0,0],[3,1900,0],[1,2900,0]]],
+    ["AdvanceOfUprightCluster","\u4e8c\u0300\u4e8c","ttb",[[1,-950,-1600],[3,-300,-2700],[1,-950,-4600]]],
+    ["CursiveInUprightCluster","\u4e8c\u0301\u0301\u0301","ltr",[[1,0,0],[4,1900,0],[4,2100,-600],[4,2300,-1200]]],
+    ["CursiveInUprightCluster","\u4e8c\u0301\u0301\u0301","ttb",[[1,-950,-1600],[4,-350,-2650],[4,-150,-3250],[4,50,-3850]]],
+    ["KernInUprightCluster","\u4e8c\u0303\u0303\u4e8c","ltr",[[1,0,0],[5,1900,0],[5,2200,0],[1,3000,0]]],
+    ["KernInUprightCluster","\u4e8c\u0303\u0303\u4e8c","ttb",[[1,-950,-1600],[5,-400,-2500],[5,-400,-3500],[1,-950,-5300]]]
+  ]
+}

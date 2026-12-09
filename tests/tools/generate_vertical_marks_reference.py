@@ -37,6 +37,13 @@ box of each glyph between the ascender and the descender. VerticalMarksCff2.otf 
 from a regular and a bold master whose VORG origins and advance heights differ, so that its VVAR has a vertical origin
 map. Its rows are shaped at three weights, and each ends with the variations of its instance.
 
+VerticalMarksUprightClusters.ttf has an ideograph and four combining marks after it, one grapheme cluster that is
+upright in vertical mixed text, though each mark is sideways on its own (issue #233). Its GDEF table makes the
+circumflex U+0302 a mark and the others bases, so that HarfBuzz keeps their advances, which are not zero along either
+line. `vert` substitutes the circumflex, `mark` attaches it, adds 400 to the advance of the grave U+0300 and attaches a
+chain of acutes U+0301 cursively, and a `kern` table kerns two tildes U+0303. HarfBuzz applies the `kern` table in
+horizontal text only.
+
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts are shaped from the
 bottom of the column to its top ("btt") only, which is where the layout puts a right-to-left run of a vertical line.
 HarfBuzz gives the glyphs of such a line from its top, each mark after its base. Each row holds the case, the text, the
@@ -59,6 +66,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import newTable
+from fontTools.ttLib.tables._k_e_r_n import KernTable_format_0
 
 from harfbuzz_reference import FONTS, load_font, write_reference
 
@@ -142,6 +150,52 @@ feature ccmp {
 } ccmp;
 """
 
+UPRIGHT_CLUSTERS_FONT = "VerticalMarksUprightClusters.ttf"
+# As GLYPHS, for VerticalMarksUprightClusters.ttf.
+UPRIGHT_CLUSTERS_GLYPHS = {
+    "u4E8C": (1900, (150, -200, 1750, 1500), 1700, 100),
+    "u0302": (0, (-200, 1700, 200, 1900), 0, -1700),
+    "u0300": (600, (100, 200, 500, 700), 900, 300),
+    "u0301": (700, (100, 200, 600, 700), 1100, 250),
+    "u0303": (800, (100, 300, 700, 600), 1000, 200),
+    "u0302.vert": (0, (-300, 1700, 300, 1800), 0, -1700),
+}
+UPRIGHT_CLUSTERS_KERNING = {("u0303", "u0303"): -500}
+
+UPRIGHT_CLUSTERS_FEATURES = """
+languagesystem DFLT dflt;
+languagesystem hani dflt;
+
+table GDEF {
+    GlyphClassDef [u4E8C u0300 u0301 u0303], , [u0302 u0302.vert], ;
+} GDEF;
+
+feature vert {
+    sub u0302 by u0302.vert;
+} vert;
+
+markClass [u0302 u0302.vert] <anchor 100 300> @TOP;
+
+feature mark {
+    lookup MARK_TO_BASE {
+        pos base u4E8C <anchor 400 1500> mark @TOP;
+    } MARK_TO_BASE;
+    lookup ADVANCE {
+        pos u0300 <0 0 400 400>;
+    } ADVANCE;
+    lookup CURSIVE {
+        pos cursive u0301 <anchor 300 200> <anchor 500 -400>;
+    } CURSIVE;
+} mark;
+"""
+
+UPRIGHT_CLUSTERS_CASES = [
+    ("VertOnMarkOfUprightCluster", [0x4E8C, 0x0302]),
+    ("AdvanceOfUprightCluster", [0x4E8C, 0x0300, 0x4E8C]),
+    ("CursiveInUprightCluster", [0x4E8C, 0x0301, 0x0301, 0x0301]),
+    ("KernInUprightCluster", [0x4E8C, 0x0303, 0x0303, 0x4E8C]),
+]
+
 # The case and the code points of each text.
 CASES = [
     ("MarkToBase", [0x4E8C, 0x0302]),
@@ -214,6 +268,33 @@ def build_master(file_name, vorg=False, vmtx=True, gpos=True, origin_deltas=None
     return builder.font
 
 
+def build_upright_clusters_font():
+    builder = FontBuilder(UNITS_PER_EM, isTTF=True)
+    builder.setupGlyphOrder([".notdef"] + list(UPRIGHT_CLUSTERS_GLYPHS))
+    builder.setupCharacterMap({int(n[1:], 16): n for n in UPRIGHT_CLUSTERS_GLYPHS if "." not in n})
+    glyphs = {".notdef": TTGlyphPen(None).glyph()}
+    for glyph_name, (_, box, _, _) in UPRIGHT_CLUSTERS_GLYPHS.items():
+        pen = TTGlyphPen(None)
+        draw_box(pen, box)
+        glyphs[glyph_name] = pen.glyph()
+    builder.setupGlyf(glyphs)
+    builder.setupHorizontalMetrics({".notdef": (1000, 0), **{n: (g[0], g[1][0]) for n, g in UPRIGHT_CLUSTERS_GLYPHS.items()}})
+    builder.setupHorizontalHeader(ascent=1600, descent=-400)
+    builder.setupVerticalMetrics({".notdef": (UNITS_PER_EM, 0), **{n: (g[2], g[3]) for n, g in UPRIGHT_CLUSTERS_GLYPHS.items()}})
+    builder.setupVerticalHeader(ascent=1000, descent=-1000)
+    builder.setupNameTable({"familyName": "VerticalMarksUprightClusters", "styleName": "Regular"})
+    builder.setupOS2(sTypoAscender=1600, sTypoDescender=-400, usWinAscent=1600, usWinDescent=400)
+    builder.setupPost(keepGlyphNames=False)
+    kerning = KernTable_format_0()
+    kerning.version, kerning.format, kerning.coverage, kerning.tupleIndex = 0, 0, 1, 0
+    kerning.kernTable = dict(UPRIGHT_CLUSTERS_KERNING)
+    kern = newTable("kern")
+    kern.version, kern.kernTables = 0, [kerning]
+    builder.font["kern"] = kern
+    addOpenTypeFeaturesFromString(builder.font, UPRIGHT_CLUSTERS_FEATURES)
+    return builder.font
+
+
 def save(font, file_name):
     path = os.path.join(FONTS, file_name)
     font.save(path)
@@ -258,9 +339,9 @@ def shape(font, code_points, direction):
     return glyphs
 
 
-def shape_cases(font, **header):
+def shape_cases(font, cases_by_directions=((CASES, ("ltr", "ttb")), (BOTTOM_TO_TOP_CASES, ("btt",))), **header):
     rows = []
-    for cases, directions in ((CASES, ("ltr", "ttb")), (BOTTOM_TO_TOP_CASES, ("btt",))):
+    for cases, directions in cases_by_directions:
         for case, code_points in cases:
             text = "".join(map(chr, code_points))
             for direction in directions:
@@ -272,6 +353,10 @@ def main():
     for file_name, options in FONTS_TO_BUILD.items():
         font = load_font(save(build_master(file_name, **options), file_name))
         write_reference(os.path.join(FONTS, os.path.splitext(file_name)[0] + ".harfbuzz.json"), shape_cases(font))
+
+    font = load_font(save(build_upright_clusters_font(), UPRIGHT_CLUSTERS_FONT))
+    rows = shape_cases(font, ((UPRIGHT_CLUSTERS_CASES, ("ltr", "ttb")),))
+    write_reference(os.path.join(FONTS, os.path.splitext(UPRIGHT_CLUSTERS_FONT)[0] + ".harfbuzz.json"), rows)
 
     font = load_font(build_variable_font())
     rows = []
