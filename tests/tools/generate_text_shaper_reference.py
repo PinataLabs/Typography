@@ -487,6 +487,22 @@ LONG_SYLLABLES = [
     U("0915 094D 0915 094D 0915 094D 0915 094D 0915 094D 0915"), U("0915 200D 200D 200D 200D 200D 0947"),
 ]
 
+INDIC_GRAMMAR_FACES = [
+    ("NotoSansDevanagari-Regular.ttf", "Deva", [
+        U("1CF5 0915"), U("1CF5 0915 093F"), U("1CF6 0915 094D 0937"), U("1CF5 00A0"), U("1CF5 25CC"), U("1CF5"),
+        U("1CF5 093F"), U("00B2"), U("0915 00B2"), U("0915 00B2 093F"), U("00B2 0951"), U("2074"), U("0915 2083 0947"),
+        U("0915 093F 200D 094D 200D 0930"), U("0915 0947 200D 094D 200D 0930"),
+    ]),
+    ("NotoSansKannada-Regular.ttf", "Knda", [
+        U("0CF1 0C95"), U("0CF1 0C95 0CBF"), U("0CF2 0C95 0CCD 0C95"), U("0CF1"), U("0CF1 25CC"), U("0C80"), U("0C80 0CBF"),
+    ]),
+    ("NotoSansBengali-Regular.ttf", "Beng", [U("0995 09FE 09BF"), U("0995 09BF 09FE"), U("09FE"), U("09FC"), U("09FC 09BF")]),
+    ("NotoSansGurmukhi-Regular.ttf", "Guru", [U("0A15 0A51 0A3F"), U("0A15 0A51"), U("0A15 00B2 0A40")]),
+    ("NotoSansGujarati-Regular.ttf", "Gujr", [U("0A95 0AFB 0ABF"), U("0AFB")]),
+    ("NotoSansOriya-Regular.ttf", "Orya", [U("0B15 0B55 0B3F"), U("0B55")]),
+    ("NotoSansMalayalam-Regular.ttf", "Mlym", [U("0D04"), U("0D04 0D3F")]),
+]
+
 BASES_PER_CASE = 8
 MARKS_PER_CASE = 10
 
@@ -723,6 +739,11 @@ def main():
     hb_font = ref.load_font(os.path.join(ref.FONTS, LONG_SYLLABLE_FACE))
     for text in LONG_SYLLABLES:
         rows.append(row("LongSyllable", LONG_SYLLABLE_FACE, hb_font, text, script="Deva", direction="ltr"))
+
+    for font_name, script, texts in INDIC_GRAMMAR_FACES:
+        hb_font = ref.load_font(os.path.join(ref.FONTS, font_name))
+        for text in texts:
+            rows.append(row("IndicGrammar", font_name, hb_font, text, script=script, direction="ltr"))
 
     for font_name, script, languages, texts in LANGUAGE_FACES:
         hb_font = ref.load_font(os.path.join(ref.FONTS, font_name))
