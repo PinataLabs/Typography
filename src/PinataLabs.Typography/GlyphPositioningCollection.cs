@@ -787,7 +787,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         // The glyph takes the change only when a metric of it does, so an update that moves none leaves it for the next.
         (int X, int Y)? change = null;
         ushort glyphId = data.GlyphId;
-        LayoutMode layoutMode = this.TextOptions.LayoutMode;
         foreach (GlyphMetrics m in this.glyphs[index].Metrics)
         {
             if (m.GlyphId == glyphId && fontMetrics == m.FontMetrics)
@@ -799,10 +798,10 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 }
 
                 // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps
-                // the advance of the font, which the bounds do not hold.
+                // the advance of the font, which the bounds do not hold. A mark is along the line of its base.
                 if (isDirtyWH)
                 {
-                    if (AdvancedTypographicUtils.IsVerticalGlyph(m.CodePoint, layoutMode, data.HasVerticalForm))
+                    if (data.IsInUprightRun)
                     {
                         m.SetAdvanceHeight(data.Bounds.Height);
                     }
