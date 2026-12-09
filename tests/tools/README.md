@@ -972,8 +972,10 @@ cluster in a buffer of the first font that has each of its characters. The font 
 case and lacks another: the heart of heart, U+FE0F, ZWJ and fire, the ka and virama of a Devanagari conjunct with ZWJ,
 and the acute after a base. The first fallback font has them all, with a ZWJ ligature, a half form and a mark-to-base
 lookup that apply only in one buffer. As a control, the script also shapes grapheme clusters that the font of the text
-has whole. `FontFallbackClusterLigature.ttf` ligates a and b past marks and lacks the acute, for issue #225. The
-reference holds the number of grapheme clusters of each text, the glyph ID and the place of each glyph, and the fonts.
+has whole. `FontFallbackClusterLigature.ttf` ligates a and b past marks and lacks the acute, for issue #225. For issue
+#228, one vertical mixed row has `VerticalMarks.ttf` keep the circumflex on U+30FC, which `NotoSansKR-Regular.otf`
+draws upright. The reference holds the number of grapheme clusters of each text, the glyph ID and the place of each
+glyph, the fonts, and the direction.
 
 `FontFallbackClusterTests` checks that the layout gives the same glyphs in the same places, except where the layout
 keeps a ligature of the font of the text that a caller of HarfBuzz breaks. `FontFallbackTests` uses

@@ -106,7 +106,7 @@ internal static class FallbackMarkPositioner
 
             // The mark was drawn after the glyph before it. In text that runs forward it moves back by its advance,
             // so that it hangs over that glyph. In text that runs backward it already hangs over the glyph after it.
-            if (IsPlaceable(collection, data) && data.Direction == TextDirection.LeftToRight)
+            if (IsPlaceable(data) && data.Direction == TextDirection.LeftToRight)
             {
                 data.Bounds.X -= GetAdvance(collection, i);
             }
@@ -147,7 +147,7 @@ internal static class FallbackMarkPositioner
             }
 
             bool isDrawn = drawnBy is null ? isMixed : !isMixed && baseFont == drawnBy;
-            if (isDrawn && IsPlaceable(collection, collection[index]))
+            if (isDrawn && IsPlaceable(collection[index]))
             {
                 PlaceAroundBase(collection, script, index, marksEnd);
             }
@@ -406,9 +406,9 @@ internal static class FallbackMarkPositioner
         }
     }
 
-    // The marks of a glyph that advances down the line only lose their advance.
-    private static bool IsPlaceable(GlyphPositioningCollection collection, GlyphShapingData data)
-        => !AdvancedTypographicUtils.IsVerticalGlyph(data.CodePoint, collection.TextOptions.LayoutMode, data.HasVerticalForm);
+    // The marks of a glyph that advances down the line only lose their advance. In vertical mixed text a mark has the
+    // orientation of its grapheme cluster, not that of its own code point.
+    private static bool IsPlaceable(GlyphShapingData data) => !data.IsInUprightRun;
 
     // A mark that has lost its advance in this pass has not yet given the change to its metrics.
     private static int GetAdvance(GlyphPositioningCollection collection, int index)
