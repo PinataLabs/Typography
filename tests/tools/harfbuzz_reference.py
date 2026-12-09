@@ -10,6 +10,7 @@ import bisect
 import json
 import os
 import re
+import unicodedata
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 
@@ -24,6 +25,10 @@ SCRIPTS = os.path.join(ROOT, "src", "PinataLabs.Typography.UnicodeTrieGenerator"
 
 # The scripts that do not start a script run. Scripts.txt has no range for Unknown.
 SCRIPTS_OF_NO_RUN = ("Common", "Inherited", "Unknown")
+
+# The scripts that are one run in Japanese text, and those of them that make a paragraph Japanese.
+JAPANESE_SCRIPTS = {"Han", "Hiragana", "Katakana"}
+KANA_SCRIPTS = {"Hiragana", "Katakana"}
 
 _script_ranges = None
 
@@ -69,25 +74,50 @@ def script_of(code_point):
     return ranges[i][2] if i >= 0 and code_point <= ranges[i][1] else "Unknown"
 
 
-def script_runs(text):
-    """Splits the text into the script runs that the library shapes, as (start, end) index pairs in logical order.
+def script_runs(text, language=None):
+    """Splits the text into the script runs that the library shapes, as (start, end, script) triples in logical order.
 
     This mirrors `ShapingRunEnumerator.GetScriptRunEnd`, which `GlyphNormalizer` uses too. A character of the scripts
     Common, Inherited or Unknown joins the run before it, or the first run at the start of the text. Any other
-    character of another script than its run starts a run, also a combining mark."""
+    character of another script than its run starts a run, also a combining mark.
+
+    Japanese text is the exception (issue #204). Han, Hiragana and Katakana are one run in Japanese text: when
+    `language`, an OpenType language tag such as "JAN", is Japanese, or when there is no language and the paragraph of
+    the character has Hiragana or Katakana. A paragraph ends after each character of bidi class B. A run of Han and
+    kana has the script "Hani", which is given; any other run has None, for HarfBuzz to guess its script."""
+    paragraphs = []
+    paragraph = 0
+    for character in text:
+        paragraphs.append(paragraph)
+        if unicodedata.bidirectional(character) == "B":
+            paragraph += 1
+    kana_paragraphs = {paragraphs[i] for i, c in enumerate(text) if script_of(ord(c)) in KANA_SCRIPTS}
+
+    def key(i, script):
+        japanese = language == "JAN" or (language is None and paragraphs[i] in kana_paragraphs)
+        return "Japanese" if japanese and script in JAPANESE_SCRIPTS else script
+
     runs = []
     start = 0
-    script = None
+    run_key = None
+    scripts = set()
     for i, character in enumerate(text):
         current = script_of(ord(character))
         if current in SCRIPTS_OF_NO_RUN:
             continue
-        if script is not None and current != script:
-            runs.append((start, i))
+        current_key = key(i, current)
+        if run_key is not None and current_key != run_key:
+            runs.append((start, i, _run_script(scripts)))
             start = i
-        script = current
-    runs.append((start, len(text)))
+            scripts = set()
+        run_key = current_key
+        scripts.add(current)
+    runs.append((start, len(text), _run_script(scripts)))
     return runs
+
+
+def _run_script(scripts):
+    return "Hani" if "Han" in scripts and scripts & KANA_SCRIPTS else None
 
 
 def load_font(path):

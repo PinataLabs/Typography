@@ -19,6 +19,12 @@ that rule, so a reference that shapes text of several scripts must use it:
   the first run.
 - Any other character starts a new run when its script is not the script of the run. This is also true for a
   combining mark: a Hebrew point after a Latin letter is a run of its own (issue #212).
+- Han, Hiragana and Katakana are one run in Japanese text (issue #204). Text is Japanese when its OpenType language is
+  `JAN`, or when it has no language and the paragraph of the character has Hiragana or Katakana. A paragraph ends
+  after each character of bidi class B. A run of Han and kana has the script Han, so HarfBuzz shapes it with the
+  script `Hani`, which gives the OpenType script `hani`. `script_runs` gives that script with the run, and a
+  reference sets it on the buffer. A run of Hiragana and Katakana has the OpenType script `kana`, which HarfBuzz
+  guesses.
 
 When the library rule changes, change `script_runs` in the same way and write the references that use it again:
 `generate_normalization_reference.py` and `generate_script_run_context_reference.py`.
