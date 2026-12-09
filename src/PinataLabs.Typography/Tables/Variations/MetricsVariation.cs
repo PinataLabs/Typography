@@ -55,4 +55,15 @@ internal readonly struct MetricsVariation
         => this.table is null || !this.table.HasLeadingBearings
             ? bearing
             : VariationRounding.ToInt16(bearing + (double)this.table.GetLeadingBearingDelta(this.scalars, glyphId));
+
+    /// <summary>
+    /// Varies the 'VORG' vertical origin of a glyph by the vertical origin map of 'VVAR'.
+    /// </summary>
+    /// <param name="glyphId">The glyph.</param>
+    /// <param name="origin">The origin at the default instance.</param>
+    /// <returns>The origin, rounded once after the delta is added.</returns>
+    public short VaryVerticalOrigin(int glyphId, short origin)
+        => this.table is VvarTable vvar
+            ? VariationRounding.ToInt16(origin + (double)vvar.GetVerticalOriginDelta(this.scalars, glyphId))
+            : origin;
 }
