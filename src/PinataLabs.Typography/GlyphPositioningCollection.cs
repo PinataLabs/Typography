@@ -464,15 +464,34 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     // The orientation of a Tr glyph depends on whether its font has a vert form, so a glyph that a fallback font draws can
     // have another orientation than the rest of its grapheme cluster. A caller of HarfBuzz takes one orientation for each
     // grapheme cluster, so each glyph takes that of the first glyph of its grapheme cluster here, a kept mark too when a
-    // fallback font replaced its base.
+    // fallback font replaced its base. No glyph is positioned yet, so a glyph that turns takes its advance along the new line.
     private void TakeRunOrientations()
     {
         Dictionary<int, bool> uprightRuns = [];
         foreach (GlyphPositioningData glyph in this.glyphs)
         {
             uprightRuns.TryAdd(glyph.Data.Grapheme, glyph.Data.IsInUprightRun);
-            glyph.Data.IsInUprightRun = uprightRuns[glyph.Data.Grapheme];
+            bool upright = uprightRuns[glyph.Data.Grapheme];
+            if (glyph.Data.IsInUprightRun != upright)
+            {
+                glyph.Data.IsInUprightRun = upright;
+                glyph.Data.Bounds = GetAdvanceBounds(glyph.Metrics, upright);
+            }
         }
+    }
+
+    // The bounds of a glyph that is not positioned yet hold its advance along the line only, which positioning changes.
+    private static GlyphShapingBounds GetAdvanceBounds(GlyphMetrics[] metrics, bool upright)
+    {
+        int width = 0;
+        int height = 0;
+        foreach (GlyphMetrics m in metrics)
+        {
+            width = Math.Max(width, m.AdvanceWidth);
+            height = Math.Max(height, m.AdvanceHeight);
+        }
+
+        return upright ? new(0, 0, 0, height) : new(0, 0, width, 0);
     }
 
     private static bool IsMissing(GlyphPositioningData glyph) => glyph.Metrics[0].GlyphType == GlyphType.Fallback;
@@ -691,24 +710,15 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             metrics.Add(gm.CloneForRendering(shape.TextRun, codePoint));
         }
 
-        bool isVertical = AdvancedTypographicUtils.IsVerticalGlyph(codePoint, layoutMode, shape.HasVerticalForm);
-        SpaceFallback.SetAdvance(metrics, shape, fontMetrics, this.TextOptions, isVertical);
-        int maxAdvancedWidth = 0;
-        int maxAdvancedHeight = 0;
-        for (int k = 0; k < metrics.Count; k++)
-        {
-            maxAdvancedWidth = Math.Max(maxAdvancedWidth, metrics[k].AdvanceWidth);
-            maxAdvancedHeight = Math.Max(maxAdvancedHeight, metrics[k].AdvanceHeight);
-        }
-
-        // As for a glyph of the font, its bounds hold the advance along the line only, which positioning changes.
+        SpaceFallback.SetAdvance(metrics, shape, fontMetrics, this.TextOptions, shape.IsInUprightRun);
+        GlyphMetrics[] glyphMetrics = metrics.ToArray();
         GlyphShapingData data = new(shape, true)
         {
-            Bounds = isVertical ? new(0, 0, 0, maxAdvancedHeight) : new(0, 0, maxAdvancedWidth, 0),
+            Bounds = GetAdvanceBounds(glyphMetrics, shape.IsInUprightRun),
             IsDecomposed = isDecomposed,
         };
 
-        glyph = new(offset, data, pointSize, metrics.ToArray());
+        glyph = new(offset, data, pointSize, glyphMetrics);
         return true;
     }
 
@@ -737,7 +747,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             // cache the original in the font metrics and only update our collection.
             TextAttributes textAttributes = data.TextRun.TextAttributes;
             TextDecorations textDecorations = data.TextRun.TextDecorations;
-            bool isVerticalLayout = AdvancedTypographicUtils.IsVerticalGlyph(codePoint, layoutMode, data.HasVerticalForm);
 
             foreach (GlyphMetrics gm in fontMetrics.GetGlyphMetrics(codePoint, id, textAttributes, textDecorations, layoutMode, colorFontSupport, data.HasVerticalForm))
             {
@@ -747,15 +756,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             if (metrics.Count > 0)
             {
                 GlyphMetrics[] gm = metrics.ToArray();
-                SpaceFallback.SetAdvance(gm, data, fontMetrics, this.TextOptions, isVerticalLayout);
-                if (isVerticalLayout)
-                {
-                    this.glyphs.Add(new(offset, new(data, true) { Bounds = new(0, 0, 0, gm[0].AdvanceHeight) }, font.Size, gm));
-                }
-                else
-                {
-                    this.glyphs.Add(new(offset, new(data, true) { Bounds = new(0, 0, gm[0].AdvanceWidth, 0) }, font.Size, gm));
-                }
+                SpaceFallback.SetAdvance(gm, data, fontMetrics, this.TextOptions, data.IsInUprightRun);
+                this.glyphs.Add(new(offset, new(data, true) { Bounds = GetAdvanceBounds(gm, data.IsInUprightRun) }, font.Size, gm));
             }
         }
 

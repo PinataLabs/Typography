@@ -130,9 +130,7 @@ internal sealed class KerningTable : Table
         // HarfBuzz does not kern vertical text with this table. In vertical mixed text a run of rotated glyphs is
         // horizontal text, which HarfBuzz shapes apart from the upright glyphs around it, so a pair kerns only when
         // both of its glyphs are rotated.
-        LayoutMode layoutMode = collection.TextOptions.LayoutMode;
-        if (AdvancedTypographicUtils.IsVerticalGlyph(leftData.CodePoint, layoutMode, leftData.HasVerticalForm)
-            || AdvancedTypographicUtils.IsVerticalGlyph(rightData.CodePoint, layoutMode, rightData.HasVerticalForm))
+        if (leftData.IsInUprightRun || rightData.IsInUprightRun)
         {
             return false;
         }
