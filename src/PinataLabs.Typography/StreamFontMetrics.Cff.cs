@@ -160,6 +160,6 @@ internal partial class StreamFontMetrics
             textDecorations,
             glyphType,
             color,
-            tables.Vorg?.GetOriginY(glyphId));
+            tables.Vorg?.GetOriginY(glyphId) ?? (vtmx is null ? this.GetCentredVerticalOriginY(bounds) : null));
     }
 }
