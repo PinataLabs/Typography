@@ -42,11 +42,19 @@ internal interface IGlyphShapingCollection
     int NestingLevel { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether a nested lookup of the script run would have gone past
-    /// <see cref="AdvancedTypographicUtils.MaxNestingLevel"/>. HarfBuzz then puts the buffer in error and applies no
-    /// further lookup to it, nested or not. Setting the run clears it.
+    /// Gets or sets how many more nested lookups of context lookups the run may apply. HarfBuzz gives each buffer the
+    /// same budget, which <see cref="AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount"/> gives for the
+    /// length of the run, so a font whose lookups name each other many times shapes in bounded time. Setting the run
+    /// resets it.
     /// </summary>
-    bool NestingLimitReached { get; set; }
+    int OperationsLeft { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a nested lookup of the script run would have gone past
+    /// <see cref="AdvancedTypographicUtils.MaxNestingLevel"/>, or past <see cref="OperationsLeft"/>. HarfBuzz then puts
+    /// the buffer in error and applies no further lookup to it, nested or not. Setting the run clears it.
+    /// </summary>
+    bool ShapingFailed { get; set; }
 
     /// <summary>
     /// Gets a value indicating whether each glyph has the orientation of its grapheme cluster,

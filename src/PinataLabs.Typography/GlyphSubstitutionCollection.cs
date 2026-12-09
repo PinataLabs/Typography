@@ -65,7 +65,10 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     public int NestingLevel { get; set; }
 
     /// <inheritdoc />
-    public bool NestingLimitReached { get; set; }
+    public int OperationsLeft { get; set; } = AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount(0);
+
+    /// <inheritdoc />
+    public bool ShapingFailed { get; set; }
 
     /// <inheritdoc />
     public bool AreRunOrientationsResolved { get; private set; }
@@ -123,7 +126,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         this.runStart = start;
         this.glyphsAfterRun = this.glyphs.Count - start - count;
         this.NestingLevel = 0;
-        this.NestingLimitReached = false;
+        this.OperationsLeft = AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount(count);
+        this.ShapingFailed = false;
     }
 
     /// <summary>

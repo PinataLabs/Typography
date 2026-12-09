@@ -59,6 +59,9 @@ internal static class SeedCorpus
 
         // GSUB and GPOS context lookups that name themselves (issue #205).
         "NestingLimit.ttf",
+
+        // GSUB and GPOS chains of context lookups that each name the next one twice (issue #209).
+        "OperationBudget.ttf",
     ];
 
     private static readonly string[] BareCffFiles =

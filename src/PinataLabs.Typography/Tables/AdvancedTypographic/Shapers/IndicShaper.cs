@@ -872,8 +872,6 @@ internal sealed class IndicShaper : DefaultShaper
 
         // Set max constraints to prevent OutOfMemoryException or infinite loops from attacks.
         int maxCount = AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(collection.Count);
-        int maxOperationsCount = AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount(collection.Count);
-        int currentOperations = 0;
 
         fontMetrics.GetGSubTable().ApplyFeatures(
             fontMetrics,
@@ -885,9 +883,7 @@ internal sealed class IndicShaper : DefaultShaper
             this.ScriptClass,
             index,
             ref count,
-            maxCount,
-            maxOperationsCount,
-            ref currentOperations);
+            maxCount);
 
         return collection.Count != initialCount;
     }

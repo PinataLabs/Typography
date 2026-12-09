@@ -133,11 +133,6 @@ internal class GPosTable : Table
 
     public bool TryUpdatePositions(FontMetrics fontMetrics, GlyphPositioningCollection collection)
     {
-        // Set max constraints to prevent infinite loops from attacks.
-        int maxOperationsCount = AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount(collection.Count);
-        int currentOperations = 0;
-        bool maxOperationsReached = false;
-
         bool updated = false;
         ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
         while (runs.MoveNext())
@@ -185,7 +180,7 @@ internal class GPosTable : Table
             {
                 // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
                 collection.SetRun(index, count);
-                collection.NestingLimitReached = SubstitutionReachedNestingLimit(fontMetrics, collection, index, count);
+                collection.ShapingFailed = SubstitutionFailed(fontMetrics, collection, index, count);
                 SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
                 foreach ((ushort lookupIndex, LookupFeatures lookupFeatures) in lookups)
                 {
@@ -194,14 +189,8 @@ internal class GPosTable : Table
 
                     while (iterator.Index < index + count)
                     {
-                        if (currentOperations++ >= maxOperationsCount)
-                        {
-                            maxOperationsReached = true;
-                            goto EndLookups;
-                        }
-
-                        // As in HarfBuzz, no lookup applies to the run after a nested lookup reached the limit.
-                        if (collection.NestingLimitReached)
+                        // As in HarfBuzz, no lookup applies to the run after a nested lookup reached a limit.
+                        if (collection.ShapingFailed)
                         {
                             goto EndLookups;
                         }
@@ -231,11 +220,6 @@ internal class GPosTable : Table
             }
 
             UpdatePositions(fontMetrics, collection, index, count);
-
-            if (maxOperationsReached)
-            {
-                return updated;
-            }
         }
 
         return updated;
@@ -408,13 +392,13 @@ internal class GPosTable : Table
         }
     }
 
-    // As in HarfBuzz, whose buffer stays in error after GSUB went past the nesting limit, GPOS applies no lookup to the
-    // run. Only the glyphs of the font count, since each font substitutes its own glyphs.
-    private static bool SubstitutionReachedNestingLimit(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index, int count)
+    // As in HarfBuzz, whose buffer stays in error after GSUB went past the nesting limit or the operation budget, GPOS
+    // applies no lookup to the run. Only the glyphs of the font count, since each font substitutes its own glyphs.
+    private static bool SubstitutionFailed(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index, int count)
     {
         for (int i = index; i < index + count; i++)
         {
-            if (collection.ShouldProcess(fontMetrics, i) && collection[i].SubstitutionReachedNestingLimit)
+            if (collection.ShouldProcess(fontMetrics, i) && collection[i].SubstitutionFailed)
             {
                 return true;
             }

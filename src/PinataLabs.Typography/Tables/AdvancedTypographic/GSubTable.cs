@@ -133,8 +133,6 @@ internal class GSubTable : Table
     {
         // Set max constraints to prevent OutOfMemoryException or infinite loops from attacks.
         int maxCount = AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(collection.Count);
-        int maxOperationsCount = AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount(collection.Count);
-        int currentOperations = 0;
 
         // Shapers must query the font that is actually being shaped, not the font of the text run.
         collection.FontMetrics = fontMetrics;
@@ -182,19 +180,17 @@ internal class GSubTable : Table
                     script,
                     index,
                     ref count,
-                    maxCount,
-                    maxOperationsCount,
-                    ref currentOperations);
+                    maxCount);
 
                 stage.PostProcessFeatures(collection, index, runs.Count);
             }
 
             // GPOS reads it when it positions the glyphs of the run.
-            if (collection.NestingLimitReached)
+            if (collection.ShapingFailed)
             {
                 for (int g = collection.RunStart; g < collection.RunEnd; g++)
                 {
-                    collection[g].SubstitutionReachedNestingLimit = true;
+                    collection[g].SubstitutionFailed = true;
                 }
             }
 
@@ -261,8 +257,7 @@ internal class GSubTable : Table
 
             SkippingGlyphIterator iterator = new(fontMetrics, probe, 0, default);
             int probeCount = 1;
-            int operations = 0;
-            this.ApplyFeatures(fontMetrics, probe, ref iterator, vertOnly, disabledFeatures, false, script, 0, ref probeCount, AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(1), AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount(1), ref operations);
+            this.ApplyFeatures(fontMetrics, probe, ref iterator, vertOnly, disabledFeatures, false, script, 0, ref probeCount, AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(1));
             data.HasVerticalForm = probe[0].GlyphId != data.GlyphId;
         }
     }
@@ -283,9 +278,7 @@ internal class GSubTable : Table
         ScriptClass current,
         int index,
         ref int count,
-        int maxCount,
-        int maxOperationsCount,
-        ref int currentOperations)
+        int maxCount)
     {
         features = LookupFeatures.WithoutDisabled(features, disabledFeatures);
         if (!LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, features, current, collection.TextOptions.Language, withRequiredFeature, positioning: false, out List<(ushort Index, LookupFeatures Features)>? lookups))
@@ -303,7 +296,7 @@ internal class GSubTable : Table
                 iterator.Reset(index + count, lookupTable.LookupFlags);
                 while (iterator.Increment(-1) >= index)
                 {
-                    if (currentOperations++ >= maxOperationsCount || collection.NestingLimitReached)
+                    if (collection.ShapingFailed)
                     {
                         return;
                     }
@@ -320,7 +313,7 @@ internal class GSubTable : Table
             iterator.Start(index, lookupTable.LookupFlags);
             while (iterator.Index < index + count)
             {
-                if (collection.Count >= maxCount || currentOperations++ >= maxOperationsCount || collection.NestingLimitReached)
+                if (collection.Count >= maxCount || collection.ShapingFailed)
                 {
                     return;
                 }

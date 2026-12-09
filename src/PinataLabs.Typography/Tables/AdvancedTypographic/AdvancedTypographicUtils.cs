@@ -21,8 +21,10 @@ internal static class AdvancedTypographicUtils
     public const int MaxNestingLevel = 64;
     private const int MaxLengthFactor = 64;
     private const int MaxLengthMinimum = 16384;
-    private const int MaxOperationsFactor = 1024;
-    private const int MaxOperationsMinimum = 16384;
+
+    // HB_BUFFER_MAX_OPS_FACTOR and HB_BUFFER_MAX_OPS_MIN of hb-limits.hh: how many nested lookups a run may apply.
+    private const int MaxOperationsFactor = 4096;
+    private const int MaxOperationsMinimum = 65536;
     private const int MaxShapingCharsLength = 0x3FFFFFFF; // Half int max.
 
     /// <summary>
@@ -64,8 +66,8 @@ internal static class AdvancedTypographicUtils
     /// <summary>
     /// Applies the nested lookups of a context rule at the input glyphs that it matched, as HarfBuzz does in apply_lookup.
     /// A record whose sequence index is past the input, or past the run, is skipped. A nested lookup that adds or removes
-    /// glyphs moves the input glyphs after it. As in HarfBuzz, no record applies past <see cref="MaxNestingLevel"/>, or
-    /// after a nested lookup reached it.
+    /// glyphs moves the input glyphs after it. As in HarfBuzz, no record applies past <see cref="MaxNestingLevel"/> or
+    /// the operation budget of the run, or after a nested lookup reached either.
     /// </summary>
     /// <param name="fontMetrics">The font.</param>
     /// <param name="table">The GSUB table.</param>
@@ -156,7 +158,8 @@ internal static class AdvancedTypographicUtils
     /// <summary>
     /// Applies the nested lookups of a context rule at the input glyphs that it matched, as HarfBuzz does. A record
     /// whose sequence index is past the input is skipped. Positioning neither adds nor removes glyphs. As in HarfBuzz,
-    /// no record applies past <see cref="MaxNestingLevel"/>, or after a nested lookup reached it.
+    /// no record applies past <see cref="MaxNestingLevel"/> or the operation budget of the run, or after a nested lookup
+    /// reached either.
     /// </summary>
     /// <param name="fontMetrics">The font.</param>
     /// <param name="table">The GPOS table.</param>
@@ -193,20 +196,23 @@ internal static class AdvancedTypographicUtils
         }
     }
 
-    // As HarfBuzz does in recurse: a nested lookup past the limit puts the run in error, and no lookup applies after it.
+    // As HarfBuzz does in recurse: a nested lookup past the nesting limit puts the run in error, and no lookup applies
+    // after it. Each nested lookup takes one operation. HarfBuzz applies none once the budget is spent, and puts the
+    // buffer in error at its next buffer operation that takes one, which here is at once.
     private static bool TryEnterNestedLookup(IGlyphShapingCollection collection)
     {
-        if (collection.NestingLimitReached)
+        if (collection.ShapingFailed)
         {
             return false;
         }
 
-        if (collection.NestingLevel == MaxNestingLevel)
+        if (collection.NestingLevel == MaxNestingLevel || collection.OperationsLeft == 0)
         {
-            collection.NestingLimitReached = true;
+            collection.ShapingFailed = true;
             return false;
         }
 
+        collection.OperationsLeft--;
         collection.NestingLevel++;
         return true;
     }

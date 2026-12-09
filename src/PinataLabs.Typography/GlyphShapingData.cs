@@ -58,7 +58,7 @@ internal class GlyphShapingData
         this.IsUnhiddenJoiner = data.IsUnhiddenJoiner;
         this.HasVerticalForm = data.HasVerticalForm;
         this.IsInUprightRun = data.IsInUprightRun;
-        this.SubstitutionReachedNestingLimit = data.SubstitutionReachedNestingLimit;
+        this.SubstitutionFailed = data.SubstitutionFailed;
         this.SpaceFallback = data.SpaceFallback;
         this.JamoFeature = data.JamoFeature;
         if (data.UniversalShapingEngineInfo != null)
@@ -294,10 +294,10 @@ internal class GlyphShapingData
 
     /// <summary>
     /// Gets or sets a value indicating whether a nested GSUB lookup of the glyph's script run would have gone past
-    /// <see cref="AdvancedTypographicUtils.MaxNestingLevel"/>. HarfBuzz keeps the buffer in error, so no GPOS lookup
-    /// applies to the run either.
+    /// <see cref="AdvancedTypographicUtils.MaxNestingLevel"/>, or past the operation budget of the run. HarfBuzz keeps
+    /// the buffer in error, so no GPOS lookup applies to the run either.
     /// </summary>
-    public bool SubstitutionReachedNestingLimit { get; set; }
+    public bool SubstitutionFailed { get; set; }
 
     /// <summary>
     /// Gets or sets the space that this glyph of U+0020 stands for, when the font lacks that space.
