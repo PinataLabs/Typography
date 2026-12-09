@@ -88,7 +88,7 @@ internal ref struct GlyphNormalizer
         while (index < this.collection.Count)
         {
             this.runStart = index;
-            this.runEnd = GetScriptRunEnd(this.collection, index, out ScriptClass script);
+            this.runEnd = ShapingRunEnumerator.GetScriptRunEnd(this.collection, index, out ScriptClass script);
             Tag scriptTag = this.fontMetrics.GetGSubTable().GetScriptTag(script);
             this.profile = ShaperFactory.GetNormalizationProfile(script, scriptTag);
             this.composesPresentationForms = this.profile.ComposesPresentationForms && !this.fontMetrics.HasMarkPositioning(script, this.collection.TextOptions);
@@ -531,37 +531,6 @@ internal ref struct GlyphNormalizer
             start++;
         }
     }
-
-    /// <summary>
-    /// Gets the end of the run of glyphs that GSUB shapes with one shaper. Characters of no script of their own
-    /// join the script before or after them. A mark stays with its base, whatever its script.
-    /// </summary>
-    private static int GetScriptRunEnd(GlyphSubstitutionCollection collection, int start, out ScriptClass script)
-    {
-        script = collection.TextOptions.GetScriptClass(collection[start].CodePoint);
-        int end = start + 1;
-        while (end < collection.Count)
-        {
-            CodePoint codePoint = collection[end].CodePoint;
-            ScriptClass next = collection.TextOptions.GetScriptClass(codePoint);
-            if (next != script && HasOwnScript(script) && HasOwnScript(next) && !CodePoint.IsMark(codePoint))
-            {
-                break;
-            }
-
-            if (!HasOwnScript(script))
-            {
-                script = next;
-            }
-
-            end++;
-        }
-
-        return end;
-    }
-
-    private static bool HasOwnScript(ScriptClass script)
-        => script is not ScriptClass.Common and not ScriptClass.Unknown and not ScriptClass.Inherited;
 
     private static bool IsMarkOrNonStarter(CodePoint codePoint)
         => CodePoint.IsMark(codePoint) || MarkOrder(codePoint) != 0;
