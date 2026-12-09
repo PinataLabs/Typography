@@ -61,6 +61,21 @@ on the two of d_c.
 * d, acute, c: the acute follows d, which gives one component, so it goes on the first.
 * a, b, c, acute: the acute after the ligature goes on the last component.
 
+LigaturePropertiesBits.ttf tests the widths of the fields that HarfBuzz keeps the ligature properties in: three bits for
+the ligature id, which takes the values 1 to 7 in turn (_hb_allocate_lig_id), and four bits for the component of a mark
+or of a glyph of a multiple substitution (_hb_glyph_info_set_lig_props_for_mark). The font ligates a and b into a_b, then
+each pair of e into e_e, then, skipping marks, c and d into c_d, which it then deletes. It ligates eighteen f, skipping
+marks, into f18, and substitutes x by the eighteen glyphs g01 to g18. Mark-to-ligature has an anchor at x 100 and 700 on
+the two components of a_b, and at x 100 times n on component n of f18. Mark-to-base has an anchor on g01 only.
+
+* a, b, c, acute, d and twelve e: c_d is the eighth ligature, so it takes the id of a_b. The acute keeps that id when
+  c_d is deleted, and goes on the first component of a_b, as it has component 1. With ten e, c_d is the seventh ligature,
+  and the acute goes on the last component.
+* sixteen f, acute, two f: the acute is on component 16, which is 0 in four bits, so it goes on the last component.
+  Seventeen f, acute, f: component 17 is 1 in four bits, so the acute goes on the first.
+* x, acute: g17 has component 16, which is 0 in four bits, so the acute takes it for the glyph that it attaches to
+  (MarkBasePosFormat1). g17 is not in the coverage, so the acute does not attach.
+
 LigaturePropertiesCircle.ttf has no GDEF table and no GPOS table. It has U+25CC and a sign of the Indic, Khmer,
 Myanmar and universal shapers: Devanagari i and u, Khmer U+17BB, Myanmar U+102D and Balinese U+1B36. Each sign alone is
 a broken cluster, so the shaper inserts a dotted circle. HarfBuzz inserts it after it gives each glyph its class, and
@@ -211,6 +226,30 @@ COMPONENTS_TEXTS = ["é̀f", "éf̀", "zxy", "à"]
 COMPONENTS_FALLBACK_FONT = "LigaturePropertiesComponentsFallback.ttf"
 COMPONENTS_FALLBACK_TEXTS = ["é̀f", "éf̀", "à", "f" * 16 + "̀"]
 
+BITS_FONT = "LigaturePropertiesBits.ttf"
+BITS_CODE_POINTS = [0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x78, 0x0301]
+BITS_GLYPHS = " ".join("g%02d" % i for i in range(1, 19))
+BITS_EXTRA_GLYPHS = ["a_b", "c_d", "e_e", "f18"] + BITS_GLYPHS.split()
+BITS_FEATURES = """
+languagesystem DFLT dflt; languagesystem latn dflt;
+markClass [u0301] <anchor 0 0> @Accent;
+lookup First { sub u0061 u0062 by a_b; } First;
+lookup Fill { sub u0065 u0065 by e_e; } Fill;
+lookup Last { lookupflag IgnoreMarks; sub u0063 u0064 by c_d; } Last;
+lookup Delete { sub c_d by NULL; } Delete;
+lookup Eighteen { lookupflag IgnoreMarks; sub F18 by f18; } Eighteen;
+lookup Split { sub u0078 by G18; } Split;
+feature liga { lookup First; lookup Fill; lookup Last; lookup Delete; lookup Eighteen; lookup Split; } liga;
+feature mark {
+    pos base g01 <anchor 300 500> mark @Accent;
+    pos ligature a_b <anchor 100 500> mark @Accent ligComponent <anchor 700 500> mark @Accent;
+    pos ligature f18 ANCHORS;
+} mark;
+table GDEF { GlyphClassDef [u0061 u0062 u0063 u0064 u0065 u0066 u0078 G18], [a_b c_d e_e f18], [u0301], ; } GDEF;
+""".replace("F18", " ".join(["u0066"] * 18)).replace("G18", BITS_GLYPHS).replace(
+    "ANCHORS", " ligComponent ".join("<anchor %d 500> mark @Accent" % (100 * i) for i in range(1, 19)))
+BITS_TEXTS = ["abćd" + "ee" * 6, "abćd" + "ee" * 5, "f" * 16 + "́ff", "f" * 17 + "́f", "x́"]
+
 CIRCLE_FONT = "LigaturePropertiesCircle.ttf"
 CIRCLE_GDEF_FONT = "LigaturePropertiesCircleGdef.ttf"
 CIRCLE_CODE_POINTS = [0x0915, 0x093F, 0x0941, 0x1780, 0x17BB, 0x1000, 0x102D, 0x1B13, 0x1B36, 0x25CC]
@@ -252,6 +291,7 @@ def main():
              EXTRA_GLYPHS_WITHOUT_GLYPH_CLASSES, True, TEXTS_WITHOUT_GLYPH_CLASSES),
             (INDIC_FONT, INDIC_CODE_POINTS, INDIC_FEATURES, INDIC_EXTRA_GLYPHS, False, INDIC_TEXTS),
             (NESTED_FONT, NESTED_CODE_POINTS, NESTED_FEATURES, NESTED_EXTRA_GLYPHS, False, NESTED_TEXTS),
+            (BITS_FONT, BITS_CODE_POINTS, BITS_FEATURES, BITS_EXTRA_GLYPHS, False, BITS_TEXTS),
             (CIRCLE_FONT, CIRCLE_CODE_POINTS, CIRCLE_FEATURES, CIRCLE_EXTRA_GLYPHS, True, CIRCLE_TEXTS),
             (CIRCLE_GDEF_FONT, CIRCLE_CODE_POINTS, CIRCLE_FEATURES + CIRCLE_GDEF, CIRCLE_EXTRA_GLYPHS, False,
              CIRCLE_TEXTS)]:
