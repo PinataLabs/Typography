@@ -16,9 +16,9 @@ public class StateMachineTests
 {
     private static readonly Dictionary<string, StateMachine> ShapingMachines = new()
     {
-        ["indic"] = new(IndicShapingData.StateTable, IndicShapingData.AcceptingStates, IndicShapingData.Tags),
-        ["khmer"] = new(KhmerShapingData.StateTable, KhmerShapingData.AcceptingStates, KhmerShapingData.Tags),
-        ["use"] = new(UniversalShapingData.StateTable, UniversalShapingData.AcceptingStates, UniversalShapingData.Tags),
+        ["indic"] = StateMachine.FromDeflated(IndicShapingData.DeflatedStateMachine),
+        ["khmer"] = StateMachine.FromDeflated(KhmerShapingData.DeflatedStateMachine),
+        ["use"] = StateMachine.FromDeflated(UniversalShapingData.DeflatedStateMachine),
     };
 
     public static IEnumerable<string> ShapingMachineNames => ShapingMachines.Keys;
