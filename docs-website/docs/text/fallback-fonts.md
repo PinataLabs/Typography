@@ -59,7 +59,11 @@ fallback font can draw a grapheme cluster without a glyph for them.
 
 The font of the run keeps a grapheme cluster that one of its ligatures joins to a grapheme cluster
 that it draws whole. The missing characters of that grapheme cluster follow the rule of the next
-section.
+section. So a missing accent does not change how the letters around it are drawn. For example, if
+the font of the run ligates `a` and `b` and lacks the acute, `áb` keeps the ligature, and the acute
+of the fallback font goes on its `a` part. A browser shapes each font run alone, so it breaks the
+ligature there. For a ligature that a script requires, such as the Arabic lam-alef, a broken
+ligature is a wrong letter form.
 
 ## When no font has the whole grapheme cluster
 

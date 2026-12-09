@@ -101,18 +101,22 @@ public class VerticalGlyphFormTests
         await Assert.That(id).IsEqualTo(expected.GlyphKeys.Single().GlyphId);
     }
 
+    // HarfBuzz 15.0.0 puts half the advance width of an upright glyph on the middle of the column. Each case has the
+    // middle of the ink from there in font units, which HarfBuzz gives as x_offset + x_bearing + width / 2. The vertical
+    // form of the ideographic comma is in the upper right of its em, so it is not near the middle (issue #222).
     [Test]
-    [Arguments("あ", LayoutMode.VerticalRightLeft)]
-    [Arguments("ー", LayoutMode.VerticalRightLeft)]
-    [Arguments("日", LayoutMode.VerticalRightLeft)]
-    [Arguments("、", LayoutMode.VerticalRightLeft)]
-    [Arguments("ー", LayoutMode.VerticalLeftRight)]
-    [Arguments("あ", LayoutMode.VerticalMixedRightLeft)]
-    public async Task UprightGlyphsAreCentredInTheColumn(string text, LayoutMode mode)
+    [Arguments("あ", LayoutMode.VerticalRightLeft, 8F)]
+    [Arguments("ー", LayoutMode.VerticalRightLeft, -8F)]
+    [Arguments("日", LayoutMode.VerticalRightLeft, 4.5F)]
+    [Arguments("、", LayoutMode.VerticalRightLeft, 304F)]
+    [Arguments("ー", LayoutMode.VerticalLeftRight, -8F)]
+    [Arguments("あ", LayoutMode.VerticalMixedRightLeft, 8F)]
+    public async Task UprightGlyphsPutHalfTheirAdvanceWidthOnTheColumnCentre(string text, LayoutMode mode, float inkFromCentre)
     {
         const float originX = 100F;
+        const float size = 30F;
         FontFamily family = new FontCollection().Add(TestFonts.NotoSansKRRegular);
-        TextOptions options = new(family.CreateFont(30))
+        TextOptions options = new(family.CreateFont(size))
         {
             LayoutMode = mode,
             Origin = new System.Numerics.Vector2(originX, 10),
@@ -124,7 +128,8 @@ public class VerticalGlyphFormTests
         float inkCentre = (renderer.ControlPoints.Min(p => p.X) + renderer.ControlPoints.Max(p => p.X)) * .5F;
         float columnCentre = originX + (TextMeasurer.MeasureAdvance(text, options).Width * .5F);
 
-        await Assert.That(inkCentre).IsEqualTo(columnCentre).Within(1.5F);
+        // The font has 1000 units to the em.
+        await Assert.That(inkCentre - columnCentre).IsEqualTo(inkFromCentre * size / 1000F).Within(.01F);
     }
 
     [Test]

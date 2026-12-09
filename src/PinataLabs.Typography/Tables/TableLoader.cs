@@ -49,6 +49,7 @@ internal class TableLoader
         this.Register(PostTable.TableName, PostTable.Load);
         this.Register(Cff1Table.TableName, Cff1Table.Load);
         this.Register(Cff2Table.TableName, Cff2Table.Load);
+        this.Register(VerticalOriginTable.TableName, VerticalOriginTable.Load);
         this.Register(FvarTable.TableName, FvarTable.Load);
         this.Register(AvarTable.TableName, AvarTable.Load);
         this.Register(HvarTable.TableName, HvarTable.Load);

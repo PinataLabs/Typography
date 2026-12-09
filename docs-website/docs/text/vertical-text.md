@@ -64,6 +64,37 @@ The font must have vertical metrics (`vhea` and `vmtx` tables) for good results.
 Chinese, Japanese and Korean have them. For other fonts the library makes vertical metrics from the
 horizontal ones.
 
+## Where an upright glyph sits
+
+An upright glyph has a vertical origin, as in HarfBuzz. The library puts that point on the middle of
+the column, at the top of the advance height of the glyph:
+
+- Across the column, the origin is at half the advance width of the glyph. It is not the middle of
+  the outline. For example, the vertical form of the ideographic comma `、` stays in the upper right
+  of its column.
+- Along the column, the origin is the top side bearing (`vmtx`) above the top of the outline. A font
+  with CFF outlines and a `VORG` table gives the origin in that table, and the library uses it. In a
+  variable font, `VVAR` can change that origin for each instance, and the library applies the change.
+- A font without `vmtx` gives no origin. The library centres the outline between the ascender and
+  the descender, as HarfBuzz does.
+
+The library differs from HarfBuzz 15.0.0 in two cases, and follows the OpenType specification:
+
+- A font with CFF outlines, `vmtx` and no `VORG` table. The library uses the top side bearing.
+  HarfBuzz centres the outline.
+- A font with TrueType outlines and a `VORG` table. The library ignores the table. HarfBuzz uses it.
+
+## Marks of a font without GPOS
+
+A font with GPOS attaches a mark to its base, and the library follows the attachment in vertical
+text as HarfBuzz does. A font without GPOS has no attachment, so each mark stays at its own vertical
+origin on the middle of the column, with no advance. This differs from HarfBuzz 15.0.0, which places
+such a mark from the boxes of the glyphs (`hb-ot-shape-fallback`). In vertical text it takes the
+horizontal frame of the base without the half advance width of the base, and drops the vertical
+origin of the mark. The mark lands off the edge of the column and about 960 font units above its
+base for a font of 2000 units to the em. The library keeps the mark in the column. Horizontal text
+matches HarfBuzz.
+
 ## Render vertical text
 
 The `GlyphRendererParameters.LayoutMode` of each glyph tells you how it was placed:

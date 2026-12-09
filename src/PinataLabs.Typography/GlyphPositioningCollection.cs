@@ -139,19 +139,19 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="offset">The zero-based index within the input codepoint collection.</param>
     /// <param name="pointSize">The font size in PT units of the font containing this glyph.</param>
     /// <param name="isDecomposed">Whether the glyph is the result of a decomposition substitution.</param>
-    /// <param name="hasVerticalForm">Whether the glyph was resolved to a vertical form.</param>
+    /// <param name="isInUprightRun">Whether the glyph was shaped in a run of upright glyphs.</param>
     /// <param name="metrics">
     /// When this method returns, contains the glyph metrics associated with the specified offset,
     /// if the value is found; otherwise, the default value for the type of the metrics parameter.
     /// This parameter is passed uninitialized.
     /// </param>
     /// <returns>The metrics.</returns>
-    public bool TryGetGlyphMetricsAtOffset(int offset, out float pointSize, out bool isDecomposed, out bool hasVerticalForm, [NotNullWhen(true)] out IReadOnlyList<GlyphMetrics>? metrics)
+    public bool TryGetGlyphMetricsAtOffset(int offset, out float pointSize, out bool isDecomposed, out bool isInUprightRun, [NotNullWhen(true)] out IReadOnlyList<GlyphMetrics>? metrics)
     {
         List<GlyphMetrics> match = [];
         pointSize = 0;
         isDecomposed = false;
-        hasVerticalForm = false;
+        isInUprightRun = false;
         for (int i = 0; i < this.glyphs.Count; i++)
         {
             if (this.glyphs[i].Offset == offset)
@@ -161,7 +161,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 // A reordering can move a glyph that was not decomposed into the place of one that was, such as a
                 // sign before an inserted dotted circle. The glyphs at the offset still each take an advance.
                 isDecomposed |= glyph.Data.IsDecomposed;
-                hasVerticalForm |= glyph.Data.HasVerticalForm;
+                isInUprightRun |= glyph.Data.IsInUprightRun;
                 pointSize = glyph.PointSize;
                 match.AddRange(glyph.Metrics);
             }
@@ -234,7 +234,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
         this.glyphs.Clear();
         this.glyphs.AddRange(updated);
-        this.TakeRunOrientations(replacements);
+        this.TakeRunOrientations();
         return !this.glyphs.Exists(IsUnresolved);
     }
 
@@ -252,7 +252,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <returns>The glyphs that replace each glyph, by index. An empty array removes the glyph.</returns>
     private Dictionary<int, GlyphPositioningData[]> ReplaceClusters(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
     {
-        int[] spans = GetJoinedSpans(this, collection);
+        int[] spans = this.GetJoinedSpans(collection);
         HashSet<int> unresolved = this.GetUnresolvedGraphemes(null);
         HashSet<int> missingOffsets = [];
         Dictionary<int, GlyphPositioningData> places = [];
@@ -332,51 +332,48 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
     /// <summary>
     /// Gives each grapheme cluster the span that it is in, as the index of the first grapheme cluster of the span. A
-    /// cluster of either collection joins the grapheme clusters of its glyphs, and those before the next cluster, which
-    /// have no glyph of their own when a ligature took their characters.
+    /// cluster of either collection joins the grapheme clusters of its glyphs. A grapheme cluster whose first character
+    /// has no glyph of its own in a collection joins the one before it, as a ligature took that character. The rest of
+    /// the grapheme cluster may still have glyphs there, as ZWNJ starts a cluster of its own.
     /// </summary>
-    private static int[] GetJoinedSpans(IGlyphShapingCollection glyphs, IGlyphShapingCollection fallback)
+    private int[] GetJoinedSpans(GlyphSubstitutionCollection fallback)
     {
-        int count = 0;
-        foreach (IGlyphShapingCollection collection in (ReadOnlySpan<IGlyphShapingCollection>)[glyphs, fallback])
-        {
-            for (int i = 0; i < collection.Count; i++)
-            {
-                count = Math.Max(count, collection[i].Grapheme + 1);
-            }
-        }
-
-        int[] spans = new int[count];
-        for (int i = 0; i < count; i++)
+        List<int> graphemeOffsets = fallback.GraphemeOffsets!;
+        int[] spans = new int[graphemeOffsets.Count];
+        for (int i = 0; i < spans.Length; i++)
         {
             spans[i] = i;
         }
 
-        foreach (IGlyphShapingCollection collection in (ReadOnlySpan<IGlyphShapingCollection>)[glyphs, fallback])
+        foreach (IGlyphShapingCollection collection in (ReadOnlySpan<IGlyphShapingCollection>)[this, fallback])
         {
-            SortedDictionary<int, (int First, int Last)> clusters = [];
+            Dictionary<int, (int First, int Last)> clusters = [];
+            HashSet<int> offsets = [];
             for (int i = 0; i < collection.Count; i++)
             {
                 GlyphShapingData data = collection[i];
+                offsets.Add(data.SourceOffset);
                 clusters[data.Cluster] = clusters.TryGetValue(data.Cluster, out (int First, int Last) range)
                     ? (Math.Min(range.First, data.Grapheme), Math.Max(range.Last, data.Grapheme))
                     : (data.Grapheme, data.Grapheme);
             }
 
-            int first = 0;
-            int last = -1;
-            foreach ((int First, int Last) range in clusters.Values)
+            foreach ((int first, int last) in clusters.Values)
             {
-                Join(spans, first, Math.Max(last, range.First - 1));
-                (first, last) = range;
+                Join(spans, first, last);
             }
 
-            // The last cluster has the rest of the text.
-            Join(spans, first, count - 1);
+            for (int i = 1; i < spans.Length; i++)
+            {
+                if (!offsets.Contains(graphemeOffsets[i]))
+                {
+                    Join(spans, i - 1, i);
+                }
+            }
         }
 
         // A grapheme cluster that follows a joined one is in the span of that one.
-        for (int i = 1; i < count; i++)
+        for (int i = 1; i < spans.Length; i++)
         {
             spans[i] = spans[spans[i]];
         }
@@ -464,23 +461,17 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         return replacements;
     }
 
-    // The orientation of a Tr glyph depends on whether its font has a vert form, so a mark that a fallback font draws can
-    // have another orientation than its base. A caller of HarfBuzz takes one orientation for each grapheme cluster, so
-    // each new glyph takes that of the first glyph of its grapheme cluster here.
-    private void TakeRunOrientations(Dictionary<int, GlyphPositioningData[]> replacements)
+    // The orientation of a Tr glyph depends on whether its font has a vert form, so a glyph that a fallback font draws can
+    // have another orientation than the rest of its grapheme cluster. A caller of HarfBuzz takes one orientation for each
+    // grapheme cluster, so each glyph takes that of the first glyph of its grapheme cluster here, a kept mark too when a
+    // fallback font replaced its base.
+    private void TakeRunOrientations()
     {
         Dictionary<int, bool> uprightRuns = [];
         foreach (GlyphPositioningData glyph in this.glyphs)
         {
             uprightRuns.TryAdd(glyph.Data.Grapheme, glyph.Data.IsInUprightRun);
-        }
-
-        foreach (GlyphPositioningData[] replacement in replacements.Values)
-        {
-            foreach (GlyphPositioningData glyph in replacement)
-            {
-                glyph.Data.IsInUprightRun = uprightRuns[glyph.Data.Grapheme];
-            }
+            glyph.Data.IsInUprightRun = uprightRuns[glyph.Data.Grapheme];
         }
     }
 
@@ -790,7 +781,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         // The glyph takes the change only when a metric of it does, so an update that moves none leaves it for the next.
         (int X, int Y)? change = null;
         ushort glyphId = data.GlyphId;
-        LayoutMode layoutMode = this.TextOptions.LayoutMode;
         foreach (GlyphMetrics m in this.glyphs[index].Metrics)
         {
             if (m.GlyphId == glyphId && fontMetrics == m.FontMetrics)
@@ -802,10 +792,10 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 }
 
                 // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps
-                // the advance of the font, which the bounds do not hold.
+                // the advance of the font, which the bounds do not hold. A mark has the orientation of its base.
                 if (isDirtyWH)
                 {
-                    if (AdvancedTypographicUtils.IsVerticalGlyph(m.CodePoint, layoutMode, data.HasVerticalForm))
+                    if (data.IsInUprightRun)
                     {
                         m.SetAdvanceHeight(data.Bounds.Height);
                     }

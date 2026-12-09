@@ -16,6 +16,7 @@ namespace PinataLabs.Typography;
 public abstract class GlyphMetrics
 {
     private static readonly Vector2 YInverter = new(1, -1);
+    private readonly float verticalOriginY;
 
     internal GlyphMetrics(
         StreamFontMetrics font,
@@ -30,7 +31,8 @@ public abstract class GlyphMetrics
         TextAttributes textAttributes,
         TextDecorations textDecorations,
         GlyphType glyphType = GlyphType.Standard,
-        GlyphColor? glyphColor = null)
+        GlyphColor? glyphColor = null,
+        short? verticalOriginY = null)
     {
         this.FontMetrics = font;
         this.GlyphId = glyphId;
@@ -45,6 +47,7 @@ public abstract class GlyphMetrics
         this.FontAdvanceHeight = advanceHeight;
         this.LeftSideBearing = leftSideBearing;
         this.TopSideBearing = topSideBearing;
+        this.verticalOriginY = verticalOriginY ?? (bounds.Max.Y + topSideBearing);
         this.TextAttributes = textAttributes;
         this.TextDecorations = textDecorations;
         this.GlyphType = glyphType;
@@ -85,6 +88,7 @@ public abstract class GlyphMetrics
         this.FontAdvanceHeight = source.FontAdvanceHeight;
         this.LeftSideBearing = source.LeftSideBearing;
         this.TopSideBearing = source.TopSideBearing;
+        this.verticalOriginY = source.verticalOriginY;
         this.TextAttributes = textRun.TextAttributes;
         this.TextDecorations = textRun.TextDecorations;
         this.GlyphType = source.GlyphType;
@@ -120,6 +124,15 @@ public abstract class GlyphMetrics
     /// Gets the advance width that the font gives the glyph, before positioning in a layout, expressed in font units.
     /// </summary>
     internal ushort FontAdvanceWidth { get; }
+
+    /// <summary>
+    /// Gets the vertical origin of the glyph, in font units from its horizontal origin: the point that an upright glyph
+    /// puts on the middle of its column, at the top of its advance height. As in HarfBuzz, it is half the advance width
+    /// that the font gives, in whole units, and the origin of the 'VORG' table with the delta of 'VVAR', or else the top
+    /// side bearing above the box. A font without 'vmtx' or 'VORG' has the box centred between the ascender and the
+    /// descender.
+    /// </summary>
+    internal Vector2 VerticalOrigin => new(this.FontAdvanceWidth / 2, this.verticalOriginY);
 
     /// <summary>
     /// Gets the advance height that the font gives the glyph, before positioning in a layout, expressed in font units.
