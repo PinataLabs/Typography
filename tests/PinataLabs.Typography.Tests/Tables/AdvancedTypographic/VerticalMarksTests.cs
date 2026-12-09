@@ -97,10 +97,11 @@ public class VerticalMarksTests
         List<string> different = [];
         foreach (JsonElement[] row in rows)
         {
-            // The layout scales font units by size / (72 * UnitsPerEm), so at this size it keeps them unscaled.
             FontVariation[] variations = row.Length > 4
                 ? [.. row[4].EnumerateObject().Select(axis => new FontVariation(Tag.Parse(axis.Name), axis.Value.GetSingle()))]
                 : [];
+
+            // The layout scales font units by size / (72 * UnitsPerEm), so at this size it keeps them unscaled.
             Font font = family.CreateFont(72 * 2000, default, variations);
             string text = row[1].GetString()!;
             string direction = row[2].GetString()!;

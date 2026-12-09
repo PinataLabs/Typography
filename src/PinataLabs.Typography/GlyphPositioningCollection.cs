@@ -798,7 +798,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 }
 
                 // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps
-                // the advance of the font, which the bounds do not hold. A mark is along the line of its base.
+                // the advance of the font, which the bounds do not hold. A mark has the orientation of its base.
                 if (isDirtyWH)
                 {
                     if (data.IsInUprightRun)
