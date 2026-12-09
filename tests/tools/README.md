@@ -851,7 +851,9 @@ of one glyph is a single substitution, which keeps the component and the class; 
 gives its glyphs the base class in a font without GDEF, so a lookup that ignores ligatures changes them, and keeps the
 general category Lo of the ligature, so fallback mark positioning takes them for no marks; and in Devanagari, a reph
 ligated from a glyph of a one-glyph sequence substitution moves after the base, and a pre-base-reordering consonant whose
-pref ligature does not form makes HarfBuzz find the base again. The script says what each text tests. The reference holds the glyph ID and the place of each glyph that HarfBuzz gives.
+pref ligature does not form makes HarfBuzz find the base again. `LigaturePropertiesBits.ttf` shows that HarfBuzz
+keeps the ligature id in three bits and the component in four, so an eighth ligature takes the id of the first, and a
+mark on component 16 or 17 goes on the component that the low four bits give. The script says what each text tests. The reference holds the glyph ID and the place of each glyph that HarfBuzz gives.
 
 `LigaturePropertiesTests` checks that the library puts the same glyphs in the same places.
 
@@ -860,6 +862,25 @@ repository root:
 
 ```
 python tests/tools/generate_ligature_properties_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+
+## COLR positioning reference
+
+`generate_colr_positioning_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/ColrPositioning.ttf` and writes
+`ColrPositioning.harfbuzz.json` next to it, for issue #199. The font has a COLR version 0 table that gives two color
+layers to A, V and the acute, and none to b. GPOS kerns A and V, and b and A, and attaches the acute to A and to b.
+HarfBuzz shapes the glyphs, not their layers, so the reference holds the layer glyph IDs of each color glyph and the
+glyph ID and the place of each glyph that HarfBuzz gives.
+
+`ColrPositioningTests` checks that the library puts each layer where HarfBuzz puts its glyph.
+
+To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
+repository root:
+
+```
+python tests/tools/generate_colr_positioning_reference.py
 ```
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.

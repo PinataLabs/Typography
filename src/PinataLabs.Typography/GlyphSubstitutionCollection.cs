@@ -30,6 +30,9 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     // the cluster of the first.
     private int regionalIndicators;
 
+    // The id that the next ligature takes.
+    private int nextLigatureId = 1;
+
     // Scratch space of ReplaceNormalized, kept so that normalizing a long text does not allocate for each cluster.
     private OffsetGlyphDataPair[] normalizedSources = [];
 
@@ -103,11 +106,6 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// Gets the characters of the text after the glyphs, nearest first.
     /// </summary>
     internal List<CodePoint> PostContext { get; } = [];
-
-    /// <summary>
-    /// Gets or sets the running id of any ligature glyphs contained withing this collection are a member of.
-    /// </summary>
-    public int LigatureId { get; set; } = 1;
 
     /// <inheritdoc />
     public GlyphShapingData this[int index]
@@ -493,6 +491,18 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     }
 
     /// <summary>
+    /// Gives a ligature its id. As in HarfBuzz, which keeps the id in three bits and skips 0 (_hb_allocate_lig_id), the ids
+    /// go from 1 to 7 and start again, so the eighth ligature takes the id of the first.
+    /// </summary>
+    /// <returns>The id.</returns>
+    public int AllocateLigatureId()
+    {
+        int id = this.nextLigatureId;
+        this.nextLigatureId = (id % 7) + 1;
+        return id;
+    }
+
+    /// <summary>
     /// Removes all elements from the collection.
     /// </summary>
     public void Clear()
@@ -500,7 +510,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         this.glyphs.Clear();
         this.AreRunOrientationsResolved = false;
         this.regionalIndicators = 0;
-        this.LigatureId = 1;
+        this.nextLigatureId = 1;
         this.SetRun(0, 0);
         this.PreContext.Clear();
         this.PostContext.Clear();

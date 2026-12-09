@@ -204,9 +204,10 @@ internal class GlyphShapingData
     public bool IsLigated { get; set; } = false;
 
     /// <summary>
-    /// Gets or sets the ligature component index of the glyph.
+    /// Gets or sets the ligature component index of the glyph. HarfBuzz keeps the component in four bits
+    /// (_hb_glyph_info_set_lig_props_for_mark), so the glyph keeps the low four bits, and component 16 becomes 0.
     /// </summary>
-    public int LigatureComponent { get; set; } = -1;
+    public int LigatureComponent { get; set => field = value < 0 ? value : value & 0x0F; } = -1;
 
     /// <summary>
     /// Gets or sets the number of components of the ligature that formed the glyph, as HarfBuzz counts them, which need

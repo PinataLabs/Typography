@@ -146,9 +146,9 @@ internal sealed class KerningTable : Table
         // place within its advance.
         int firstHalf = (int)kerning.X >> 1;
         short secondHalf = (short)((int)kerning.X - firstHalf);
-        collection.Advance(fontMetrics, first, collection[first].GlyphId, (short)firstHalf);
-        collection.Advance(fontMetrics, second, collection[second].GlyphId, secondHalf);
-        collection.Offset(fontMetrics, second, collection[second].GlyphId, secondHalf, 0);
+        collection.Advance(fontMetrics, first, (short)firstHalf);
+        collection.Advance(fontMetrics, second, secondHalf);
+        collection.Offset(fontMetrics, second, secondHalf, 0);
         advances[first - left] += firstHalf;
         advances[second - left] += secondHalf;
         offsets[second - left] += secondHalf;
@@ -192,7 +192,7 @@ internal sealed class KerningTable : Table
             if (dx != 0)
             {
                 offsets[i] += dx;
-                collection.Offset(fontMetrics, start + i, data.GlyphId, (short)dx, 0);
+                collection.Offset(fontMetrics, start + i, (short)dx, 0);
             }
         }
     }
