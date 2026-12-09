@@ -9,7 +9,8 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 /// <summary>
 /// Splits the glyphs of a collection into the runs that a caller of HarfBuzz shapes in a buffer each: runs of one script,
 /// one direction, in vertical mixed text one orientation, and, for positioning, one font. A character of the scripts
-/// Common, Inherited or Unknown joins the script before it, or the script after it at the start of the text. A caller
+/// Common, Inherited or Unknown joins the script before it, or the script after it at the start of the text. Han,
+/// Hiragana and Katakana are one script run in Japanese text, as <see cref="GetScriptRunEnd"/> says. A caller
 /// itemizes text by script first, so each piece of a script run keeps the script of the run, also a piece of digits that
 /// runs the other way or of characters that a fallback font draws.
 /// </summary>
@@ -30,6 +31,8 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 /// </remarks>
 internal struct ShapingRunEnumerator
 {
+    private static readonly Tag JapaneseLanguage = Tag.Parse("JAN ");
+
     private readonly IGlyphShapingCollection collection;
     private readonly GlyphPositioningCollection? fonts;
     private readonly bool splitsOrientations;
@@ -142,6 +145,14 @@ internal struct ShapingRunEnumerator
     /// joins the script before it, or the script after it at the start of the run. Any other character of another
     /// script ends the run, also a combining mark, as in a caller of HarfBuzz that itemizes text by script.
     /// </summary>
+    /// <remarks>
+    /// Han, Hiragana and Katakana are one run in Japanese text, so that a lookup of a Japanese font between a kanji and a
+    /// kana applies (issue #204). Text is Japanese when its language is Japanese, or when it has no language and the
+    /// paragraph of the character has Hiragana or Katakana. A paragraph ends after each character of bidi class B. A run
+    /// of Han and kana has the script Han, so a kanji takes the OpenType script <c>hani</c> whether or not a kana is next
+    /// to it. A run of Hiragana and Katakana has the script <see cref="ScriptClass.KatakanaOrHiragana"/>, which takes
+    /// <c>kana</c>, as each of the two does.
+    /// </remarks>
     /// <param name="collection">The glyphs.</param>
     /// <param name="start">The index of the first glyph of the run.</param>
     /// <param name="script">The script of the run.</param>
@@ -150,18 +161,35 @@ internal struct ShapingRunEnumerator
     {
         TextOptions options = collection.TextOptions;
         script = options.GetScriptClass(collection[start].CodePoint);
+
+        // The last character of the run that has a script of its own, once the run has one.
+        int last = start;
         int end = start + 1;
         while (end < collection.Count)
         {
             ScriptClass next = options.GetScriptClass(collection[end].CodePoint);
-            if (next != script && HasOwnScript(script) && HasOwnScript(next))
-            {
-                break;
-            }
-
             if (!HasOwnScript(script))
             {
                 script = next;
+                last = end;
+            }
+            else if (HasOwnScript(next))
+            {
+                if (IsJapanese(script) && IsJapanese(next))
+                {
+                    if (!AreInOneJapaneseRun(collection, script, last, next, end))
+                    {
+                        break;
+                    }
+
+                    script = JoinJapanese(script, next);
+                }
+                else if (next != script)
+                {
+                    break;
+                }
+
+                last = end;
             }
 
             end++;
@@ -172,4 +200,71 @@ internal struct ShapingRunEnumerator
 
     private static bool HasOwnScript(ScriptClass script)
         => script is not ScriptClass.Common and not ScriptClass.Unknown and not ScriptClass.Inherited;
+
+    private static bool IsJapanese(ScriptClass script)
+        => script is ScriptClass.Han or ScriptClass.Hiragana or ScriptClass.Katakana or ScriptClass.KatakanaOrHiragana;
+
+    private static bool IsKana(ScriptClass script)
+        => script is ScriptClass.Hiragana or ScriptClass.Katakana or ScriptClass.KatakanaOrHiragana;
+
+    private static ScriptClass JoinJapanese(ScriptClass script, ScriptClass next)
+    {
+        if (script == next)
+        {
+            return script;
+        }
+
+        return script == ScriptClass.Han || next == ScriptClass.Han ? ScriptClass.Han : ScriptClass.KatakanaOrHiragana;
+    }
+
+    // Whether the character at end, of Han or kana, continues the run of Han or kana whose last character is at last.
+    private static bool AreInOneJapaneseRun(IGlyphShapingCollection collection, ScriptClass script, int last, ScriptClass next, int end)
+    {
+        Tag? language = collection.TextOptions.Language;
+        if (language is not null)
+        {
+            return language == JapaneseLanguage || next == script;
+        }
+
+        // Two characters of one paragraph have one script, or one of them is kana and makes the paragraph Japanese.
+        int separator = last + 1;
+        while (separator < end && !IsParagraphSeparator(collection, separator))
+        {
+            separator++;
+        }
+
+        if (separator == end)
+        {
+            return true;
+        }
+
+        bool lastIsJapanese = IsInParagraphWithKana(collection, last);
+        bool nextIsJapanese = IsInParagraphWithKana(collection, end);
+        return lastIsJapanese ? nextIsJapanese : !nextIsJapanese && next == script;
+    }
+
+    private static bool IsInParagraphWithKana(IGlyphShapingCollection collection, int index)
+    {
+        TextOptions options = collection.TextOptions;
+        for (int i = index; i >= 0 && (i == index || !IsParagraphSeparator(collection, i)); i--)
+        {
+            if (IsKana(options.GetScriptClass(collection[i].CodePoint)))
+            {
+                return true;
+            }
+        }
+
+        for (int i = index + 1; i < collection.Count && !IsParagraphSeparator(collection, i - 1); i++)
+        {
+            if (IsKana(options.GetScriptClass(collection[i].CodePoint)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsParagraphSeparator(IGlyphShapingCollection collection, int index)
+        => CodePoint.GetBidiClass(collection[index].CodePoint).CharacterType == BidiCharacterType.ParagraphSeparator;
 }
