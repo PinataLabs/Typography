@@ -12,6 +12,7 @@
     ["LigatureOverMissingMarkOfWholeFallback","a\u0301b",2,[[9,0,0],[6,300,200],[2,600,0]],["FontFallbackClusterLigature.ttf","FontFallbackClusterLigatureFallback.ttf"],"ltr"],
     ["LigatureBeforeZwnj","ab\u200c\u0301",2,[[1,0,0],[8,600,0],[7,1200,0],[6,900,200]],["FontFallbackClusterLigature.ttf","FontFallbackClusterLigatureFallback.ttf"],"ltr"],
     ["LigatureBeforeZwnjAlone","ab\u200c",2,[[5,0,0],[4,600,0]],["FontFallbackClusterLigature.ttf","FontFallbackClusterLigatureFallback.ttf"],"ltr"],
-    ["UprightMarkOnFallbackBase","\u30fc\u0302",1,[[24724,-500,-880],[3,0,-1100]],["VerticalMarks.ttf","NotoSansKR-Regular.otf"],"ttb"]
+    ["UprightMarkOnFallbackBase","\u30fc\u0302",1,[[24724,-500,-880],[3,0,-1100]],["VerticalMarks.ttf","NotoSansKR-Regular.otf"],"ttb"],
+    ["UprightAdvanceOnFallbackBase","\u30fc\u0303\u0303",1,[[24724,-500,-880],[5,-200,-1400],[5,-200,-2100]],["VerticalMarksUprightClusters.ttf","NotoSansKR-Regular.otf"],"ttb"]
   ]
 }
