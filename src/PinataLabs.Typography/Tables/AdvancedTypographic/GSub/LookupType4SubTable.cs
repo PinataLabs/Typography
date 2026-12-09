@@ -200,7 +200,7 @@ internal sealed class LookupType4Format1SubTable : LookupSubTable
 
             bool isLigature = !isBaseLigature && !isMarkLigature;
 
-            int ligatureId = isLigature ? collection.LigatureId++ : isMarkLigature ? data.LigatureId : 0;
+            int ligatureId = isLigature ? collection.AllocateLigatureId() : isMarkLigature ? data.LigatureId : 0;
             int firstComponent = data.LigatureComponent;
             int lastLigatureId = data.LigatureId;
             int lastComponentCount = AdvancedTypographicUtils.GetLigatureComponentCount(fontMetrics, data);
