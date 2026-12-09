@@ -53,8 +53,11 @@ internal sealed class LookupType6Format1SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
+
         // Implements Chained Contexts Substitution, Format 1:
         // https://docs.microsoft.com/en-us/typography/opentype/spec/gsub#61-chained-contexts-substitution-format-1-simple-glyph-contexts
         ushort glyphId = collection[index].GlyphId;
@@ -88,7 +91,7 @@ internal sealed class LookupType6Format1SubTable : LookupSubTable
                 continue;
             }
 
-            AdvancedTypographicUtils.ApplyLookupList(
+            next = AdvancedTypographicUtils.ApplyLookupList(
                 fontMetrics,
                 table,
                 features,
@@ -147,8 +150,11 @@ internal sealed class LookupType6Format2SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
+
         // Implements Chained Contexts Substitution for Format 2:
         // https://docs.microsoft.com/en-us/typography/opentype/spec/gsub#62-chained-contexts-substitution-format-2-class-based-glyph-contexts
         ushort glyphId = collection[index].GlyphId;
@@ -183,7 +189,7 @@ internal sealed class LookupType6Format2SubTable : LookupSubTable
                 continue;
             }
 
-            AdvancedTypographicUtils.ApplyLookupList(
+            next = AdvancedTypographicUtils.ApplyLookupList(
                 fontMetrics,
                 table,
                 features,
@@ -238,8 +244,10 @@ internal sealed class LookupType6Format3SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
         ushort glyphId = collection[index].GlyphId;
         if (glyphId == 0)
         {
@@ -263,7 +271,7 @@ internal sealed class LookupType6Format3SubTable : LookupSubTable
         }
 
         // It's a match. Perform the substitutions. The subtable has applied whether or not they change a glyph.
-        AdvancedTypographicUtils.ApplyLookupList(
+        next = AdvancedTypographicUtils.ApplyLookupList(
             fontMetrics,
             table,
             features,

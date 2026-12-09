@@ -138,24 +138,40 @@ internal sealed class LookupTable
             _ => new NotImplementedSubTable()
         };
 
+    /// <summary>
+    /// Applies the first subtable that applies at the glyph.
+    /// </summary>
+    /// <param name="fontMetrics">The font.</param>
+    /// <param name="table">The table of the lookup.</param>
+    /// <param name="collection">The glyphs.</param>
+    /// <param name="features">The features of the lookup.</param>
+    /// <param name="index">The index of the glyph.</param>
+    /// <param name="count">The number of glyphs from the glyph to the end of the glyphs that the lookup applies to.</param>
+    /// <param name="next">
+    /// The index of the glyph that the lookup goes on at, which the subtable that applied gives, as in HarfBuzz. When no
+    /// subtable applies, it is the glyph after this one.
+    /// </param>
+    /// <returns><see langword="true"/> when a subtable applied.</returns>
     public bool TryUpdatePosition(
         FontMetrics fontMetrics,
         GPosTable table,
         GlyphPositioningCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
         foreach (LookupSubTable subTable in this.LookupSubTables)
         {
             // A lookup is finished for a glyph after the client locates the target
             // glyph or glyph context and performs a positioning action, if specified.
-            if (subTable.TryUpdatePosition(fontMetrics, table, collection, features, index, count))
+            if (subTable.TryUpdatePosition(fontMetrics, table, collection, features, index, count, out next))
             {
                 return true;
             }
         }
 
+        next = index + 1;
         return false;
     }
 }
@@ -166,11 +182,26 @@ internal abstract class LookupSubTable
 
     public LookupFlags LookupFlags { get; }
 
+    /// <summary>
+    /// Applies the subtable at the glyph, when it applies there.
+    /// </summary>
+    /// <param name="fontMetrics">The font.</param>
+    /// <param name="table">The table of the lookup.</param>
+    /// <param name="collection">The glyphs.</param>
+    /// <param name="features">The features of the lookup.</param>
+    /// <param name="index">The index of the glyph.</param>
+    /// <param name="count">The number of glyphs from the glyph to the end of the glyphs that the lookup applies to.</param>
+    /// <param name="next">
+    /// The index of the glyph that the lookup goes on at, as HarfBuzz sets buffer->idx: when the subtable applied, the
+    /// glyph after the glyphs that it consumed, and otherwise the glyph after this one.
+    /// </param>
+    /// <returns><see langword="true"/> when the subtable applied.</returns>
     public abstract bool TryUpdatePosition(
         FontMetrics fontMetrics,
         GPosTable table,
         GlyphPositioningCollection collection,
         LookupFeatures features,
         int index,
-        int count);
+        int count,
+        out int next);
 }

@@ -303,7 +303,7 @@ internal class GSubTable : Table
 
                     if (lookupFeatures.AnyEnabledOn(collection[iterator.Index].Features))
                     {
-                        lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index));
+                        lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index), out _);
                     }
                 }
 
@@ -325,11 +325,11 @@ internal class GSubTable : Table
                 }
 
                 int collectionCount = collection.Count;
-                lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index));
-                iterator.Next();
+                lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index), out int next);
 
                 // Account for substitutions changing the length of the collection.
                 count += collection.Count - collectionCount;
+                iterator.MoveTo(next);
             }
         }
     }

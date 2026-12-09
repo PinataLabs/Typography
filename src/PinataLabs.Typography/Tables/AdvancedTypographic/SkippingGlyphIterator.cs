@@ -88,7 +88,16 @@ internal struct SkippingGlyphIterator
     /// </summary>
     public void Start(int index, LookupFlags lookupFlags)
     {
-        this.Reset(index - 1, lookupFlags);
+        this.Reset(index, lookupFlags);
+        this.MoveTo(index);
+    }
+
+    /// <summary>
+    /// Moves to the first glyph at or after the index that the lookup flags do not skip.
+    /// </summary>
+    public void MoveTo(int index)
+    {
+        this.Index = index - 1;
         this.Move(1);
     }
 

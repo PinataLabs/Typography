@@ -54,8 +54,10 @@ internal sealed class LookupType5Format1SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
         Span<int> positions = stackalloc int[AdvancedTypographicUtils.MaxContextLength];
         SequenceRuleTable? rule = AdvancedTypographicUtils.FindSequenceRule(fontMetrics, collection, this.LookupFlags, features, this.coverageTable, this.seqRuleSetTables, index, count, positions);
         if (rule is null)
@@ -64,7 +66,7 @@ internal sealed class LookupType5Format1SubTable : LookupSubTable
         }
 
         // It's a match. The subtable has applied whether or not the nested lookups change anything.
-        AdvancedTypographicUtils.ApplyLookupList(fontMetrics, table, features, rule.SequenceLookupRecords, collection, positions, rule.InputSequence.Length + 1);
+        next = AdvancedTypographicUtils.ApplyLookupList(fontMetrics, table, features, rule.SequenceLookupRecords, collection, positions, rule.InputSequence.Length + 1);
         return true;
     }
 }
@@ -100,8 +102,10 @@ internal sealed class LookupType5Format2SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
         Span<int> positions = stackalloc int[AdvancedTypographicUtils.MaxContextLength];
         ClassSequenceRuleTable? rule = AdvancedTypographicUtils.FindClassSequenceRule(fontMetrics, collection, this.LookupFlags, features, this.coverageTable, this.classDefinitionTable, this.sequenceRuleSetTables, index, count, positions);
         if (rule is null)
@@ -109,7 +113,7 @@ internal sealed class LookupType5Format2SubTable : LookupSubTable
             return false;
         }
 
-        AdvancedTypographicUtils.ApplyLookupList(fontMetrics, table, features, rule.SequenceLookupRecords, collection, positions, rule.InputSequence.Length + 1);
+        next = AdvancedTypographicUtils.ApplyLookupList(fontMetrics, table, features, rule.SequenceLookupRecords, collection, positions, rule.InputSequence.Length + 1);
         return true;
     }
 }
@@ -139,15 +143,17 @@ internal sealed class LookupType5Format3SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
         Span<int> positions = stackalloc int[AdvancedTypographicUtils.MaxContextLength];
         if (!AdvancedTypographicUtils.MatchCoverageContext(fontMetrics, collection, this.LookupFlags, features, this.coverageTables, index, positions))
         {
             return false;
         }
 
-        AdvancedTypographicUtils.ApplyLookupList(fontMetrics, table, features, this.sequenceLookupRecords, collection, positions, this.coverageTables.Length);
+        next = AdvancedTypographicUtils.ApplyLookupList(fontMetrics, table, features, this.sequenceLookupRecords, collection, positions, this.coverageTables.Length);
         return true;
     }
 }

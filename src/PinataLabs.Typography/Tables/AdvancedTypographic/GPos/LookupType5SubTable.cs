@@ -92,8 +92,11 @@ internal static class LookupType5SubTable
             GlyphPositioningCollection collection,
             LookupFeatures features,
             int index,
-            int count)
+            int count,
+            out int next)
         {
+            next = index + 1;
+
             // Mark-to-Ligature Attachment Positioning.
             // Implements: https://docs.microsoft.com/en-us/typography/opentype/spec/gpos#lookup-type-5-mark-to-ligature-attachment-positioning-subtable
             ushort glyphId = collection[index].GlyphId;

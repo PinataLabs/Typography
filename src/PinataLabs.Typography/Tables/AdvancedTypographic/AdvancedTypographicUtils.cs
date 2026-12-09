@@ -76,7 +76,11 @@ internal static class AdvancedTypographicUtils
     /// <param name="collection">The glyphs.</param>
     /// <param name="positions">The index of each input glyph, the first at 0, with room for <see cref="MaxContextLength"/>.</param>
     /// <param name="count">The number of input glyphs.</param>
-    public static void ApplyLookupList(
+    /// <returns>
+    /// The index of the glyph after the input, moved by the glyphs that the nested lookups added or removed. As in HarfBuzz,
+    /// the lookup of the rule goes on there.
+    /// </returns>
+    public static int ApplyLookupList(
         FontMetrics fontMetrics,
         GSubTable table,
         LookupFeatures features,
@@ -107,7 +111,7 @@ internal static class AdvancedTypographicUtils
             int length = collection.Count;
             if (!lookup.IsReverse)
             {
-                lookup.TrySubstitution(fontMetrics, table, collection, features, position, collection.RunEnd - position);
+                lookup.TrySubstitution(fontMetrics, table, collection, features, position, collection.RunEnd - position, out _);
             }
 
             collection.NestingLevel--;
@@ -153,6 +157,8 @@ internal static class AdvancedTypographicUtils
                 positions[next] += delta;
             }
         }
+
+        return end;
     }
 
     /// <summary>
@@ -168,7 +174,8 @@ internal static class AdvancedTypographicUtils
     /// <param name="collection">The glyphs.</param>
     /// <param name="positions">The index of each input glyph, the first at 0.</param>
     /// <param name="count">The number of input glyphs.</param>
-    public static void ApplyLookupList(
+    /// <returns>The index of the glyph after the input. As in HarfBuzz, the lookup of the rule goes on there.</returns>
+    public static int ApplyLookupList(
         FontMetrics fontMetrics,
         GPosTable table,
         LookupFeatures features,
@@ -191,9 +198,11 @@ internal static class AdvancedTypographicUtils
 
             int position = positions[lookupRecord.SequenceIndex];
             LookupTable lookup = table.LookupList.LookupTables[lookupRecord.LookupListIndex];
-            lookup.TryUpdatePosition(fontMetrics, table, collection, features, position, collection.RunEnd - position);
+            lookup.TryUpdatePosition(fontMetrics, table, collection, features, position, collection.RunEnd - position, out _);
             collection.NestingLevel--;
         }
+
+        return positions[count - 1] + 1;
     }
 
     // As HarfBuzz does in recurse: a nested lookup past the nesting limit puts the run in error, and no lookup applies

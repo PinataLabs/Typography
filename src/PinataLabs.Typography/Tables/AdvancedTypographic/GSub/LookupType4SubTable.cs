@@ -121,8 +121,10 @@ internal sealed class LookupType4Format1SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
         ushort glyphId = collection[index].GlyphId;
         if (glyphId == 0)
         {
@@ -258,6 +260,9 @@ internal sealed class LookupType4Format1SubTable : LookupSubTable
                     current.LigatureId = ligatureId;
                 }
             }
+
+            // As in HarfBuzz, the lookup goes on after the last component, past the glyphs between the components.
+            next = (matches.IsEmpty ? index : matches[^1]) - matches.Length + 1;
 
             // Delete the matched glyphs, and replace the current glyph with the ligature glyph
             collection.Replace(index, matches, ligatureTable.GlyphId, ligatureId);

@@ -90,8 +90,11 @@ internal static class LookupType6SubTable
             GlyphPositioningCollection collection,
             LookupFeatures features,
             int index,
-            int count)
+            int count,
+            out int next)
         {
+            next = index + 1;
+
             // Mark to mark positioning.
             // Implements: https://docs.microsoft.com/en-us/typography/opentype/spec/gpos#lookup-type-6-mark-to-mark-attachment-positioning-subtable
             ushort glyphId = collection[index].GlyphId;
