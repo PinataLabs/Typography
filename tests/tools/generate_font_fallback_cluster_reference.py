@@ -42,11 +42,18 @@ so no ligature joins a grapheme cluster of one font to one of another.
   that grapheme cluster. The fallback font draws it, and the font of the text draws a.
 * LigatureBeforeZwnjAlone: a, b and ZWNJ. As a control, the font of the text draws them all.
 
+UprightMarkOnFallbackBase is vertical mixed text (issue #228): U+30FC and the circumflex, one grapheme cluster, with
+VerticalMarks.ttf as the font of the text and NotoSansKR-Regular.otf as the fallback font. VerticalMarks.ttf, which
+generate_vertical_marks_reference.py builds, has the circumflex and lacks U+30FC, and NotoSansKR has U+30FC, with a vert
+form, and lacks the circumflex. The grapheme cluster is upright, so the caller shapes both of its runs top to bottom
+("ttb"), the circumflex alone in a buffer of the font of the text. The other cases are horizontal ("ltr").
+
 Each case is the grapheme clusters of its text. The text is shaped as the runs of the caller, in a buffer for each
 run of grapheme clusters that one font draws. As a control, the grapheme clusters that the font of the text has whole
 are shaped too: the heart alone, ka and virama, and a and the acute stay with the font of the text. Each row holds the
-case, the text, the number of grapheme clusters of the text, the glyph ID, x and y of each glyph, and the font of the
-text and the fallback fonts.
+case, the text, the number of grapheme clusters of the text, the glyph ID, x and y of each glyph, the font of the
+text and the fallback fonts, and the direction. A "ttb" row gives where HarfBuzz puts the horizontal origin of each
+glyph, from the middle of the column at its top, with y up.
 FontFallbackClusterTests reads it. The output is deterministic for one HarfBuzz version. The reference records the
 version that wrote it.
 """
@@ -135,37 +142,40 @@ feature mark {
 } mark;
 """
 
-# The file and the characters of each font.
+# The file of each font.
 FONT_FILES = {
-    "primary": ("FontFallbackCluster.ttf", PRIMARY),
-    "fallback": ("FontFallbackClusterFallback.ttf", FALLBACK),
-    "ligature": ("FontFallbackClusterLigature.ttf", LIGATURE),
-    "ligatureFallback": ("FontFallbackClusterLigatureFallback.ttf", LIGATURE_FALLBACK),
+    "primary": "FontFallbackCluster.ttf",
+    "fallback": "FontFallbackClusterFallback.ttf",
+    "ligature": "FontFallbackClusterLigature.ttf",
+    "ligatureFallback": "FontFallbackClusterLigatureFallback.ttf",
+    "verticalMarks": "VerticalMarks.ttf",
+    "notoSansKR": "NotoSansKR-Regular.otf",
 }
 
-# The case, the font of the text and the fallback fonts, and the grapheme clusters of its text.
+# The case, the font of the text and the fallback fonts, the grapheme clusters of its text, and the direction.
 CASES = [
-    ("HeartOnFire", ["primary", "fallback"], [[0x2764, 0xFE0F, 0x200D, 0x1F525]]),
-    ("Conjunct", ["primary", "fallback"], [[0x0915, 0x094D, 0x200D, 0x0937]]),
-    ("MissingBase", ["primary", "fallback"], [[0x0078, 0x0301]]),
-    ("BetweenLetters", ["primary", "fallback"], [[0x0061], [0x0078, 0x0301], [0x0061]]),
-    ("HeartAlone", ["primary", "fallback"], [[0x2764]]),
-    ("ViramaAlone", ["primary", "fallback"], [[0x0915, 0x094D]]),
-    ("OwnBase", ["primary", "fallback"], [[0x0061, 0x0301]]),
-    ("LigatureOverMissingMark", ["ligature", "fallback"], [[0x0061, 0x0301], [0x0062]]),
-    ("LigatureOverMissingMarkOfWholeFallback", ["ligature", "ligatureFallback"], [[0x0061, 0x0301], [0x0062]]),
-    ("LigatureBeforeZwnj", ["ligature", "ligatureFallback"], [[0x0061], [0x0062, 0x200C, 0x0301]]),
-    ("LigatureBeforeZwnjAlone", ["ligature", "ligatureFallback"], [[0x0061], [0x0062, 0x200C]]),
+    ("HeartOnFire", ["primary", "fallback"], [[0x2764, 0xFE0F, 0x200D, 0x1F525]], "ltr"),
+    ("Conjunct", ["primary", "fallback"], [[0x0915, 0x094D, 0x200D, 0x0937]], "ltr"),
+    ("MissingBase", ["primary", "fallback"], [[0x0078, 0x0301]], "ltr"),
+    ("BetweenLetters", ["primary", "fallback"], [[0x0061], [0x0078, 0x0301], [0x0061]], "ltr"),
+    ("HeartAlone", ["primary", "fallback"], [[0x2764]], "ltr"),
+    ("ViramaAlone", ["primary", "fallback"], [[0x0915, 0x094D]], "ltr"),
+    ("OwnBase", ["primary", "fallback"], [[0x0061, 0x0301]], "ltr"),
+    ("LigatureOverMissingMark", ["ligature", "fallback"], [[0x0061, 0x0301], [0x0062]], "ltr"),
+    ("LigatureOverMissingMarkOfWholeFallback", ["ligature", "ligatureFallback"], [[0x0061, 0x0301], [0x0062]], "ltr"),
+    ("LigatureBeforeZwnj", ["ligature", "ligatureFallback"], [[0x0061], [0x0062, 0x200C, 0x0301]], "ltr"),
+    ("LigatureBeforeZwnjAlone", ["ligature", "ligatureFallback"], [[0x0061], [0x0062, 0x200C]], "ltr"),
+    ("UprightMarkOnFallbackBase", ["verticalMarks", "notoSansKR"], [[0x30FC, 0x0302]], "ttb"),
 ]
 
 
-def font_runs(chain, clusters):
+def font_runs(chain, clusters, code_points):
     """Gives the start, the end and the font of each run of characters that one font draws. A grapheme cluster takes
     the first font that has each of its characters, other than the default-ignorable ones. When no font has them all,
     each character takes the first font that has it, and a default-ignorable one the font of the character before it."""
-    def first_font(code_points):
+    def first_font(cluster_code_points):
         return next((name for name in chain
-                     if all(c in FONT_FILES[name][1] or c in IGNORABLE for c in code_points)), None)
+                     if all(c in code_points[name] or c in IGNORABLE for c in cluster_code_points)), None)
 
     fonts = []
     for cluster in clusters:
@@ -190,19 +200,21 @@ def build_font_without_gdef(file_name, code_points, features, extra_glyphs):
     return path
 
 
-def shape(fonts, code_points, runs):
+def shape(fonts, code_points, runs, direction):
     """Shapes each run in a buffer of its font, with the rest of the text as context, and gives the glyph ID, x and y
-    of each glyph, in font units from the start of the line."""
+    of each glyph, in units of an em of 1000 from the start of the line."""
     glyphs = []
-    x = 0
+    x = y = 0
     for start, end, font in runs:
         buffer = hb.Buffer()
         buffer.add_codepoints(code_points, start, end - start)
         buffer.guess_segment_properties()
+        buffer.direction = direction
         hb.shape(fonts[font], buffer)
         for info, position in zip(buffer.glyph_infos, buffer.glyph_positions):
-            glyphs.append([info.codepoint, x + position.x_offset, position.y_offset])
+            glyphs.append([info.codepoint, x + position.x_offset, y + position.y_offset])
             x += position.x_advance
+            y += position.y_advance
     return glyphs
 
 
@@ -212,14 +224,23 @@ def main():
         "fallback": load_font(build_font("FontFallbackClusterFallback.ttf", FALLBACK, FALLBACK_FEATURES, FALLBACK_EXTRA)),
         "ligature": load_font(build_font_without_gdef("FontFallbackClusterLigature.ttf", LIGATURE, LIGATURE_FEATURES, LIGATURE_EXTRA)),
         "ligatureFallback": load_font(build_font("FontFallbackClusterLigatureFallback.ttf", LIGATURE_FALLBACK, LIGATURE_FALLBACK_FEATURES)),
+        "verticalMarks": load_font(os.path.join(FONTS, "VerticalMarks.ttf")),
+        "notoSansKR": load_font(os.path.join(FONTS, "NotoSansKR-Regular.otf")),
     }
     build_font("FontFallbackClusterSecond.ttf", SECOND, SECOND_FEATURES)
 
+    code_points = {}
+    for name, font in fonts.items():
+        # FontFallbackClusterTests lays the text out at a size that keeps an em of 1000 units unscaled.
+        font.scale = (1000, 1000)
+        code_points[name] = set(TTFont(os.path.join(FONTS, FONT_FILES[name])).getBestCmap())
+
     rows = []
-    for case, chain, clusters in CASES:
+    for case, chain, clusters, direction in CASES:
         text = [c for cluster in clusters for c in cluster]
-        files = [FONT_FILES[name][0] for name in chain]
-        rows.append([case, "".join(map(chr, text)), len(clusters), shape(fonts, text, font_runs(chain, clusters)), files])
+        files = [FONT_FILES[name] for name in chain]
+        glyphs = shape(fonts, text, font_runs(chain, clusters, code_points), direction)
+        rows.append([case, "".join(map(chr, text)), len(clusters), glyphs, files, direction])
 
     write_reference(REFERENCE, rows)
 

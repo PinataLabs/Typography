@@ -17,7 +17,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// each grapheme cluster of the rows and lacks another, and FontFallbackClusterFallback.ttf has them all, with a
 /// lookup that applies only when it draws the whole grapheme cluster: an emoji ZWJ ligature, a Devanagari half form
 /// and a mark-to-base attachment. No character has the same glyph ID in the two fonts. FontFallbackClusterLigature.ttf
-/// ligates a and b past marks and lacks the acute (issue #225).
+/// ligates a and b past marks and lacks the acute (issue #225). In vertical mixed text, a mark of the font of the text
+/// takes the upright orientation of its grapheme cluster, whose base a fallback font draws (issue #228).
 /// </summary>
 public class FontFallbackClusterTests
 {
@@ -38,7 +39,8 @@ public class FontFallbackClusterTests
     };
 
     // Each row is a case, a text, the number of grapheme clusters that the reference split the text into, the glyph ID,
-    // x and y of each glyph, and the font of the text and the fallback fonts.
+    // x and y of each glyph, the font of the text and the fallback fonts, and the direction. A "ttb" row is vertical mixed
+    // text.
     [Test]
     public async Task LayoutGivesTheGlyphsAndPlacesThatHarfBuzzGivesAFontForEachGraphemeCluster()
     {
@@ -49,7 +51,12 @@ public class FontFallbackClusterTests
             FontFamily[] fonts = [.. row[4].EnumerateArray().Select(f => collection.Add(TestFonts.GetPath(f.GetString()!)))];
 
             // The layout scales font units by size / (72 * UnitsPerEm), so at this size it keeps them unscaled.
-            TextOptions options = new(fonts[0].CreateFont(72 * 1000)) { FallbackFontFamilies = fonts[1..] };
+            bool vertical = row[5].GetString() == "ttb";
+            TextOptions options = new(fonts[0].CreateFont(72 * 1000))
+            {
+                FallbackFontFamilies = fonts[1..],
+                LayoutMode = vertical ? LayoutMode.VerticalMixedLeftRight : LayoutMode.HorizontalTopBottom,
+            };
             string text = row[1].GetString()!;
             int graphemes = text.AsSpan().GetGraphemeCount();
             if (graphemes != row[2].GetInt32())
@@ -58,7 +65,8 @@ public class FontFallbackClusterTests
             }
 
             string expected = KeptLigatures.GetValueOrDefault(row[0].GetString()!) ?? GlyphPlaces.Describe(row[3]);
-            string actual = GlyphPlaces.Describe(TextLayout.GenerateLayout(text.AsSpan(), options));
+            IReadOnlyList<GlyphLayout> layout = TextLayout.GenerateLayout(text.AsSpan(), options);
+            string actual = vertical ? GlyphPlaces.DescribeColumn(layout) : GlyphPlaces.Describe(layout);
             if (expected != actual)
             {
                 different.Add($"{row[0].GetString()} expected [{expected}] actual [{actual}]");
