@@ -107,7 +107,8 @@ internal struct ShapingRunEnumerator
 
         if (start >= this.collection.Count - this.glyphsAfterScriptRun)
         {
-            this.glyphsAfterScriptRun = this.collection.Count - this.GetScriptRunEnd(start);
+            this.glyphsAfterScriptRun = this.collection.Count - GetScriptRunEnd(this.collection, start, out ScriptClass script);
+            this.Script = script;
         }
 
         this.Start = start;
@@ -136,14 +137,23 @@ internal struct ShapingRunEnumerator
         return end;
     }
 
-    private int GetScriptRunEnd(int start)
+    /// <summary>
+    /// Gets the end of the script run that starts at a glyph. A character of the scripts Common, Inherited or Unknown
+    /// joins the script before it, or the script after it at the start of the run. Any other character of another
+    /// script ends the run, also a combining mark, as in a caller of HarfBuzz that itemizes text by script.
+    /// </summary>
+    /// <param name="collection">The glyphs.</param>
+    /// <param name="start">The index of the first glyph of the run.</param>
+    /// <param name="script">The script of the run.</param>
+    /// <returns>The index after the last glyph of the run.</returns>
+    public static int GetScriptRunEnd(IGlyphShapingCollection collection, int start, out ScriptClass script)
     {
-        TextOptions options = this.collection.TextOptions;
-        ScriptClass script = options.GetScriptClass(this.collection[start].CodePoint);
+        TextOptions options = collection.TextOptions;
+        script = options.GetScriptClass(collection[start].CodePoint);
         int end = start + 1;
-        while (end < this.collection.Count)
+        while (end < collection.Count)
         {
-            ScriptClass next = options.GetScriptClass(this.collection[end].CodePoint);
+            ScriptClass next = options.GetScriptClass(collection[end].CodePoint);
             if (next != script && HasOwnScript(script) && HasOwnScript(next))
             {
                 break;
@@ -157,7 +167,6 @@ internal struct ShapingRunEnumerator
             end++;
         }
 
-        this.Script = script;
         return end;
     }
 

@@ -3,9 +3,25 @@
 ## Shared HarfBuzz helpers
 
 `harfbuzz_reference.py` holds what the `generate_*_reference.py` scripts share: `build_font` saves a font of empty glyphs,
-`load_font` and `shape_line` shape a line with HarfBuzz and give the glyph IDs, places and advance, and `write_reference`
-and `write_unique_rows` write the reference JSON. A script imports it from its own folder, so each one still runs as
-`python tests/tools/<name>.py` from the repository root.
+`script_runs` splits text into script runs as the library does, `load_font` and `shape_line` shape a line with HarfBuzz
+and give the glyph IDs, places and advance, and `write_reference` and `write_unique_rows` write the reference JSON. A
+script imports it from its own folder, so each one still runs as `python tests/tools/<name>.py` from the repository root.
+
+### Script runs
+
+A caller of HarfBuzz itemizes text by script and shapes each script run in a buffer of its own. The library does the
+same with one rule, `ShapingRunEnumerator.GetScriptRunEnd`, which `GlyphNormalizer` also uses. `script_runs` mirrors
+that rule, so a reference that shapes text of several scripts must use it:
+
+- Each character has the Script property of `src/PinataLabs.Typography.UnicodeTrieGenerator/Rules/Scripts.txt`, the
+  file that the library is built from. A code point that the file does not list has the script Unknown.
+- A character of the scripts Common, Inherited or Unknown joins the run before it. At the start of the text it joins
+  the first run.
+- Any other character starts a new run when its script is not the script of the run. This is also true for a
+  combining mark: a Hebrew point after a Latin letter is a run of its own (issue #212).
+
+When the library rule changes, change `script_runs` in the same way and write the references that use it again:
+`generate_normalization_reference.py` and `generate_script_run_context_reference.py`.
 
 ## Font program fixtures
 
@@ -491,8 +507,13 @@ The output is deterministic for one HarfBuzz version and one `UnicodeData.txt`. 
 The reference holds five lists:
 
 - `cases` has the glyph IDs that HarfBuzz gives for each named text.
-- `scan` has the glyph IDs for 6427 texts: each character alone in both scan fonts, the two parts of each
-  decomposition, the full decomposition, and each pair of combining classes after a base.
+- `scan` has the glyph IDs for 6492 texts: each character alone in both scan fonts, the two parts of each
+  decomposition, the full decomposition, each pair of combining classes after a base, and e with the Hebrew hiriq
+  U+05B4 and the acute U+0301 (issue #212).
+
+The script shapes each text as a caller of HarfBuzz does, with one buffer for each script run that `script_runs` gives.
+A mark of another script than its base is a run of its own, so it does not compose or sort with the marks of the base.
+Each run takes the direction that HarfBuzz guesses for the whole text.
 - `positioned` has the glyph IDs and where HarfBuzz draws each glyph, for the spaces that a font lacks, for
   marks in a font without GPOS, and for text that a `kern` table kerns.
 - `scripts` has the same for one letter and a mark of each script. What happens to the mark shows the shaper
@@ -893,7 +914,7 @@ apply only with a digit next to a Hebrew letter, which the Unicode Bidirectional
 one gives a digit an alternate only in the Hebrew script, one applies only with an upright Han character next to a
 sideways hyphen-minus, one checks that a mark stays in the upright run of its base, and one that the sideways ZWJ of an
 emoji ZWJ sequence stays in the upright run of its grapheme cluster, and one that an emoji after a letter and ZWJ is
-a grapheme cluster and an upright run of its own, and one that ZWNJ continues the upright grapheme cluster of an emoji. The script splits each text into script runs as the library does, with Common and Inherited characters in the run before them, the Hebrew texts into runs of
+a grapheme cluster and an upright run of its own, and one that ZWNJ continues the upright grapheme cluster of an emoji. The script splits each text into script runs as the library does, with `script_runs`, so Common and Inherited characters are in the run before them, the Hebrew texts into runs of
 one direction too, which keep the Hebrew script, and the vertical text into runs of one orientation, and shapes each
 run in its own buffer. For each case that crosses a boundary it also shapes the text in one buffer, where the lookup
 applies. Other cases check where the nested lookups of a context lookup apply: not at a second input glyph that a
