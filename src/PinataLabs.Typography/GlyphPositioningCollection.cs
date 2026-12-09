@@ -9,6 +9,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
+using PinataLabs.Typography.Tables.AdvancedTypographic.GPos;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 using PinataLabs.Typography.Unicode;
 
@@ -27,6 +28,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     // The glyphs before and after the run that the table positions. GPOS neither adds nor removes glyphs.
     private int runStart;
     private int glyphsAfterRun;
+    private readonly Dictionary<LookupSubTable, MarkBaseSearch> markBaseSearches = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphPositioningCollection"/> class.
@@ -78,8 +80,25 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     {
         this.runStart = start;
         this.glyphsAfterRun = this.glyphs.Count - start - count;
+        this.markBaseSearches.Clear();
         this.NestingLevel = 0;
         this.NestingLimitReached = false;
+    }
+
+    /// <summary>
+    /// Gets the searches of a subtable for the base of a mark in the run, which its next search continues.
+    /// </summary>
+    /// <param name="subTable">The mark to base or mark to ligature subtable.</param>
+    /// <returns>The searches, which start over in each run.</returns>
+    public MarkBaseSearch GetMarkBaseSearch(LookupSubTable subTable)
+    {
+        if (!this.markBaseSearches.TryGetValue(subTable, out MarkBaseSearch? search))
+        {
+            search = new() { Until = int.MaxValue };
+            this.markBaseSearches.Add(subTable, search);
+        }
+
+        return search;
     }
 
     /// <summary>

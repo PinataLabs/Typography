@@ -320,6 +320,7 @@ internal static class AdvancedTypographicUtils
     /// <param name="collection">The glyphs.</param>
     /// <param name="features">The features of the lookup.</param>
     /// <param name="index">The index of the mark.</param>
+    /// <param name="subTable">The subtable of the mark.</param>
     /// <param name="baseCoverage">
     /// The base coverage of a mark to base subtable. As in HarfBuzz, a glyph that the mark does not attach to is then
     /// skipped too, unless the lookup covers it. A mark to ligature subtable passes <see langword="null"/>.
@@ -330,21 +331,34 @@ internal static class AdvancedTypographicUtils
         GlyphPositioningCollection collection,
         LookupFeatures features,
         int index,
+        LookupSubTable subTable,
         CoverageTable? baseCoverage)
     {
+        // As in HarfBuzz, the search continues from the mark that the subtable searched for last, so that a run of n
+        // marks takes n steps rather than n squared. GPOS changes no glyph, so the glyphs searched before keep their answer.
+        MarkBaseSearch last = collection.GetMarkBaseSearch(subTable);
+        if (last.Ignorables != features.InputIgnorables || index <= last.Until)
+        {
+            last.Ignorables = features.InputIgnorables;
+            last.Until = collection.RunStart;
+            last.Base = -1;
+        }
+
         int baseGlyphIndex = index;
-        while (--baseGlyphIndex >= collection.RunStart)
+        while (--baseGlyphIndex >= last.Until)
         {
             GlyphShapingData data = collection[baseGlyphIndex];
             if (!IsMarkGlyph(fontMetrics, data)
                 && !SkippingGlyphIterator.MaySkip(data, features.InputIgnorables)
                 && (baseCoverage is null || AttachesMarks(fontMetrics, collection, baseGlyphIndex) || baseCoverage.CoverageIndexOf(data.GlyphId) >= 0))
             {
-                return baseGlyphIndex;
+                last.Base = baseGlyphIndex;
+                break;
             }
         }
 
-        return -1;
+        last.Until = index;
+        return last.Base;
     }
 
     /// <summary>
