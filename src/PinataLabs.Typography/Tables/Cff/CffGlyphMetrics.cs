@@ -30,7 +30,8 @@ internal class CffGlyphMetrics : GlyphMetrics
         TextAttributes textAttributes,
         TextDecorations textDecorations,
         GlyphType glyphType = GlyphType.Standard,
-        GlyphColor? glyphColor = null)
+        GlyphColor? glyphColor = null,
+        short? verticalOriginY = null)
         : base(
               fontMetrics,
               glyphId,
@@ -44,7 +45,8 @@ internal class CffGlyphMetrics : GlyphMetrics
               textAttributes,
               textDecorations,
               glyphType,
-              glyphColor)
+              glyphColor,
+              verticalOriginY)
         => this.glyphData = glyphData;
 
     private CffGlyphMetrics(CffGlyphMetrics source, TextRun textRun, CodePoint codePoint)

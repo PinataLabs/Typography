@@ -86,6 +86,7 @@ internal static class FontRunShaper
             FallbackUnit.Character => positionings.GetUnresolvedOffsets(),
             _ => null,
         };
+        substitutions.GraphemeOffsets = fallbackUnit == FallbackUnit.GraphemeCluster ? [] : null;
 
         // Enumerate through each grapheme in the text.
         int graphemeIndex = start;
@@ -96,6 +97,7 @@ internal static class FontRunShaper
             int graphemeMax = graphemeEnumerator.Current.Length - 1;
             int graphemeCodePointIndex = 0;
             int charIndex = 0;
+            substitutions.GraphemeOffsets?.Add(codePointIndex);
 
             if (graphemeIndex == textRuns[textRunIndex].End)
             {

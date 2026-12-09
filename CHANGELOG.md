@@ -45,6 +45,10 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- **An upright glyph in vertical text puts half its advance width on the middle of the column.** The layout centred
+  the box of the glyph in the column instead. HarfBuzz uses half the advance width, so a glyph whose ink is not
+  centred in its advance, such as U+3001, now sits where the font designer put it: in the upper right of the em for
+  U+3001. `GlyphMetrics` holds this vertical origin once, and mark attachment uses the same one (#222).
 - **`PinataLabs.Typography.Unicode.dll` is half the size.** The assembly stores its 13 Unicode property tries
   compressed with deflate and decompresses each one the first time it is used. On net10.0 the assembly is 541 KB,
   down from 1,089 KB. The first Unicode property lookup in a process takes about 4 ms more, most of it to start
@@ -61,6 +65,23 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A Devanagari or other Indic syllable with more than four dependent signs, three joiners before a sign, three
+  cantillation marks or four consonants joined by virama stays one cluster, as in HarfBuzz. The syllable grammar
+  limited each of these, so the rest of the syllable became a broken cluster with an inserted dotted circle (#231).
+- A font without a `vmtx` table centres each upright glyph between the ascender and the descender of the font, as
+  HarfBuzz does. The vertical origin was at the ascender (#227).
+- A variable font with a `VVAR` vertical origin map moves the `VORG` origin of each glyph by its delta (#227).
+- In vertical mixed text, a mark kept from the text font on a base that a fallback font draws takes the orientation of
+  that base, and a mark of a font without GPOS on an upright base sits as in `VerticalLeftRight`. A mark took the
+  orientation of its own code point, so it was turned sideways or moved back by its advance (#228).
+- A CFF or CFF2 font with a `VORG` table takes the vertical origin of each glyph from it, as HarfBuzz does. The origin
+  came from the `vmtx` top side bearing and the top of the outline, so glyphs and marks in vertical text could sit off
+  from where HarfBuzz puts them (#223).
+- In vertical mixed text, a combining mark on an upright base is upright too. The layout took the orientation of the
+  mark from its own code point and turned it sideways, while shaping gives the whole cluster the orientation of its
+  first glyph.
+- A fallback font no longer draws a letter twice when a ligature of the text font took the start of a grapheme cluster
+  that starts a HarfBuzz cluster at U+200C ZERO WIDTH NON-JOINER (#225).
 - Marks attached by a GPOS mark-to-base, mark-to-ligature or mark-to-mark lookup in vertical text are placed as
   HarfBuzz places them. The advance height of the glyphs between the mark and its base moved the mark up instead of
   down, one em off when the base is one em high. In an upright run, the mark also did not move by the difference

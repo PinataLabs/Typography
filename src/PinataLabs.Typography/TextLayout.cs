@@ -562,17 +562,12 @@ internal static class TextLayout
             Vector2 uprightPenLocation = penLocation + new Vector2((scaledMaxLineHeight - data.ScaledLineHeight) * .5F, 0);
             foreach (GlyphMetrics metric in data.Metrics)
             {
-                // Align the glyph horizontally and vertically centering horizontally around the baseline.
-                Vector2 scale = new Vector2(data.PointSize) / metric.ScaleFactor;
-                float oX = ((data.ScaledLineHeight - (metric.Bounds.Size().X * scale.X)) * .5F) - (metric.Bounds.Min.X * scale.X);
-                Vector2 offset = new(oX, (metric.Bounds.Max.Y + metric.TopSideBearing) * scale.Y);
-
                 glyphs.Add(new GlyphLayout(
                     new Glyph(metric, data.PointSize),
                     boxLocation,
                     uprightPenLocation,
                     uprightPenLocation,
-                    offset,
+                    GetUprightOffset(metric, data),
                     advanceX,
                     data.ScaledAdvance,
                     GlyphLayoutMode.Vertical,
@@ -722,17 +717,12 @@ internal static class TextLayout
             {
                 foreach (GlyphMetrics metric in data.Metrics)
                 {
-                    // Align the glyph horizontally and vertically centering horizontally around the baseline.
-                    Vector2 scale = new Vector2(data.PointSize) / metric.ScaleFactor;
-                    float oX = ((data.ScaledLineHeight - (metric.Bounds.Size().X * scale.X)) * .5F) - (metric.Bounds.Min.X * scale.X);
-                    Vector2 offset = new(oX, (metric.Bounds.Max.Y + metric.TopSideBearing) * scale.Y);
-
                     glyphs.Add(new GlyphLayout(
                         new Glyph(metric, data.PointSize),
                         boxLocation,
                         uprightPenLocation,
                         uprightPenLocation,
-                        offset,
+                        GetUprightOffset(metric, data),
                         advanceX,
                         data.ScaledAdvance,
                         GlyphLayoutMode.Vertical,
@@ -752,6 +742,14 @@ internal static class TextLayout
         }
 
         return glyphs;
+    }
+
+    // The pen of an upright glyph is at the left of its column and at the top of its advance. The vertical origin of the
+    // glyph goes on the middle of the column there.
+    private static Vector2 GetUprightOffset(GlyphMetrics metric, TextLine.GlyphLayoutData data)
+    {
+        Vector2 origin = metric.VerticalOrigin * new Vector2(data.PointSize) / metric.ScaleFactor;
+        return new((data.ScaledLineHeight * .5F) - origin.X, origin.Y);
     }
 
     private static TextBox BreakLines(
@@ -832,23 +830,18 @@ internal static class TextLayout
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
-                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool hasVerticalForm, out IReadOnlyList<GlyphMetrics>? metrics))
+                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<GlyphMetrics>? metrics))
                 {
                     // Codepoint was skipped during original enumeration.
                     codePointIndex++;
                     continue;
                 }
 
-                // Determine whether the glyph advance should be calculated using vertical or horizontal metrics
-                // For vertical mixed layout we will be rotating glyphs with the vertical orientation type R or TR.
+                // Determine whether the glyph advance should be calculated using vertical or horizontal metrics.
+                // Vertical mixed layout rotates the glyphs that were shaped in a rotated run, so a mark has the
+                // orientation of its base.
                 CodePoint codePoint = codePointEnumerator.Current;
-                VerticalOrientationType verticalOrientationType = CodePoint.GetVerticalOrientationType(codePoint);
-                bool isRotated = isVerticalMixedLayout && verticalOrientationType is VerticalOrientationType.Rotate;
-                if (isVerticalMixedLayout && verticalOrientationType is VerticalOrientationType.TransformRotate)
-                {
-                    // Tr: upright only when the font has a vertical form for the glyph; otherwise rotate.
-                    isRotated = !hasVerticalForm;
-                }
+                bool isRotated = isVerticalMixedLayout && !isInUprightRun;
 
                 if (CodePoint.IsVariationSelector(codePoint))
                 {

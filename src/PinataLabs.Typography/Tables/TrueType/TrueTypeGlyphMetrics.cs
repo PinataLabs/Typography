@@ -40,7 +40,8 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
         TextDecorations textDecorations,
         GlyphType glyphType = GlyphType.Standard,
         GlyphColor? glyphColor = null,
-        GlyphVector varied = default)
+        GlyphVector varied = default,
+        short? verticalOriginY = null)
         : base(
               font,
               glyphId,
@@ -54,7 +55,8 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
               textAttributes,
               textDecorations,
               glyphType,
-              glyphColor)
+              glyphColor,
+              verticalOriginY)
     {
         this.glyphs = glyphs;
         this.varied = varied;

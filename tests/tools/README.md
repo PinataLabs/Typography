@@ -966,16 +966,19 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 ## Font fallback cluster reference
 
 `generate_font_fallback_cluster_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/FontFallbackCluster.ttf`,
-`FontFallbackClusterFallback.ttf` and `FontFallbackClusterSecond.ttf` and writes `FontFallbackCluster.harfbuzz.json`
-next to them. A caller of HarfBuzz that takes a font for each grapheme cluster, as a browser does, shapes a grapheme
+`FontFallbackClusterFallback.ttf`, `FontFallbackClusterSecond.ttf`, `FontFallbackClusterLigature.ttf` and
+`FontFallbackClusterLigatureFallback.ttf` and writes `FontFallbackCluster.harfbuzz.json` next to them. A caller of HarfBuzz that takes a font for each grapheme cluster, as a browser does, shapes a grapheme
 cluster in a buffer of the first font that has each of its characters. The font of the text has one character of each
 case and lacks another: the heart of heart, U+FE0F, ZWJ and fire, the ka and virama of a Devanagari conjunct with ZWJ,
 and the acute after a base. The first fallback font has them all, with a ZWJ ligature, a half form and a mark-to-base
 lookup that apply only in one buffer. As a control, the script also shapes grapheme clusters that the font of the text
-has whole. The reference holds the number of grapheme clusters of each text, and the glyph ID and the place of each
-glyph.
+has whole. `FontFallbackClusterLigature.ttf` ligates a and b past marks and lacks the acute, for issue #225. For issue
+#228, one vertical mixed row has `VerticalMarks.ttf` keep the circumflex on U+30FC, which `NotoSansKR-Regular.otf`
+draws upright. The reference holds the number of grapheme clusters of each text, the glyph ID and the place of each
+glyph, the fonts, and the direction.
 
-`FontFallbackClusterTests` checks that the layout gives the same glyphs in the same places. `FontFallbackTests` uses
+`FontFallbackClusterTests` checks that the layout gives the same glyphs in the same places, except where the layout
+keeps a ligature of the font of the text that a caller of HarfBuzz breaks. `FontFallbackTests` uses
 the second fallback font for a grapheme cluster that the first fallback font has only a part of.
 
 To write the fonts and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
@@ -1299,11 +1302,39 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 `VerticalMarks.harfbuzz.json` next to it, for issue #217. The font has 2000 units to the em and gives its ideographs
 advance heights other than the em. Its `mark` feature attaches a circumflex and a dot below to U+4E8C and to the second
 component of the ligature of U+4E00 U+4E8C, which `ccmp` makes, and its `mkmk` feature attaches a circumflex to a
-circumflex. Each text is shaped in horizontal and in vertical text. A vertical row gives the offset of each glyph from
-its vertical origin. `VerticalMarksTests` checks that the layout places the marks as HarfBuzz does.
+circumflex. The boxes of U+4E09 and of the macron U+0304 are not centred in their advance widths (issue #222). Each
+text is shaped in horizontal and in vertical text. A row gives where HarfBuzz puts the horizontal origin of each glyph,
+from the start of the line. The start of a vertical line is the middle of the column, at its top. `VerticalMarksTests`
+checks that the layout places the glyphs as HarfBuzz does.
 
-To write the font and the file again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this from
-the repository root:
+The `mark` feature also attaches the Hebrew point hiriq to the letter bet, for issue #224. The layout puts a
+right-to-left run of a vertical line from the bottom of the column to its top, so the Hebrew texts are shaped in that
+direction only ("btt"). HarfBuzz gives the glyphs of such a row from the top of the column, each mark after its base.
+The layout gives a mark before its base, so the test compares the glyphs of these rows in any order.
+
+The script also builds `VerticalMarksCff.otf` and writes `VerticalMarksCff.harfbuzz.json`, for issue #223. That font
+has the same glyphs as CFF outlines, the same metrics and features, and a `VORG` table. Each `VORG` origin is not where
+`vmtx` and the box of the glyph put the vertical origin, so the rows of the two fonts differ in vertical text.
+
+The script also builds `VerticalMarksWithoutGpos.ttf`, with the same glyphs, a `ccmp` feature and no `GPOS` or
+`GDEF` table, and writes `VerticalMarksWithoutGpos.harfbuzz.json`, for issue #225. HarfBuzz then places each mark from
+the boxes of the glyphs (`hb-ot-shape-fallback`). In vertical text it mixes two frames there, so it puts the circumflex
+off the edge of the column and about 960 units above its base. The layout keeps each mark at its own vertical origin.
+`VerticalMarksTests` checks that the horizontal rows match HarfBuzz and records what the layout gives for the vertical
+rows, a deliberate difference from HarfBuzz 15.0.0. The vertical rows of the reference stay as HarfBuzz gives them.
+
+For issue #227, the script also builds three more fonts and writes a reference for each:
+
+- `VerticalMarksWithoutVmtx.ttf` and `VerticalMarksCffWithoutVmtx.otf` have the same glyphs and no `vhea` or `vmtx`
+  table. HarfBuzz then centres the box of each glyph between the ascender and the descender.
+- `VerticalMarksCff2.otf` is a CFF2 variable font with the axis `wght`. It has a regular master and a bold master. The
+  `VORG` origins and the advance heights of the two masters are different, so its `VVAR` table has a vertical origin
+  map. Each row of its reference ends with the `wght` value that HarfBuzz shaped it at: 100, 500 or 900.
+
+`VerticalMarksTests` checks that the layout gives the rows of these fonts.
+
+To write the fonts and the files again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this
+from the repository root:
 
 ```
 python tests/tools/generate_vertical_marks_reference.py

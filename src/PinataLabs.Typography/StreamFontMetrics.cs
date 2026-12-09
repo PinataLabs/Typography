@@ -881,4 +881,14 @@ internal partial class StreamFontMetrics : FontMetrics
             OutlineType.CFF => this.CreateCffGlyphMetrics(codePoint, glyphId, glyphType, textAttributes, textDecorations, isVerticalLayout, paletteIndex),
             _ => throw new NotSupportedException(),
         };
+
+    // A font without vmtx gives no vertical origin, and HarfBuzz centres the box of each glyph between the ascender and the
+    // descender, rounding down. The top side bearing stays the distance from the ascender, as FreeType synthesizes it.
+    private short GetCentredVerticalOriginY(Bounds bounds)
+    {
+        int top = (int)MathF.Round(bounds.Max.Y);
+        int height = top - (int)MathF.Round(bounds.Min.Y);
+        int advance = this.HorizontalMetrics.Ascender - this.HorizontalMetrics.Descender;
+        return (short)(top + ((advance - height) >> 1));
+    }
 }

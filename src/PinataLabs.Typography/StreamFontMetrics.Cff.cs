@@ -38,7 +38,6 @@ internal partial class StreamFontMetrics
             throw new InvalidFontFileException("Required CFF or CFF2 table is missing or malformed.");
         }
 
-        // TODO: VORG
         HorizontalMetricsTable htmx = reader.GetTable<HorizontalMetricsTable>();
         VerticalHeadTable? vhea = reader.TryGetTable<VerticalHeadTable>();
         VerticalMetricsTable? vmtx = null;
@@ -46,6 +45,8 @@ internal partial class StreamFontMetrics
         {
             vmtx = reader.TryGetTable<VerticalMetricsTable>();
         }
+
+        VerticalOriginTable? vorg = reader.TryGetTable<VerticalOriginTable>();
 
         KerningTable? kern = reader.TryGetTable<KerningTable>();
 
@@ -67,6 +68,7 @@ internal partial class StreamFontMetrics
             Kern = kern,
             Vhea = vhea,
             Vmtx = vmtx,
+            Vorg = vorg,
             Gdef = gdef,
             GSub = gSub,
             GPos = gPos,
@@ -132,6 +134,10 @@ internal partial class StreamFontMetrics
             }
         }
 
+        short? verticalOriginY = tables.Vorg is VerticalOriginTable vorg
+            ? this.vvar.VaryVerticalOrigin(glyphId, vorg.GetOriginY(glyphId))
+            : vtmx is null ? this.GetCentredVerticalOriginY(bounds) : null;
+
         GlyphColor? color = null;
         if (glyphType == GlyphType.ColrLayer)
         {
@@ -157,6 +163,7 @@ internal partial class StreamFontMetrics
             textAttributes,
             textDecorations,
             glyphType,
-            color);
+            color,
+            verticalOriginY);
     }
 }
