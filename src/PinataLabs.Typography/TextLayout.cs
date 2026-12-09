@@ -135,7 +135,17 @@ internal static class TextLayout
         // Each paragraph separator ends a paragraph (UAX #9 P1), and with Auto each paragraph takes its own level.
         // Rule L1 applies to each line, so BreakLines applies it once it knows the lines.
         bidi.Process(bidiData, resetWhitespace: false);
-        BidiLevels bidiLevels = new(bidiData.Types, bidi.ResolvedLevels.Span.ToArray(), [.. bidi.Paragraphs]);
+
+        // Vertical text is upright, and CSS text-orientation: upright treats every character as strong left to right, so
+        // the text reads from the top of the column in the order of its characters whatever the direction.
+        BidiAlgorithm.Paragraph[] paragraphs = [.. bidi.Paragraphs];
+        if (layoutMode.IsVertical())
+        {
+            bidi.ResolvedLevels.Span.Clear();
+            paragraphs = [.. paragraphs.Select(paragraph => paragraph with { Level = 0 })];
+        }
+
+        BidiLevels bidiLevels = new(bidiData.Types, bidi.ResolvedLevels.Span.ToArray(), paragraphs);
 
         // Shaping takes the directional runs of the levels with rule L1 applied to each paragraph as one line.
         // Shaping splits a font run by direction too, and comes before the lines, so where a line ends does not change it.
@@ -1188,7 +1198,7 @@ internal static class TextLayout
             // When every level is 0, rule L1 changes none and no line has a run to reverse.
             if (!bidiLevels.IsLeftToRight)
             {
-                line.OrderVisually(bidiLevels, paragraphLevel);
+                line.OrderVisually(bidiLevels, paragraphLevel, isVerticalMixedLayout);
             }
         }
 
@@ -1497,7 +1507,11 @@ internal static class TextLayout
         /// </summary>
         /// <param name="bidiLevels">The bidi types and levels of the text, before rule L1 for this line.</param>
         /// <param name="paragraphLevel">The embedding level of the paragraph that holds the line.</param>
-        public void OrderVisually(BidiLevels bidiLevels, sbyte paragraphLevel)
+        /// <param name="isVerticalMixed">
+        /// Whether the line is vertical mixed text. Its upright glyphs read from top to bottom in the order of the text,
+        /// so a glyph at an odd level takes the even level above it and stays in its place among the sideways glyphs.
+        /// </param>
+        public void OrderVisually(BidiLevels bidiLevels, sbyte paragraphLevel, bool isVerticalMixed)
         {
             // The glyphs are in logical order, so the line holds the codepoints from the first glyph to the last.
             int lineStart = this.data[0].Offset;
@@ -1521,12 +1535,12 @@ internal static class TextLayout
             }
 
             // Build up the collection of ordered runs.
-            OrderedBidiRun orderedRun = new(lineLevels[0]);
+            OrderedBidiRun orderedRun = new(LevelOf(this.data[0]));
             OrderedBidiRun? current = orderedRun;
             for (int i = 0; i < this.data.Count; i++)
             {
                 GlyphLayoutData g = this.data[i];
-                int level = lineLevels[g.Offset - lineStart];
+                int level = LevelOf(g);
                 if (level != current.Level)
                 {
                     current.Next = new(level);
@@ -1547,7 +1561,7 @@ internal static class TextLayout
             int min = int.MaxValue;
             for (int i = 0; i < this.data.Count; i++)
             {
-                int level = lineLevels[this.data[i].Offset - lineStart];
+                int level = LevelOf(this.data[i]);
                 if (level > max)
                 {
                     max = level;
@@ -1594,6 +1608,12 @@ internal static class TextLayout
             {
                 this.data.AddRange(current.AsSlice());
                 current = current.Next;
+            }
+
+            int LevelOf(GlyphLayoutData glyph)
+            {
+                int level = lineLevels[glyph.Offset - lineStart];
+                return isVerticalMixed && !glyph.IsRotated && (level & 1) != 0 ? level + 1 : level;
             }
         }
 

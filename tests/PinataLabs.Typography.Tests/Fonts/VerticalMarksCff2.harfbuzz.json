@@ -21,9 +21,9 @@
     ["OffCentreMark","\u4e8c\u0304","ttb",[[2,-950,-1760],[7,-250,-1910]],{"wght":100}],
     ["OffCentreBaseAndMark","\u4e09\u0304","ltr",[[6,0,0],[7,1000,-250]],{"wght":100}],
     ["OffCentreBaseAndMark","\u4e09\u0304","ttb",[[6,-1000,-1480],[7,0,-1730]],{"wght":100}],
-    ["RightToLeftMark","\u05d1\u05b4","btt",[[8,-600,-1760],[9,650,-1710]],{"wght":100}],
-    ["RightToLeftMarkAfterBase","\u05d1\u05d1\u05b4","btt",[[8,-600,-1760],[9,650,-1710],[8,-600,-3060]],{"wght":100}],
-    ["RightToLeftMarkBeforeBase","\u05d1\u05b4\u05d1","btt",[[8,-600,-1760],[8,-600,-3060],[9,650,-3010]],{"wght":100}],
+    ["RightToLeftMark","\u05d1\u05b4","ttb",[[8,-600,-1760],[9,650,-1710]],{"wght":100}],
+    ["RightToLeftMarkAfterBase","\u05d1\u05d1\u05b4","ttb",[[8,-600,-1760],[8,-600,-3060],[9,650,-3010]],{"wght":100}],
+    ["RightToLeftMarkBeforeBase","\u05d1\u05b4\u05d1","ttb",[[8,-600,-1760],[9,650,-1710],[8,-600,-3060]],{"wght":100}],
     ["MarkToBase","\u4e8c\u0302","ltr",[[2,0,0],[3,300,1200]],{"wght":500}],
     ["MarkToBase","\u4e8c\u0302","ttb",[[2,-950,-1690],[3,-650,-490]],{"wght":500}],
     ["MarkToBaseAfterBase","\u4e8c\u4e8c\u0323","ltr",[[2,0,0],[2,1900,0],[4,2250,-150]],{"wght":500}],
@@ -44,9 +44,9 @@
     ["OffCentreMark","\u4e8c\u0304","ttb",[[2,-950,-1690],[7,-250,-1840]],{"wght":500}],
     ["OffCentreBaseAndMark","\u4e09\u0304","ltr",[[6,0,0],[7,1000,-250]],{"wght":500}],
     ["OffCentreBaseAndMark","\u4e09\u0304","ttb",[[6,-1000,-1450],[7,0,-1700]],{"wght":500}],
-    ["RightToLeftMark","\u05d1\u05b4","btt",[[8,-600,-1690],[9,650,-1640]],{"wght":500}],
-    ["RightToLeftMarkAfterBase","\u05d1\u05d1\u05b4","btt",[[8,-600,-1690],[9,650,-1640],[8,-600,-3090]],{"wght":500}],
-    ["RightToLeftMarkBeforeBase","\u05d1\u05b4\u05d1","btt",[[8,-600,-1690],[8,-600,-3090],[9,650,-3040]],{"wght":500}],
+    ["RightToLeftMark","\u05d1\u05b4","ttb",[[8,-600,-1690],[9,650,-1640]],{"wght":500}],
+    ["RightToLeftMarkAfterBase","\u05d1\u05d1\u05b4","ttb",[[8,-600,-1690],[8,-600,-3090],[9,650,-3040]],{"wght":500}],
+    ["RightToLeftMarkBeforeBase","\u05d1\u05b4\u05d1","ttb",[[8,-600,-1690],[9,650,-1640],[8,-600,-3090]],{"wght":500}],
     ["MarkToBase","\u4e8c\u0302","ltr",[[2,0,0],[3,300,1200]],{"wght":900}],
     ["MarkToBase","\u4e8c\u0302","ttb",[[2,-950,-1620],[3,-650,-420]],{"wght":900}],
     ["MarkToBaseAfterBase","\u4e8c\u4e8c\u0323","ltr",[[2,0,0],[2,1900,0],[4,2250,-150]],{"wght":900}],
@@ -67,8 +67,8 @@
     ["OffCentreMark","\u4e8c\u0304","ttb",[[2,-950,-1620],[7,-250,-1770]],{"wght":900}],
     ["OffCentreBaseAndMark","\u4e09\u0304","ltr",[[6,0,0],[7,1000,-250]],{"wght":900}],
     ["OffCentreBaseAndMark","\u4e09\u0304","ttb",[[6,-1000,-1420],[7,0,-1670]],{"wght":900}],
-    ["RightToLeftMark","\u05d1\u05b4","btt",[[8,-600,-1620],[9,650,-1570]],{"wght":900}],
-    ["RightToLeftMarkAfterBase","\u05d1\u05d1\u05b4","btt",[[8,-600,-1620],[9,650,-1570],[8,-600,-3120]],{"wght":900}],
-    ["RightToLeftMarkBeforeBase","\u05d1\u05b4\u05d1","btt",[[8,-600,-1620],[8,-600,-3120],[9,650,-3070]],{"wght":900}]
+    ["RightToLeftMark","\u05d1\u05b4","ttb",[[8,-600,-1620],[9,650,-1570]],{"wght":900}],
+    ["RightToLeftMarkAfterBase","\u05d1\u05d1\u05b4","ttb",[[8,-600,-1620],[8,-600,-3120],[9,650,-3070]],{"wght":900}],
+    ["RightToLeftMarkBeforeBase","\u05d1\u05b4\u05d1","ttb",[[8,-600,-1620],[9,650,-1570],[8,-600,-3120]],{"wght":900}]
   ]
 }

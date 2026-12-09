@@ -127,6 +127,11 @@ public static class TestFonts
 
     public static string OperationBudgetHarfBuzzReference => GetFullPath("OperationBudget.harfbuzz.json");
 
+    // Built by tests/tools/generate_lookup_iteration_reference.py, which also writes the HarfBuzz reference.
+    public static string LookupIterationFile => GetFullPath("LookupIteration.ttf");
+
+    public static string LookupIterationHarfBuzzReference => GetFullPath("LookupIteration.harfbuzz.json");
+
     // Built by tests/tools/generate_font_run_context_reference.py, which also writes the HarfBuzz reference.
     public static string FontRunContextFile => GetFullPath("FontRunContext.ttf");
 

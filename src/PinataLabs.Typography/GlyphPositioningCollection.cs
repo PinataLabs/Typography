@@ -809,7 +809,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
     /// <summary>
     /// Updates the position of the glyph at the specified index, if the font draws it. The glyph moves by the change to its
-    /// offset since the last update, so a pass can set the offset of a glyph that an earlier pass positioned.
+    /// offset since the last update, so a pass can set the offset of a glyph that an earlier pass positioned. Each layer of
+    /// a color glyph moves with it.
     /// </summary>
     /// <param name="fontMetrics">The font metrics.</param>
     /// <param name="index">The zero-based index of the element.</param>
@@ -825,10 +826,9 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
         // The glyph takes the change only when a metric of it does, so an update that moves none leaves it for the next.
         (int X, int Y)? change = null;
-        ushort glyphId = data.GlyphId;
         foreach (GlyphMetrics m in this.glyphs[index].Metrics)
         {
-            if (m.GlyphId == glyphId && fontMetrics == m.FontMetrics)
+            if (fontMetrics == m.FontMetrics)
             {
                 if (isDirtyXY)
                 {
@@ -854,17 +854,16 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
-    /// Adds dx to the advance width of the glyphs at the given index and id, which are glyphs of horizontal text.
+    /// Adds dx to the advance width of the glyph at the given index, which is a glyph of horizontal text.
     /// </summary>
     /// <param name="fontMetrics">The font face with metrics.</param>
     /// <param name="index">The zero-based index of the element.</param>
-    /// <param name="glyphId">The id of the glyph to offset.</param>
     /// <param name="dx">The delta x-advance.</param>
-    public void Advance(FontMetrics fontMetrics, int index, ushort glyphId, short dx)
+    public void Advance(FontMetrics fontMetrics, int index, short dx)
     {
         foreach (GlyphMetrics m in this.glyphs[index].Metrics)
         {
-            if (m.GlyphId == glyphId && fontMetrics == m.FontMetrics)
+            if (fontMetrics == m.FontMetrics)
             {
                 m.ApplyAdvance(dx);
             }
@@ -872,18 +871,17 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
-    /// Moves the glyphs at the given index and id by dx and dy. Their advance stays the same.
+    /// Moves the glyph at the given index by dx and dy. Its advance stays the same.
     /// </summary>
     /// <param name="fontMetrics">The font face with metrics.</param>
     /// <param name="index">The zero-based index of the element.</param>
-    /// <param name="glyphId">The id of the glyph to move.</param>
     /// <param name="dx">The delta x-offset.</param>
     /// <param name="dy">The delta y-offset.</param>
-    public void Offset(FontMetrics fontMetrics, int index, ushort glyphId, short dx, short dy)
+    public void Offset(FontMetrics fontMetrics, int index, short dx, short dy)
     {
         foreach (GlyphMetrics m in this.glyphs[index].Metrics)
         {
-            if (m.GlyphId == glyphId && fontMetrics == m.FontMetrics)
+            if (fontMetrics == m.FontMetrics)
             {
                 m.ApplyOffset(dx, dy);
             }

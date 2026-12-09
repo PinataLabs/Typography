@@ -3,9 +3,25 @@
 ## Shared HarfBuzz helpers
 
 `harfbuzz_reference.py` holds what the `generate_*_reference.py` scripts share: `build_font` saves a font of empty glyphs,
-`load_font` and `shape_line` shape a line with HarfBuzz and give the glyph IDs, places and advance, and `write_reference`
-and `write_unique_rows` write the reference JSON. A script imports it from its own folder, so each one still runs as
-`python tests/tools/<name>.py` from the repository root.
+`script_runs` splits text into script runs as the library does, `load_font` and `shape_line` shape a line with HarfBuzz
+and give the glyph IDs, places and advance, and `write_reference` and `write_unique_rows` write the reference JSON. A
+script imports it from its own folder, so each one still runs as `python tests/tools/<name>.py` from the repository root.
+
+### Script runs
+
+A caller of HarfBuzz itemizes text by script and shapes each script run in a buffer of its own. The library does the
+same with one rule, `ShapingRunEnumerator.GetScriptRunEnd`, which `GlyphNormalizer` also uses. `script_runs` mirrors
+that rule, so a reference that shapes text of several scripts must use it:
+
+- Each character has the Script property of `src/PinataLabs.Typography.UnicodeTrieGenerator/Rules/Scripts.txt`, the
+  file that the library is built from. A code point that the file does not list has the script Unknown.
+- A character of the scripts Common, Inherited or Unknown joins the run before it. At the start of the text it joins
+  the first run.
+- Any other character starts a new run when its script is not the script of the run. This is also true for a
+  combining mark: a Hebrew point after a Latin letter is a run of its own (issue #212).
+
+When the library rule changes, change `script_runs` in the same way and write the references that use it again:
+`generate_normalization_reference.py` and `generate_script_run_context_reference.py`.
 
 ## Font program fixtures
 
@@ -491,8 +507,13 @@ The output is deterministic for one HarfBuzz version and one `UnicodeData.txt`. 
 The reference holds five lists:
 
 - `cases` has the glyph IDs that HarfBuzz gives for each named text.
-- `scan` has the glyph IDs for 6427 texts: each character alone in both scan fonts, the two parts of each
-  decomposition, the full decomposition, and each pair of combining classes after a base.
+- `scan` has the glyph IDs for 6492 texts: each character alone in both scan fonts, the two parts of each
+  decomposition, the full decomposition, each pair of combining classes after a base, and e with the Hebrew hiriq
+  U+05B4 and the acute U+0301 (issue #212).
+
+The script shapes each text as a caller of HarfBuzz does, with one buffer for each script run that `script_runs` gives.
+A mark of another script than its base is a run of its own, so it does not compose or sort with the marks of the base.
+Each run takes the direction that HarfBuzz guesses for the whole text.
 - `positioned` has the glyph IDs and where HarfBuzz draws each glyph, for the spaces that a font lacks, for
   marks in a font without GPOS, and for text that a `kern` table kerns.
 - `scripts` has the same for one letter and a mark of each script. What happens to the mark shows the shaper
@@ -830,7 +851,9 @@ of one glyph is a single substitution, which keeps the component and the class; 
 gives its glyphs the base class in a font without GDEF, so a lookup that ignores ligatures changes them, and keeps the
 general category Lo of the ligature, so fallback mark positioning takes them for no marks; and in Devanagari, a reph
 ligated from a glyph of a one-glyph sequence substitution moves after the base, and a pre-base-reordering consonant whose
-pref ligature does not form makes HarfBuzz find the base again. The script says what each text tests. The reference holds the glyph ID and the place of each glyph that HarfBuzz gives.
+pref ligature does not form makes HarfBuzz find the base again. `LigaturePropertiesBits.ttf` shows that HarfBuzz
+keeps the ligature id in three bits and the component in four, so an eighth ligature takes the id of the first, and a
+mark on component 16 or 17 goes on the component that the low four bits give. The script says what each text tests. The reference holds the glyph ID and the place of each glyph that HarfBuzz gives.
 
 `LigaturePropertiesTests` checks that the library puts the same glyphs in the same places.
 
@@ -839,6 +862,25 @@ repository root:
 
 ```
 python tests/tools/generate_ligature_properties_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+
+## COLR positioning reference
+
+`generate_colr_positioning_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/ColrPositioning.ttf` and writes
+`ColrPositioning.harfbuzz.json` next to it, for issue #199. The font has a COLR version 0 table that gives two color
+layers to A, V and the acute, and none to b. GPOS kerns A and V, and b and A, and attaches the acute to A and to b.
+HarfBuzz shapes the glyphs, not their layers, so the reference holds the layer glyph IDs of each color glyph and the
+glyph ID and the place of each glyph that HarfBuzz gives.
+
+`ColrPositioningTests` checks that the library puts each layer where HarfBuzz puts its glyph.
+
+To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
+repository root:
+
+```
+python tests/tools/generate_colr_positioning_reference.py
 ```
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
@@ -893,7 +935,7 @@ apply only with a digit next to a Hebrew letter, which the Unicode Bidirectional
 one gives a digit an alternate only in the Hebrew script, one applies only with an upright Han character next to a
 sideways hyphen-minus, one checks that a mark stays in the upright run of its base, and one that the sideways ZWJ of an
 emoji ZWJ sequence stays in the upright run of its grapheme cluster, and one that an emoji after a letter and ZWJ is
-a grapheme cluster and an upright run of its own, and one that ZWNJ continues the upright grapheme cluster of an emoji. The script splits each text into script runs as the library does, with Common and Inherited characters in the run before them, the Hebrew texts into runs of
+a grapheme cluster and an upright run of its own, and one that ZWNJ continues the upright grapheme cluster of an emoji. The script splits each text into script runs as the library does, with `script_runs`, so Common and Inherited characters are in the run before them, the Hebrew texts into runs of
 one direction too, which keep the Hebrew script, and the vertical text into runs of one orientation, and shapes each
 run in its own buffer. For each case that crosses a boundary it also shapes the text in one buffer, where the lookup
 applies. Other cases check where the nested lookups of a context lookup apply: not at a second input glyph that a
@@ -954,6 +996,28 @@ repository root:
 
 ```
 python tests/tools/generate_operation_budget_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+
+## Lookup iteration reference
+
+`generate_lookup_iteration_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/LookupIteration.ttf` and
+writes `LookupIteration.harfbuzz.json` next to it (issue #206). HarfBuzz applies a lookup at each glyph in turn. When
+the lookup applies, the lookup sets the glyph to try next: a context or chain context lookup goes on after its input, a
+multiple substitution after the glyphs that it put in, and a pair positioning lookup at the second glyph of the pair, or
+after it when the second value record has a format. The font has a case for each: context and chain context
+substitutions, a context substitution that adds a glyph, a multiple substitution, a multiple substitution of no glyphs,
+a context positioning lookup, and pair positioning lookups of format 1 and 2. A pair with only the first value record is
+the control. The reference holds the glyph ID and the place of each glyph.
+
+`LookupIterationTests` checks that the library gives the same glyphs in the same places.
+
+To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
+repository root:
+
+```
+python tests/tools/generate_lookup_iteration_reference.py
 ```
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
@@ -1332,10 +1396,10 @@ text is shaped in horizontal and in vertical text. A row gives where HarfBuzz pu
 from the start of the line. The start of a vertical line is the middle of the column, at its top. `VerticalMarksTests`
 checks that the layout places the glyphs as HarfBuzz does.
 
-The `mark` feature also attaches the Hebrew point hiriq to the letter bet, for issue #224. The layout puts a
-right-to-left run of a vertical line from the bottom of the column to its top, so the Hebrew texts are shaped in that
-direction only ("btt"). HarfBuzz gives the glyphs of such a row from the top of the column, each mark after its base,
-and so does the layout.
+The `mark` feature also attaches the Hebrew point hiriq to the letter bet, for issue #224. The Hebrew texts are shaped
+in vertical text only ("ttb"). Upright text in a vertical line reads from the top of the column to its bottom in the
+order of its characters, as CSS `text-orientation: upright` reads it, whatever its direction in horizontal text (issue
+#226). Vertical mixed text turns Hebrew, so `VerticalMarksTests` checks these rows in vertical text only.
 
 The script also builds `VerticalMarksCff.otf` and writes `VerticalMarksCff.harfbuzz.json`, for issue #223. That font
 has the same glyphs as CFF outlines, the same metrics and features, and a `VORG` table. Each `VORG` origin is not where
@@ -1358,14 +1422,13 @@ For issue #227, the script also builds three more fonts and writes a reference f
 
 `VerticalMarksTests` checks that the layout gives the rows of these fonts.
 
-For issue #242, the script also builds `VerticalMarksBottomToTop.ttf` and writes `VerticalMarksBottomToTop.harfbuzz.json`.
-The font has Hebrew and Arabic letters and lookups whose result depends on the order of the glyphs: a ligature, a
-contextual substitution, a multiple substitution, a pair adjustment, a contextual adjustment, marks on the components
-of a ligature, and the joining forms of Arabic. Each text is shaped from right to left in horizontal text ("rtl"), as a
-control, and from the bottom of the column to its top ("btt"). HarfBuzz turns a bottom-to-top buffer top to bottom
-before GSUB and GPOS, so a lookup that matches a text in an "rtl" row matches the reverse of that text in a "btt" row.
-In vertical text HarfBuzz shapes Arabic with its default shaper, so the letters of the "btt" rows do not join. The
-layout gives the glyphs of a "btt" row in the order of HarfBuzz, from the top of the column.
+For issues #242 and #226, the script also builds `VerticalMarksRightToLeft.ttf` and writes
+`VerticalMarksRightToLeft.harfbuzz.json`. The font has Hebrew and Arabic letters and lookups whose result depends on the
+order of the glyphs: a ligature, a contextual substitution, a multiple substitution, a pair adjustment, a contextual
+adjustment, marks on the components of a ligature, and the joining forms of Arabic. Each text is shaped from right to
+left in horizontal text ("rtl"), as a control, and from top to bottom ("ttb"). Each lookup matches in one order only, so
+the "ttb" rows show that the text is shaped in the order of its characters. In vertical text HarfBuzz shapes Arabic with
+its default shaper, so the letters of the "ttb" rows do not join.
 
 To write the fonts and the files again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this
 from the repository root:

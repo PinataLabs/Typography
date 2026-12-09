@@ -25,9 +25,9 @@ public class LookupType2Format1SubTableTests
         GlyphPositioningCollection positionings = new(options);
         positionings.TryAdd(font, substitutions);
 
-        LookupType2SubTable.LookupType2Format1SubTable subTable = new(new FixedCoverageTable(5), [], default);
+        LookupType2SubTable.LookupType2Format1SubTable subTable = new(new FixedCoverageTable(5), [], default, default);
 
-        bool updated = subTable.TryUpdatePosition(font.FontMetrics, null!, positionings, default, 0, 2);
+        bool updated = subTable.TryUpdatePosition(font.FontMetrics, null!, positionings, default, 0, 2, out _);
 
         await Assert.That(updated).IsFalse();
     }

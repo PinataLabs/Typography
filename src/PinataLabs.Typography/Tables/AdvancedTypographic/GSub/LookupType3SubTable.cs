@@ -89,8 +89,10 @@ internal sealed class LookupType3Format1SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
         ushort glyphId = collection[index].GlyphId;
         if (glyphId == 0)
         {

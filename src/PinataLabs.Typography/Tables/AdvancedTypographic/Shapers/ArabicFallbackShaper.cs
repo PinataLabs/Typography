@@ -104,11 +104,13 @@ internal static class ArabicFallbackShaper
             return count;
         }
 
-        for (int i = index; i < index + count; i++)
+        int i = index;
+        while (i < index + count)
         {
             int before = collection.Count;
-            ligatures.TrySubstitution(fontMetrics, gsub, collection, features, i, index + count - i);
+            ligatures.TrySubstitution(fontMetrics, gsub, collection, features, i, index + count - i, out int next);
             count += collection.Count - before;
+            i = next;
         }
 
         return count;

@@ -37,16 +37,23 @@ internal static class LookupType2SubTable
     private static int GetSecondIndex(FontMetrics fontMetrics, GlyphPositioningCollection collection, LookupFlags lookupFlags, LookupFeatures features, int index)
         => new SkippingGlyphIterator(fontMetrics, collection, index, lookupFlags, features.InputIgnorables).Next();
 
+    // As in HarfBuzz (PairSet::apply and PairPosFormat2::apply), a pair goes on at its second glyph, so that glyph can be
+    // the first of the next pair. When the second value record has a format, it goes on after the second glyph.
+    private static int GetNextIndex(int second, ValueFormat valueFormat2)
+        => valueFormat2 == 0 ? second : second + 1;
+
     internal sealed class LookupType2Format1SubTable : LookupSubTable
     {
         private readonly CoverageTable coverageTable;
         private readonly PairSetTable[] pairSets;
+        private readonly ValueFormat valueFormat2;
 
-        public LookupType2Format1SubTable(CoverageTable coverageTable, PairSetTable[] pairSets, LookupFlags lookupFlags)
+        public LookupType2Format1SubTable(CoverageTable coverageTable, PairSetTable[] pairSets, ValueFormat valueFormat2, LookupFlags lookupFlags)
             : base(lookupFlags)
         {
             this.coverageTable = coverageTable;
             this.pairSets = pairSets;
+            this.valueFormat2 = valueFormat2;
         }
 
         public static LookupType2Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
@@ -90,7 +97,7 @@ internal static class LookupType2SubTable
 
             var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
 
-            return new LookupType2Format1SubTable(coverageTable, pairSets, lookupFlags);
+            return new LookupType2Format1SubTable(coverageTable, pairSets, valueFormat2, lookupFlags);
         }
 
         public override bool TryUpdatePosition(
@@ -99,8 +106,10 @@ internal static class LookupType2SubTable
             GlyphPositioningCollection collection,
             LookupFeatures features,
             int index,
-            int count)
+            int count,
+            out int next)
         {
+            next = index + 1;
             if (count <= 1)
             {
                 return false;
@@ -136,6 +145,7 @@ internal static class LookupType2SubTable
                     ValueRecord record2 = pairValueRecord.ValueRecord2;
                     AdvancedTypographicUtils.ApplyPosition(fontMetrics, collection, second, record2);
 
+                    next = GetNextIndex(second, this.valueFormat2);
                     return true;
                 }
             }
@@ -194,12 +204,14 @@ internal static class LookupType2SubTable
         private readonly Class1Record[] class1Records;
         private readonly ClassDefinitionTable classDefinitionTable1;
         private readonly ClassDefinitionTable classDefinitionTable2;
+        private readonly ValueFormat valueFormat2;
 
         public LookupType2Format2SubTable(
             CoverageTable coverageTable,
             Class1Record[] class1Records,
             ClassDefinitionTable classDefinitionTable1,
             ClassDefinitionTable classDefinitionTable2,
+            ValueFormat valueFormat2,
             LookupFlags lookupFlags)
             : base(lookupFlags)
         {
@@ -207,6 +219,7 @@ internal static class LookupType2SubTable
             this.class1Records = class1Records;
             this.classDefinitionTable1 = classDefinitionTable1;
             this.classDefinitionTable2 = classDefinitionTable2;
+            this.valueFormat2 = valueFormat2;
         }
 
         public static LookupType2Format2SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
@@ -261,7 +274,7 @@ internal static class LookupType2SubTable
             var classDefTable1 = ClassDefinitionTable.Load(reader, offset + classDef1Offset);
             var classDefTable2 = ClassDefinitionTable.Load(reader, offset + classDef2Offset);
 
-            return new LookupType2Format2SubTable(coverageTable, class1Records, classDefTable1, classDefTable2, lookupFlags);
+            return new LookupType2Format2SubTable(coverageTable, class1Records, classDefTable1, classDefTable2, valueFormat2, lookupFlags);
         }
 
         public override bool TryUpdatePosition(
@@ -270,8 +283,10 @@ internal static class LookupType2SubTable
             GlyphPositioningCollection collection,
             LookupFeatures features,
             int index,
-            int count)
+            int count,
+            out int next)
         {
+            next = index + 1;
             if (count <= 1)
             {
                 return false;
@@ -322,6 +337,7 @@ internal static class LookupType2SubTable
                 ValueRecord record2 = class2Record.ValueRecord2;
                 AdvancedTypographicUtils.ApplyPosition(fontMetrics, collection, second, record2);
 
+                next = GetNextIndex(second, this.valueFormat2);
                 return true;
             }
 

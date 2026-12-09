@@ -46,21 +46,21 @@ horizontal text only. `mark` also adds to both advances of U+4E8C before two cir
 along the line only, so the circumflexes do not move across it.
 
 VerticalMarksCursive.ttf chains ideographs, Hebrew letters and Arabic letters with cursive lookups, among glyphs whose
-vertical origins differ (issue #237). HarfBuzz shapes a bottom-to-top buffer top to bottom with its glyphs in reverse,
-so there the exit anchor of a glyph joins the entry anchor of the glyph before it in the text. The Hebrew and Arabic
-texts are also shaped right to left in horizontal text ("rtl").
+vertical origins differ (issue #237). The Hebrew and Arabic texts are also shaped right to left in horizontal text
+("rtl").
 
-VerticalMarksBottomToTop.ttf has Hebrew and Arabic letters with lookups whose result depends on the order of the
+VerticalMarksRightToLeft.ttf has Hebrew and Arabic letters with lookups whose result depends on the order of the
 glyphs: a ligature, a contextual substitution, a pair adjustment, a contextual adjustment, marks on the components of
-a ligature, a multiple substitution, and the joining forms of Arabic (issue #242). HarfBuzz turns a bottom-to-top buffer top to bottom before
-GSUB and GPOS (`hb_ensure_native_direction`), so each lookup sees the last letter of the text first, and each letter
-keeps its marks after it. HarfBuzz gives the joining forms in that order too.
+a ligature, a multiple substitution, and the joining forms of Arabic (issues #242 and #226). Each text is shaped right
+to left in horizontal text ("rtl"), as a control, and from top to bottom ("ttb"). In vertical text HarfBuzz shapes
+Arabic with its default shaper, so the letters do not join.
 
-Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts are shaped from the
-bottom of the column to its top ("btt") only, which is where the layout puts a right-to-left run of a vertical line.
-HarfBuzz gives the glyphs of such a line from its top, each mark after its base. Each row holds the case, the text, the
-direction, and the glyph ID, x and y of each glyph: where HarfBuzz puts the horizontal origin of the glyph, in font
-units from the start of the line, with y up. The start of a vertical line is the middle of the column, at its top.
+Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts of the master fonts are
+shaped in vertical text only. Upright text in a vertical line reads from top to bottom in the order of its characters,
+as CSS `text-orientation: upright` reads it, so a right-to-left script is shaped top to bottom too (issue #226).
+Vertical mixed text turns these scripts, so VerticalMarksTests checks their vertical rows in vertical text only. Each
+row holds the case, the text, the direction, and the glyph ID, x and y of each glyph: where HarfBuzz puts the
+horizontal origin of the glyph, in font units from the start of the line, with y up. The start of a vertical line is the middle of the column, at its top.
 VerticalMarksTests reads it.
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
@@ -263,7 +263,7 @@ feature mark {
 """
 
 # The texts of VerticalMarksCursive.ttf. The ideographs are shaped in horizontal and in vertical text. The Hebrew and
-# Arabic texts are shaped right to left in horizontal text, as a control, and from the bottom of the column to its top.
+# Arabic texts are shaped right to left in horizontal text, as a control, and from top to bottom.
 CURSIVE_CASES = [
     ("IdeographCursiveChainOfThree", [0x4E00, 0x4E8C, 0x4E09]),
     ("IdeographCursiveChainReattached", [0x4E03, 0x4E07, 0x4E08]),
@@ -275,9 +275,9 @@ RIGHT_TO_LEFT_CURSIVE_CASES = [
     ("ArabicCursiveChainOfThree", [0x0628, 0x062A, 0x062B]),
 ]
 
-BOTTOM_TO_TOP_FONT = "VerticalMarksBottomToTop.ttf"
-# As GLYPHS, for VerticalMarksBottomToTop.ttf.
-BOTTOM_TO_TOP_GLYPHS = {
+RIGHT_TO_LEFT_FONT = "VerticalMarksRightToLeft.ttf"
+# As GLYPHS, for VerticalMarksRightToLeft.ttf.
+RIGHT_TO_LEFT_GLYPHS = {
     "u05D1": (1200, (100, 0, 1100, 1000), 1300, 200),
     "u05D2": (900, (100, 0, 800, 1000), 1100, 300),
     "u05D3": (1100, (100, 0, 1000, 1000), 1500, 100),
@@ -304,7 +304,7 @@ BOTTOM_TO_TOP_GLYPHS = {
 
 # Each lookup matches two glyphs in one order only. HarfBuzz applies `kern` in horizontal text only, so `mark` holds the
 # adjustments, whose values move a glyph along the line and across it and change both of its advances.
-BOTTOM_TO_TOP_FEATURES = """
+RIGHT_TO_LEFT_FEATURES = """
 languagesystem DFLT dflt;
 languagesystem hebr dflt;
 languagesystem arab dflt;
@@ -368,9 +368,9 @@ feature mark {
 } mark;
 """
 
-# The texts of VerticalMarksBottomToTop.ttf, which are shaped right to left in horizontal text, as a control, and from
-# the bottom of the column to its top. A lookup that matches a text in one of the two matches its reverse in the other.
-BOTTOM_TO_TOP_SHAPING_CASES = [
+# The texts of VerticalMarksRightToLeft.ttf, which are shaped right to left in horizontal text, as a control, and from
+# top to bottom. Each lookup matches in one order only, so a text and its reverse tell the two orders apart.
+RIGHT_TO_LEFT_SHAPING_CASES = [
     ("LigatureInTextOrder", [0x05D1, 0x05D2]),
     ("LigatureAgainstTextOrder", [0x05D2, 0x05D1]),
     ("ContextualSubstitutionInTextOrder", [0x05D3, 0x05D1]),
@@ -413,8 +413,8 @@ CASES = [
     ("OffCentreBaseAndMark", [0x4E09, 0x0304]),
 ]
 
-# The texts that are shaped from bottom to top only. generate_hebrew_marks_reference.py has Hebrew in horizontal text.
-BOTTOM_TO_TOP_CASES = [
+# The texts that are shaped in vertical text only. generate_hebrew_marks_reference.py has Hebrew in horizontal text.
+RIGHT_TO_LEFT_CASES = [
     ("RightToLeftMark", [0x05D1, 0x05B4]),
     ("RightToLeftMarkAfterBase", [0x05D1, 0x05D1, 0x05B4]),
     ("RightToLeftMarkBeforeBase", [0x05D1, 0x05B4, 0x05D1]),
@@ -498,9 +498,9 @@ def build_cursive_font():
     return builder.font
 
 
-def build_bottom_to_top_font():
-    builder = build_box_font(BOTTOM_TO_TOP_FONT, BOTTOM_TO_TOP_GLYPHS)
-    addOpenTypeFeaturesFromString(builder.font, BOTTOM_TO_TOP_FEATURES)
+def build_right_to_left_font():
+    builder = build_box_font(RIGHT_TO_LEFT_FONT, RIGHT_TO_LEFT_GLYPHS)
+    addOpenTypeFeaturesFromString(builder.font, RIGHT_TO_LEFT_FEATURES)
     return builder.font
 
 
@@ -560,7 +560,7 @@ def shape(font, code_points, direction):
     return glyphs
 
 
-def shape_cases(font, cases_by_directions=((CASES, ("ltr", "ttb")), (BOTTOM_TO_TOP_CASES, ("btt",))), **header):
+def shape_cases(font, cases_by_directions=((CASES, ("ltr", "ttb")), (RIGHT_TO_LEFT_CASES, ("ttb",))), **header):
     rows = []
     for cases, directions in cases_by_directions:
         for case, code_points in cases:
@@ -580,12 +580,12 @@ def main():
     write_reference(os.path.join(FONTS, os.path.splitext(UPRIGHT_CLUSTERS_FONT)[0] + ".harfbuzz.json"), rows)
 
     font = load_font(save(build_cursive_font(), CURSIVE_FONT))
-    rows = shape_cases(font, ((CURSIVE_CASES, ("ltr", "ttb")), (RIGHT_TO_LEFT_CURSIVE_CASES, ("rtl", "btt"))))
+    rows = shape_cases(font, ((CURSIVE_CASES, ("ltr", "ttb")), (RIGHT_TO_LEFT_CURSIVE_CASES, ("rtl", "ttb"))))
     write_reference(os.path.join(FONTS, os.path.splitext(CURSIVE_FONT)[0] + ".harfbuzz.json"), rows)
 
-    font = load_font(save(build_bottom_to_top_font(), BOTTOM_TO_TOP_FONT))
-    rows = shape_cases(font, ((BOTTOM_TO_TOP_SHAPING_CASES, ("rtl", "btt")),))
-    write_reference(os.path.join(FONTS, os.path.splitext(BOTTOM_TO_TOP_FONT)[0] + ".harfbuzz.json"), rows)
+    font = load_font(save(build_right_to_left_font(), RIGHT_TO_LEFT_FONT))
+    rows = shape_cases(font, ((RIGHT_TO_LEFT_SHAPING_CASES, ("rtl", "ttb")),))
+    write_reference(os.path.join(FONTS, os.path.splitext(RIGHT_TO_LEFT_FONT)[0] + ".harfbuzz.json"), rows)
 
     font = load_font(build_variable_font())
     rows = []

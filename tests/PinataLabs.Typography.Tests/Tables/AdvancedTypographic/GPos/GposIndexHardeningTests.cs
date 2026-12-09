@@ -22,7 +22,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType2SubTable.LookupType2Format2SubTable subTable = CreatePairFormat2(classDef1: 3, classDef2: 0);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 0, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 0, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -31,7 +31,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType2SubTable.LookupType2Format2SubTable subTable = CreatePairFormat2(classDef1: 0, classDef2: 3);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 0, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 0, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -40,7 +40,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType4SubTable.LookupType4Format1SubTable subTable = CreateType4(markIndex: 5, baseIndex: 0);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -49,7 +49,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType4SubTable.LookupType4Format1SubTable subTable = CreateType4(markIndex: 0, baseIndex: 5);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -58,7 +58,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType4SubTable.LookupType4Format1SubTable subTable = CreateType4(markIndex: 0, baseIndex: 0, markClass: 4);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -67,7 +67,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType4SubTable.LookupType4Format1SubTable subTable = CreateType4(markIndex: 0, baseIndex: 0);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsTrue();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsTrue();
     }
 
     [Test]
@@ -76,7 +76,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType5SubTable.LookupType5Format1SubTable subTable = CreateType5(markIndex: 5, ligatureIndex: 0);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -85,7 +85,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType5SubTable.LookupType5Format1SubTable subTable = CreateType5(markIndex: 0, ligatureIndex: 5);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -94,7 +94,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType5SubTable.LookupType5Format1SubTable subTable = CreateType5(markIndex: 0, ligatureIndex: 0, markClass: 4);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -105,7 +105,7 @@ public class GposIndexHardeningTests
         collection[0].CodePointCount = 0;
         LookupType5SubTable.LookupType5Format1SubTable subTable = CreateType5(markIndex: 0, ligatureIndex: 0);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsTrue();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsTrue();
     }
 
     [Test]
@@ -115,7 +115,7 @@ public class GposIndexHardeningTests
         collection[0].CodePointCount = 3;
         LookupType5SubTable.LookupType5Format1SubTable subTable = CreateType5(markIndex: 0, ligatureIndex: 0, componentCount: 1);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsTrue();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsTrue();
     }
 
     [Test]
@@ -124,7 +124,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = Setup("AB");
         LookupType5SubTable.LookupType5Format1SubTable subTable = CreateType5(markIndex: 0, ligatureIndex: 0, componentCount: 0);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -133,7 +133,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = SetupMarks();
         LookupType6SubTable.LookupType6Format1SubTable subTable = CreateType6(mark1Index: 5, mark2Index: 0);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -142,7 +142,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = SetupMarks();
         LookupType6SubTable.LookupType6Format1SubTable subTable = CreateType6(mark1Index: 0, mark2Index: 5);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -151,7 +151,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = SetupMarks();
         LookupType6SubTable.LookupType6Format1SubTable subTable = CreateType6(mark1Index: 0, mark2Index: 0, markClass: 4);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsFalse();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsFalse();
     }
 
     [Test]
@@ -160,7 +160,7 @@ public class GposIndexHardeningTests
         (Font font, GlyphPositioningCollection collection) = SetupMarks();
         LookupType6SubTable.LookupType6Format1SubTable subTable = CreateType6(mark1Index: 0, mark2Index: 0);
 
-        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2)).IsTrue();
+        await Assert.That(subTable.TryUpdatePosition(font.FontMetrics, null!, collection, default, 1, 2, out _)).IsTrue();
     }
 
     private static (Font Font, GlyphPositioningCollection Collection) Setup(string text)
@@ -195,7 +195,7 @@ public class GposIndexHardeningTests
         // One Class1Record holding one Class2Record, no value formats.
         BigEndianBinaryWriter writer = new();
         Class1Record record = Class1Record.Load(writer.GetReader(), 1, default, default, 0);
-        return new(new FixedCoverageTable(0), [record], new FixedClassDef(classDef1), new FixedClassDef(classDef2), default);
+        return new(new FixedCoverageTable(0), [record], new FixedClassDef(classDef1), new FixedClassDef(classDef2), default, default);
     }
 
     private static LookupType4SubTable.LookupType4Format1SubTable CreateType4(int markIndex, int baseIndex, ushort markClass = 0)

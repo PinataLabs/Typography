@@ -17,6 +17,10 @@ internal class NotImplementedSubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
-        => false;
+        int count,
+        out int next)
+    {
+        next = index + 1;
+        return false;
+    }
 }
