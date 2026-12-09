@@ -61,6 +61,15 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A Devanagari or other Indic syllable with more than four dependent signs, three joiners before a sign, three
+  cantillation marks or four consonants joined by virama stays one cluster, as in HarfBuzz. The syllable grammar
+  limited each of these, so the rest of the syllable became a broken cluster with an inserted dotted circle (#231).
+- A font without a `vmtx` table centres each upright glyph between the ascender and the descender of the font, as
+  HarfBuzz does. The vertical origin was at the ascender (#227).
+- A variable font with a `VVAR` vertical origin map moves the `VORG` origin of each glyph by its delta (#227).
+- In vertical mixed text, a mark kept from the text font on a base that a fallback font draws takes the orientation of
+  that base, and a mark of a font without GPOS on an upright base sits as in `VerticalLeftRight`. A mark took the
+  orientation of its own code point, so it was turned sideways or moved back by its advance (#228).
 - A CFF or CFF2 font with a `VORG` table takes the vertical origin of each glyph from it, as HarfBuzz does. The origin
   came from the `vmtx` top side bearing and the top of the outline, so glyphs and marks in vertical text could sit off
   from where HarfBuzz puts them (#223).
