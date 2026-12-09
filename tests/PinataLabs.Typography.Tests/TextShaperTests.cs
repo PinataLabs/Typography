@@ -285,6 +285,28 @@ public class TextShaperTests
     public async Task SyntheticCasesGiveTheGlyphsThatHarfBuzzGives()
         => await Assert.That(Differences(HarfBuzz.Rows.Where(r => r.Font == "TextShaper.ttf"), withScript: true, positions: true)).IsEmpty();
 
+    // An override puts a run against the direction of its script. The layout draws its glyphs in the order that HarfBuzz
+    // gives them, which shapes the run in the direction of its script with its grapheme clusters in reverse.
+    [Test]
+    [Arguments("RightToLeftLatinLigature")]
+    [Arguments("RightToLeftLatin")]
+    [Arguments("RightToLeftLatinMarkStack")]
+    [Arguments("HebrewLeftToRight")]
+    public async Task LayoutDrawsARunAgainstItsScriptInTheOrderThatHarfBuzzGives(string name)
+    {
+        foreach (Row row in HarfBuzz.Rows.Where(r => r.Name == name))
+        {
+            Font font = GetFont(row.Font);
+            string overrideCharacter = row.Direction == "rtl" ? "\u202E" : "\u202D";
+            int[] actual = TextLayout.GenerateLayout((overrideCharacter + row.Text + "\u202C").AsSpan(), new TextOptions(font))
+                .Where(g => g.Glyph.GlyphMetrics.CodePoint.Value is not (0x202C or 0x202D or 0x202E))
+                .Select(g => (int)g.Glyph.GlyphMetrics.GlyphId)
+                .ToArray();
+
+            await Assert.That(actual).IsEquivalentTo(row.Glyphs.Select(g => g[0]), CollectionOrdering.Matching);
+        }
+    }
+
     [Test]
     [MethodDataSource(nameof(Faces))]
     public async Task RunsOfMarksGiveTheGlyphIdsAndClustersThatHarfBuzzGives(string fontName)
