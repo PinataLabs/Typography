@@ -330,6 +330,22 @@ internal class GPosTable : Table
 
     private static void FixMarkAttachment(GlyphPositioningCollection collection, int index, int count)
     {
+        // The advances from the start of the run to each glyph, so that a mark adds those up to its base in one step,
+        // however many marks share the base. As in HarfBuzz, a default-ignorable glyph has no advance by now.
+        using Buffer<int> widthsBuffer = new(count + 1);
+        using Buffer<int> heightsBuffer = new(count + 1);
+        Span<int> widths = widthsBuffer.GetSpan();
+        Span<int> heights = heightsBuffer.GetSpan();
+        widths[0] = 0;
+        heights[0] = 0;
+        for (int i = 0; i < count; i++)
+        {
+            GlyphShapingData data = collection[i + index];
+            bool advances = !data.IsDefaultIgnorable;
+            widths[i + 1] = widths[i] + (advances ? data.Bounds.Width : 0);
+            heights[i + 1] = heights[i] + (advances ? data.Bounds.Height : 0);
+        }
+
         for (int i = 0; i < count; i++)
         {
             int currentIndex = i + index;
@@ -350,33 +366,18 @@ internal class GPosTable : Table
                     data.Bounds.Y += AdvancedTypographicUtils.Round(origin.Y);
                 }
 
-                // As in HarfBuzz, a default-ignorable glyph between them has no advance by now. The advance height
-                // goes down the line, against y.
+                // The advance height goes down the line, against y.
                 if (data.Direction == TextDirection.LeftToRight)
                 {
-                    for (int k = j; k < currentIndex; k++)
-                    {
-                        markData = collection[k];
-                        if (!markData.IsDefaultIgnorable)
-                        {
-                            data.Bounds.X -= markData.Bounds.Width;
-                            data.Bounds.Y += markData.Bounds.Height;
-                        }
-                    }
+                    data.Bounds.X -= widths[i] - widths[j - index];
+                    data.Bounds.Y += heights[i] - heights[j - index];
                 }
                 else
                 {
                     // Also for a right-to-left run of a vertical line, which the layout puts from the bottom of the
                     // column to its top: the glyphs come to the pen in reverse order, the mark before its base.
-                    for (int k = j + 1; k < currentIndex + 1; k++)
-                    {
-                        markData = collection[k];
-                        if (!markData.IsDefaultIgnorable)
-                        {
-                            data.Bounds.X += markData.Bounds.Width;
-                            data.Bounds.Y -= markData.Bounds.Height;
-                        }
-                    }
+                    data.Bounds.X += widths[i + 1] - widths[j + 1 - index];
+                    data.Bounds.Y -= heights[i + 1] - heights[j + 1 - index];
                 }
             }
         }
