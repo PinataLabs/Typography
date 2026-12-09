@@ -66,6 +66,11 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A font whose context lookups name each other many times shapes in bounded time. Each nested lookup takes one
+  operation from the budget of the run, `max(4096 × length, 65536)` as in HarfBuzz 15.0.0. When the budget is spent,
+  the run fails as it does past the nesting limit, and no later GSUB or GPOS lookup applies to it. Before, a chain of
+  context lookups that each named the next one twice stayed under the nesting limit and ran for an unbounded time. The
+  budget the library had for the top-level lookup loops, which HarfBuzz does not have, is removed (#209).
 - A right-to-left run of a vertical line shapes as HarfBuzz 15.0.0 shapes a bottom-to-top buffer. HarfBuzz turns the
   run top to bottom, its clusters in reverse, before GSUB and GPOS. The library applied the lookups in text order, so
   ligatures, contextual lookups, pair kerning, mark attachment and cursive attachment matched the wrong glyphs. Arabic
