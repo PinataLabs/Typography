@@ -59,10 +59,11 @@ Other cases:
 * Four fonts of empty glyphs for the Hangul shaper, with jamo features in GPOS, tone marks 0 wide, a .notdef 0 wide, a
   tone mark with a COLR layer 0 wide, and a syllable that the font maps only with a variation selector.
 
-The cases leave out a run in a direction that is not the one of its script, such as Latin text from right to left. HarfBuzz
-shapes such a run in the native direction and then reverses it, so a lookup that matches "f i" does not match it. The
-library shapes the characters in the order of the text, as the layout shapes the runs of the Unicode Bidirectional
-Algorithm, whose direction always follows its script.
+* Runs in a direction that is not the one of their script: Latin from right to left, also inside RLO and PDF, Hebrew
+  points and Arabic letters from left to right, and Arabic digits from left to right. HarfBuzz shapes such a run in the
+  direction of its script with its grapheme clusters in reverse, so "i f" from right to left gives the ligature f i, and
+  "f i" does not. A run of digits of a right-to-left script with no letter keeps its order. Fonts of the normalization
+  tests show such runs with marks in their fallback places and with a `kern` table.
 
 TextShaperTests and TextShaperPositionTests read the references.
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
@@ -270,6 +271,14 @@ SYNTHETIC_CASES = [
     ("RightToLeftMark", "e" + U("0301") + "a", {"script": "Arab", "direction": "rtl"}),
     ("RightToLeftLigature", "fi", {"script": "Arab", "direction": "rtl"}),
     ("RightToLeftLigatureThenMark", "fi" + U("0301") + "e", {"script": "Arab", "direction": "rtl"}),
+    ("RightToLeftLatin", "fie", {"script": "Latn", "direction": "rtl"}),
+    ("RightToLeftLatinLigature", "if", {"script": "Latn", "direction": "rtl"}),
+    ("RightToLeftOverrideLatinLigature", U("202E") + "if" + U("202C"), {"script": "Latn", "direction": "rtl"}),
+    ("RightToLeftLatinMark", "ie" + U("0301"), {"script": "Latn", "direction": "rtl"}),
+    ("RightToLeftLatinMarkStack", "ia" + U("0323 0301"), {"script": "Latn", "direction": "rtl"}),
+    ("RightToLeftLatinMarkWithoutBase", U("0301") + "e", {"script": "Latn", "direction": "rtl"}),
+    ("RightToLeftLatinKerning", "VA", {"script": "Latn", "direction": "rtl"}),
+    ("RightToLeftLatinKernTable", "oT", {"script": "Latn", "direction": "rtl", "language": ("tr", "TRK ")}),
     ("KernTableAfterGposKern", "AVA To", {}),
     ("KernTableForLanguageWithoutGposKern", "AVA To", {"language": ("tr", "TRK ")}),
     ("KernTableForLanguageWithoutGposKernOff", "AVA To", {"language": ("tr", "TRK "), "features": {"kern": False}}),
@@ -453,6 +462,23 @@ VARIABLE_FACES = [
 # Hebrew points with a letter, shaped with and without the mark feature. Without it, HarfBuzz composes the letter and the
 # point to a presentation form when the font has one.
 HEBREW_POINTS = ["שׁ", "שּׁ", "בּ", "וֹ", "בֿ", "יִ"]
+
+# Hebrew words with points from left to right, which HarfBuzz shapes from right to left with their grapheme clusters in
+# reverse.
+LEFT_TO_RIGHT_HEBREW = [U("05E9 05C1 05B8 05DC 05D5 05B9 05DD"), U("05D1 05BC 05B0 05E8 05B5 05D0 05E9 05B4 05C1 05D9 05EA")]
+
+# Arabic-Indic digits from left to right keep their order. A letter among them makes HarfBuzz reverse the run.
+LEFT_TO_RIGHT_ARABIC_DIGITS = [U("0661 0662 0663"), U("0661 0662 0020 0628 0627")]
+
+# Runs against the direction of their script in fonts of the normalization tests: (font, script, direction, texts).
+# NormalizationHebrew.ttf and NormalizationScan.ttf have no GPOS, so the marks take their fallback places, and
+# HebrewKernMark.ttf has a kern table, which kerns the pairs in the order that HarfBuzz shapes the run in.
+AGAINST_SCRIPT_FACES = [
+    ("NormalizationHebrew.ttf", "Hebr", "ltr", [U("05E9 05C1 05B8 05DC 05D5 05B9 05DD")]),
+    ("NormalizationScan.ttf", "Latn", "rtl", ["ie" + U("0301 0323") + "a"]),
+    ("HebrewKernMark.ttf", "Latn", "rtl", ["a" + U("0301") + "b", "ba" + U("0301")]),
+    ("HebrewKernMark.ttf", "Hebr", "ltr", [U("05D0 05B8 05D1")]),
+]
 
 # Latin words in a font with a GPOS kern feature and a kern table, in a language whose language system has no kern feature.
 KERN_WORDS = ["AVATAR To", "Wa Yo", "Te AV", "To", "LT"]
@@ -720,6 +746,7 @@ def main():
             rows.append(row("ArabicLanguage", ARABIC_FONT, hb_font, text, script="Arab", direction="rtl", **options))
             for feature in JOINING_FEATURES:
                 rows.append(row("ArabicLanguageOff", ARABIC_FONT, hb_font, text, script="Arab", direction="rtl", features={feature: False}, **options))
+            rows.append(row("ArabicLanguageLeftToRight", ARABIC_FONT, hb_font, text, script="Arab", direction="ltr", **options))
 
     hb_font = ref.load_font(os.path.join(ref.FONTS, "DejaVuSans.ttf"))
     for name, text, options in AUTO_DIRECTION_CASES:
@@ -729,6 +756,18 @@ def main():
         hb_font = ref.load_font(os.path.join(ref.FONTS, "DejaVuSans.ttf"))
         rows.append(row("HebrewPoints", "DejaVuSans.ttf", hb_font, text, script="Hebr", direction="rtl"))
         rows.append(row("HebrewPointsWithoutMark", "DejaVuSans.ttf", hb_font, text, script="Hebr", direction="rtl", features={"mark": False}))
+        rows.append(row("HebrewPointsLeftToRight", "DejaVuSans.ttf", hb_font, text, script="Hebr", direction="ltr"))
+
+    hb_font = ref.load_font(os.path.join(ref.FONTS, "DejaVuSans.ttf"))
+    for text in LEFT_TO_RIGHT_HEBREW:
+        rows.append(row("HebrewLeftToRight", "DejaVuSans.ttf", hb_font, text, script="Hebr", direction="ltr"))
+    for text in LEFT_TO_RIGHT_ARABIC_DIGITS:
+        rows.append(row("ArabicDigitsLeftToRight", "DejaVuSans.ttf", hb_font, text, script="Arab", direction="ltr"))
+
+    for font_name, script, direction, texts in AGAINST_SCRIPT_FACES:
+        hb_font = ref.load_font(os.path.join(ref.FONTS, font_name))
+        for text in texts:
+            rows.append(row("AgainstScriptDirection", font_name, hb_font, text, script=script, direction=direction))
 
     hb_font = ref.load_font(os.path.join(ref.FONTS, "Segoeui.ttf"))
     for text in KERN_WORDS:

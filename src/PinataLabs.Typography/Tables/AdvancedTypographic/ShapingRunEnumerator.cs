@@ -1,4 +1,4 @@
-// Copyright (c) PinataLabs.
+﻿// Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
 using System.Diagnostics;
@@ -143,7 +143,8 @@ internal struct ShapingRunEnumerator
     /// <summary>
     /// Gets the end of the script run that starts at a glyph. A character of the scripts Common, Inherited or Unknown
     /// joins the script before it, or the script after it at the start of the run. Any other character of another
-    /// script ends the run, also a combining mark, as in a caller of HarfBuzz that itemizes text by script.
+    /// script ends the run, also a combining mark, as in a caller of HarfBuzz that itemizes text by script. A glyph of a run
+    /// that the normalizer split keeps the script of that run, <see cref="GlyphShapingData.RunScript"/>.
     /// </summary>
     /// <remarks>
     /// Han, Hiragana and Katakana are one run in Japanese text, so that a lookup of a Japanese font between a kanji and a
@@ -159,15 +160,14 @@ internal struct ShapingRunEnumerator
     /// <returns>The index after the last glyph of the run.</returns>
     public static int GetScriptRunEnd(IGlyphShapingCollection collection, int start, out ScriptClass script)
     {
-        TextOptions options = collection.TextOptions;
-        script = options.GetScriptClass(collection[start].CodePoint);
+        script = GetScript(collection, start);
 
         // The last character of the run that has a script of its own, once the run has one.
         int last = start;
         int end = start + 1;
         while (end < collection.Count)
         {
-            ScriptClass next = options.GetScriptClass(collection[end].CodePoint);
+            ScriptClass next = GetScript(collection, end);
             if (!HasOwnScript(script))
             {
                 script = next;
@@ -198,7 +198,12 @@ internal struct ShapingRunEnumerator
         return end;
     }
 
-    private static bool HasOwnScript(ScriptClass script)
+    /// <summary>
+    /// Gets a value indicating whether the script is one of its own: not Common, Inherited or Unknown.
+    /// </summary>
+    /// <param name="script">The script.</param>
+    /// <returns><see langword="true"/> if the script is one of its own.</returns>
+    public static bool HasOwnScript(ScriptClass script)
         => script is not ScriptClass.Common and not ScriptClass.Unknown and not ScriptClass.Inherited;
 
     private static bool IsJapanese(ScriptClass script)
@@ -267,4 +272,7 @@ internal struct ShapingRunEnumerator
 
     private static bool IsParagraphSeparator(IGlyphShapingCollection collection, int index)
         => CodePoint.GetBidiClass(collection[index].CodePoint).CharacterType == BidiCharacterType.ParagraphSeparator;
+
+    private static ScriptClass GetScript(IGlyphShapingCollection collection, int index)
+        => collection[index].RunScript ?? collection.TextOptions.GetScriptClass(collection[index].CodePoint);
 }
