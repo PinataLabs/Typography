@@ -72,8 +72,10 @@ internal sealed class LookupType1Format1SubTable : LookupSubTable
         GlyphPositioningCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
         ushort glyphId = collection[index].GlyphId;
         if (glyphId == 0)
         {
@@ -143,8 +145,10 @@ internal sealed class LookupType1Format2SubTable : LookupSubTable
         GlyphPositioningCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
         ushort glyphId = collection[index].GlyphId;
         if (glyphId == 0)
         {

@@ -88,8 +88,11 @@ internal static class LookupType4SubTable
             GlyphPositioningCollection collection,
             LookupFeatures features,
             int index,
-            int count)
+            int count,
+            out int next)
         {
+            next = index + 1;
+
             // Mark-to-Base Attachment Positioning Subtable.
             // Implements: https://docs.microsoft.com/en-us/typography/opentype/spec/gpos#lookup-type-4-mark-to-base-attachment-positioning-subtable
             ushort glyphId = collection[index].GlyphId;

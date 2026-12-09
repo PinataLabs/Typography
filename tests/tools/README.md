@@ -979,6 +979,28 @@ python tests/tools/generate_operation_budget_reference.py
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 
+## Lookup iteration reference
+
+`generate_lookup_iteration_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/LookupIteration.ttf` and
+writes `LookupIteration.harfbuzz.json` next to it (issue #206). HarfBuzz applies a lookup at each glyph in turn. When
+the lookup applies, the lookup sets the glyph to try next: a context or chain context lookup goes on after its input, a
+multiple substitution after the glyphs that it put in, and a pair positioning lookup at the second glyph of the pair, or
+after it when the second value record has a format. The font has a case for each: context and chain context
+substitutions, a context substitution that adds a glyph, a multiple substitution, a multiple substitution of no glyphs,
+a context positioning lookup, and pair positioning lookups of format 1 and 2. A pair with only the first value record is
+the control. The reference holds the glyph ID and the place of each glyph.
+
+`LookupIterationTests` checks that the library gives the same glyphs in the same places.
+
+To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
+repository root:
+
+```
+python tests/tools/generate_lookup_iteration_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+
 ## Font run context reference
 
 `generate_font_run_context_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/FontRunContext.ttf` and

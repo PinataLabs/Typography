@@ -107,8 +107,11 @@ internal sealed class LookupType8Format1SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
+
         // https://docs.microsoft.com/en-us/typography/opentype/spec/gsub#81-reverse-chaining-contextual-single-substitution-format-1-coverage-based-glyph-contexts
         ushort glyphId = collection[index].GlyphId;
         if (glyphId == 0)

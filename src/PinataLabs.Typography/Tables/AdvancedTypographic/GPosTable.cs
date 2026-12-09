@@ -195,12 +195,14 @@ internal class GPosTable : Table
                             goto EndLookups;
                         }
 
-                        if (lookupFeatures.AnyEnabledOn(collection[iterator.Index].Features))
+                        if (!lookupFeatures.AnyEnabledOn(collection[iterator.Index].Features))
                         {
-                            updated |= lookupTable.TryUpdatePosition(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index));
+                            iterator.Next();
+                            continue;
                         }
 
-                        iterator.Next();
+                        updated |= lookupTable.TryUpdatePosition(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index), out int next);
+                        iterator.MoveTo(next);
                     }
                 }
             }

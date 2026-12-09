@@ -90,8 +90,10 @@ internal class LookupType2Format1SubTable : LookupSubTable
         GlyphSubstitutionCollection collection,
         LookupFeatures features,
         int index,
-        int count)
+        int count,
+        out int next)
     {
+        next = index + 1;
         ushort glyphId = collection[index].GlyphId;
         if (glyphId == 0)
         {
@@ -111,6 +113,8 @@ internal class LookupType2Format1SubTable : LookupSubTable
                 collection[index + i].IsMultiplied = true;
             }
 
+            // As in HarfBuzz, the lookup goes on after the glyphs that it put in, or at the glyph after the one it removed.
+            next = index + glyphs.Length;
             return true;
         }
 
