@@ -1321,6 +1321,16 @@ off the edge of the column and about 960 units above its base. The layout keeps 
 `VerticalMarksTests` checks that the horizontal rows match HarfBuzz and records what the layout gives for the vertical
 rows, a deliberate difference from HarfBuzz 15.0.0. The vertical rows of the reference stay as HarfBuzz gives them.
 
+For issue #227, the script also builds three more fonts and writes a reference for each:
+
+- `VerticalMarksWithoutVmtx.ttf` and `VerticalMarksCffWithoutVmtx.otf` have the same glyphs and no `vhea` or `vmtx`
+  table. HarfBuzz then centres the box of each glyph between the ascender and the descender.
+- `VerticalMarksCff2.otf` is a CFF2 variable font with the axis `wght`. It has a regular master and a bold master. The
+  `VORG` origins and the advance heights of the two masters are different, so its `VVAR` table has a vertical origin
+  map. Each row of its reference ends with the `wght` value that HarfBuzz shaped it at: 100, 500 or 900.
+
+`VerticalMarksTests` checks that the layout gives the rows of these fonts.
+
 To write the fonts and the files again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this
 from the repository root:
 

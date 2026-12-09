@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) PinataLabs.
 # Licensed under the Apache License, Version 2.0.
-"""Builds VerticalMarks.ttf, VerticalMarksCff.otf and VerticalMarksWithoutGpos.ttf and writes a HarfBuzz reference for
-each, the glyphs that HarfBuzz gives for marks that GPOS attaches in horizontal and in vertical text (issue #217), and
-for marks that it places itself in a font without GPOS (issue #225).
+"""Builds the VerticalMarks fonts and writes a HarfBuzz reference for each, the glyphs that HarfBuzz gives for marks that
+GPOS attaches in horizontal and in vertical text (issue #217), for marks that it places itself in a font without GPOS
+(issue #225), and for the vertical origins of fonts without vmtx and of a variable font with VORG (issue #227).
 
 Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
 
@@ -31,6 +31,11 @@ each mark around its base from the boxes of the glyphs (hb-ot-shape-fallback). I
 there: it ignores the offset of the base to the middle of the column and drops the vertical origin of the mark. The
 circumflex lands off the column edge and about 960 units above the base. The layout keeps each mark at its own vertical
 origin and VerticalMarksTests records that difference.
+
+VerticalMarksWithoutVmtx.ttf and VerticalMarksCffWithoutVmtx.otf have no vhea or vmtx table, so HarfBuzz centres the
+box of each glyph between the ascender and the descender. VerticalMarksCff2.otf is a CFF2 variable font with VORG, built
+from a regular and a bold master whose VORG origins and advance heights differ, so that its VVAR has a vertical origin
+map. Its rows are shaped at three weights, and each ends with the variations of its instance.
 
 Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). The Hebrew texts are shaped from the
 bottom of the column to its top ("btt") only, which is where the layout puts a right-to-left run of a vertical line.

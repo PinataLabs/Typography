@@ -73,7 +73,16 @@ the column, at the top of the advance height of the glyph:
   the outline. For example, the vertical form of the ideographic comma `、` stays in the upper right
   of its column.
 - Along the column, the origin is the top side bearing (`vmtx`) above the top of the outline. A font
-  with CFF outlines and a `VORG` table gives the origin in that table, and the library uses it.
+  with CFF outlines and a `VORG` table gives the origin in that table, and the library uses it. In a
+  variable font, `VVAR` can change that origin for each instance, and the library applies the change.
+- A font without `vmtx` gives no origin. The library centres the outline between the ascender and
+  the descender, as HarfBuzz does.
+
+The library differs from HarfBuzz 15.0.0 in two cases, and follows the OpenType specification:
+
+- A font with CFF outlines, `vmtx` and no `VORG` table. The library uses the top side bearing.
+  HarfBuzz centres the outline.
+- A font with TrueType outlines and a `VORG` table. The library ignores the table. HarfBuzz uses it.
 
 ## Marks of a font without GPOS
 
