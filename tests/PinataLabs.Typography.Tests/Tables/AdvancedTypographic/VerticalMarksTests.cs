@@ -19,6 +19,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// VerticalMarksWithoutGpos.ttf has the same glyphs and no GPOS table (issue #225). VerticalMarksWithoutVmtx.ttf and
 /// VerticalMarksCffWithoutVmtx.otf have no vmtx, so HarfBuzz centres the box of each glyph between the ascender and the
 /// descender (issue #227). VerticalMarksCff2.otf is a variable font whose VVAR moves the VORG origins with wght.
+/// VerticalMarksUprightClusters.ttf has combining marks after an ideograph that its GDEF table makes bases, so that
+/// they keep advances, and lookups that apply to them in their upright grapheme cluster (issue #233).
 /// </summary>
 public class VerticalMarksTests
 {
@@ -64,6 +66,7 @@ public class VerticalMarksTests
     [Arguments("VerticalMarksWithoutVmtx.ttf")]
     [Arguments("VerticalMarksCffWithoutVmtx.otf")]
     [Arguments("VerticalMarksCff2.otf")]
+    [Arguments("VerticalMarksUprightClusters.ttf")]
     public async Task LayoutPlacesTheMarksThatHarfBuzzPlaces(string fontFile)
     {
         List<string> different = Compare(

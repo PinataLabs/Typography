@@ -65,6 +65,16 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- In vertical mixed text, a glyph in an upright cluster is positioned as upright everywhere: `vert` and `vrt2`, its
+  starting advance, cursive attachment and the legacy `kern` table. A mark or other glyph that is sideways by its own
+  code point was treated as horizontal there, unlike the layout and HarfBuzz (#233).
+- A cursive attachment chain in vertical text runs down the column. It ran up the column (#233).
+- The Indic syllable grammar matches HarfBuzz 15.0.0. A syllable modifier such as U+00B2 is a cluster of its own with
+  no dotted circle, U+1CF5, U+1CF6, U+0CF1 and U+0CF2 start a consonant syllable, and the forced rakar sequence ZWJ
+  virama ZWJ ra after a vowel sign is a broken cluster. U+09FC, U+0C80 and U+0D04 are placeholders, U+0A51 is a
+  below-base vowel sign and U+0AFB and U+0B55 are nuktas. Characters outside the Indic blocks that HarfBuzz reads
+  are not Indic. The syllable scan starts the next syllable right after the longest match, as HarfBuzz does, so no
+  character falls between two syllables (#234).
 - A Devanagari or other Indic syllable with more than four dependent signs, three joiners before a sign, three
   cantillation marks or four consonants joined by virama stays one cluster, as in HarfBuzz. The syllable grammar
   limited each of these, so the rest of the syllable became a broken cluster with an inserted dotted circle (#231).
