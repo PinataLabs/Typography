@@ -49,11 +49,11 @@ Unicode conformance suites to that version.
   the box of the glyph in the column instead. HarfBuzz uses half the advance width, so a glyph whose ink is not
   centred in its advance, such as U+3001, now sits where the font designer put it: in the upper right of the em for
   U+3001. `GlyphMetrics` holds this vertical origin once, and mark attachment uses the same one (#222).
-- **`PinataLabs.Typography.Unicode.dll` is a fifth of the size.** The assembly stores its 13 Unicode property
-  tries, the Indic, Universal and Khmer shaping state machines, the Adobe Glyph List, the PDF standard encodings and
-  the canonical decompositions and compositions compressed with deflate, and decompresses each one the first time it
-  is used. On net10.0 the assembly is 229 KB, down from 1,089 KB. The first Unicode property lookup in a process
-  takes about 4 ms more, most of it to start zlib. The data is the same as before.
+- **`PinataLabs.Typography.Unicode.dll` is under a quarter of the size.** The assembly stores its 13 Unicode
+  property tries, the Indic, Universal and Khmer shaping state machines, the Adobe Glyph List, the PDF standard
+  encodings and the canonical decompositions and compositions compressed with deflate, and decompresses each one the
+  first time it is used. On net10.0 the assembly is 226 KB, down from 1,001 KB. The first Unicode property lookup in
+  a process takes about 4 ms more, most of it to start zlib. The data is the same as before.
 - **`new CodePoint(char)` accepts a lone surrogate.** It threw `ArgumentOutOfRangeException` for U+D800..U+DFFF, but
   `new CodePoint(int)` and `new CodePoint(uint)` accepted the same value. All three now accept it. A lone surrogate has
   the Unicode default properties: line break class `SG`, bidi class `L`, script `Unknown` and general category
