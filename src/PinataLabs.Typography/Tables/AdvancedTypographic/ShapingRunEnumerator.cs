@@ -231,8 +231,9 @@ internal struct ShapingRunEnumerator
             return language == JapaneseLanguage || next == script;
         }
 
-        // Two characters of one paragraph have one script, or one of them is kana and makes the paragraph Japanese.
-        int separator = last + 1;
+        // Two characters of one paragraph have one script, or one of them is kana and makes the paragraph Japanese. The scan
+        // starts at last, which is the paragraph separator itself when the normalizer gave it the script of its run.
+        int separator = last;
         while (separator < end && !IsParagraphSeparator(collection, separator))
         {
             separator++;
