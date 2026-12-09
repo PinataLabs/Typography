@@ -45,6 +45,17 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- **Upright right-to-left text in a vertical line reads top to bottom.** In `VerticalLeftRight` and `VerticalRightLeft`,
+  Hebrew and Arabic go down the column in logical order and shape as a HarfBuzz top-to-bottom buffer, as CSS
+  `text-orientation: upright` treats upright text as strong left to right. `TextOptions.TextDirection` has no effect
+  there, brackets are not mirrored, and `TextAlignment.Start` is the top of the column. In `VerticalMixedLeftRight`, an
+  upright run inside right-to-left text keeps its logical order, and sideways runs are unchanged. Arabic and Syriac in
+  upright text take the default shaper, as in HarfBuzz, so their letters do not join. Before, such a run went from the
+  bottom of the column to its top (#226).
+- **Han, Hiragana and Katakana are one shaping run in Japanese text.** A Japanese font's `kern` or `calt` between a
+  kanji and a kana applies again, as before #194. Text is Japanese when its language is Japanese, or when it has no
+  language and its paragraph has kana. A run with Han takes the OpenType script `hani`. Chinese text keeps its runs.
+  Browsers split a kanji from a kana, so this goes further than they do. `TextItemizer` is unchanged (#204, #248).
 - **An upright glyph in vertical text puts half its advance width on the middle of the column.** The layout centred
   the box of the glyph in the column instead. HarfBuzz uses half the advance width, so a glyph whose ink is not
   centred in its advance, such as U+3001, now sits where the font designer put it: in the upper right of the em for
@@ -71,12 +82,22 @@ Unicode conformance suites to that version.
   the run fails as it does past the nesting limit, and no later GSUB or GPOS lookup applies to it. Before, a chain of
   context lookups that each named the next one twice stayed under the nesting limit and ran for an unbounded time. The
   budget the library had for the top-level lookup loops, which HarfBuzz does not have, is removed (#209).
-- A right-to-left run of a vertical line shapes as HarfBuzz 15.0.0 shapes a bottom-to-top buffer. HarfBuzz turns the
-  run top to bottom, its clusters in reverse, before GSUB and GPOS. The library applied the lookups in text order, so
-  ligatures, contextual lookups, pair kerning, mark attachment and cursive attachment matched the wrong glyphs. Arabic
-  and Syriac in upright vertical text take the default shaper, as in HarfBuzz, so their letters do not join. The
-  layout is the same. `GlyphLayout` now gives the glyphs of such a run in the order that HarfBuzz gives them, a base
-  before its marks (#242).
+- A run against the direction of its script shapes in the native direction, as in HarfBuzz 15.0.0, whose
+  `hb_ensure_native_direction` reverses the grapheme clusters of such a run before GSUB and GPOS. Examples are Latin forced
+  right to left with RLO, or Hebrew points after a Latin base, which take the direction of the base. Lookups now match
+  the glyphs HarfBuzz matches, and the layout gives the glyphs in HarfBuzz's order. Each glyph keeps the script of its run
+  when the normalizer sorts the marks, so a mark of the Inherited script stays in the run (#246).
+- A lookup applies again at the glyph where HarfBuzz goes on after it: past the input of a context or chain context
+  lookup, at the second glyph of a pair (past it when the second value record has a format), and after the glyphs that
+  a multiple substitution put in. The loop stepped one glyph, so a context rule matched again inside its own input, and a
+  multiple substitution could run on its own output until the length limit (#206).
+- GPOS and the `kern` table move every layer of a COLR v0 color glyph. They matched the metrics by glyph id, and a
+  color glyph's metrics are its layers, so kerning and mark attachment never reached it (#199).
+- A ligature id is kept in three bits and a mark's ligature component in four, as in HarfBuzz. An eighth ligature, or
+  a mark on component 16 or higher, now attaches as in HarfBuzz (#199).
+- A combining mark of another script than its base is a script run of its own in normalization too, as in a caller of
+  HarfBuzz that itemizes text by script. The normalizer kept it with its base, composed across it and sorted it with the
+  marks of the base (#212).
 - A GPOS value record adds only the advance along the line to a glyph, as in HarfBuzz. It also added the other
   advance, which moved the marks on the glyph (#242).
 - In vertical text a cursive offset allows for the vertical origin of each glyph, so a chain of glyphs with different
