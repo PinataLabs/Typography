@@ -487,19 +487,23 @@ LONG_SYLLABLES = [
     U("0915 094D 0915 094D 0915 094D 0915 094D 0915 094D 0915"), U("0915 200D 200D 200D 200D 200D 0947"),
 ]
 
+# Indic text where the syllable grammar and the categories of HarfBuzz 15.0.0 decide the syllables: a consonant with
+# stacker before a consonant, a syllable modifier with no position alone or before a vowel sign, a joiner, virama, joiner
+# and ra after a vowel sign, and characters whose category HarfBuzz overrides or leaves out of its blocks.
 INDIC_GRAMMAR_FACES = [
     ("NotoSansDevanagari-Regular.ttf", "Deva", [
         U("1CF5 0915"), U("1CF5 0915 093F"), U("1CF6 0915 094D 0937"), U("1CF5 00A0"), U("1CF5 25CC"), U("1CF5"),
         U("1CF5 093F"), U("00B2"), U("0915 00B2"), U("0915 00B2 093F"), U("00B2 0951"), U("2074"), U("0915 2083 0947"),
-        U("0915 093F 200D 094D 200D 0930"), U("0915 0947 200D 094D 200D 0930"),
+        U("0915 093F 200D 094D 200D 0930"), U("0915 0947 200D 094D 200D 0930"), U("11B0A 093F"), U("1DFB"), U("20F0"),
     ]),
     ("NotoSansKannada-Regular.ttf", "Knda", [
         U("0CF1 0C95"), U("0CF1 0C95 0CBF"), U("0CF2 0C95 0CCD 0C95"), U("0CF1"), U("0CF1 25CC"), U("0C80"), U("0C80 0CBF"),
     ]),
-    ("NotoSansBengali-Regular.ttf", "Beng", [U("0995 09FE 09BF"), U("0995 09BF 09FE"), U("09FE"), U("09FC"), U("09FC 09BF")]),
+    ("NotoSansBengali-Regular.ttf", "Beng", [U("0995 09FE 09BF"), U("0995 09BF 09FE"), U("09FE"), U("09FC"), U("09FC 09BF"),
+                                            U("11DF1 09BF"), U("11DF0")]),
     ("NotoSansGurmukhi-Regular.ttf", "Guru", [U("0A15 0A51 0A3F"), U("0A15 0A51"), U("0A15 00B2 0A40")]),
     ("NotoSansGujarati-Regular.ttf", "Gujr", [U("0A95 0AFB 0ABF"), U("0AFB")]),
-    ("NotoSansOriya-Regular.ttf", "Orya", [U("0B15 0B55 0B3F"), U("0B55")]),
+    ("NotoSansOriya-Regular.ttf", "Orya", [U("0B15 0B55 0B3F"), U("0B55"), U("0B15 0B55 0B4D 0B37")]),
     ("NotoSansMalayalam-Regular.ttf", "Mlym", [U("0D04"), U("0D04 0D3F")]),
 ]
 
