@@ -46,17 +46,43 @@ options.WrappingLength = 200;
 int wrapped = TextMeasurer.CountLines(longText, options);
 ```
 
+## Get the metrics of each line
+
+`GetLineMetrics` gives one `LineMetrics` for each line, in the order of the text. Each entry has the
+range of the text that the line holds, and the box that the line takes in the layout:
+
+```csharp
+string text = "one\ntwo\r\nthree";
+foreach (LineMetrics line in TextMeasurer.GetLineMetrics(text, options))
+{
+    string lineText = text.Substring(line.StringIndex, line.StringLength);
+    float baseline = line.Start.Y + line.Ascender;
+    Console.WriteLine($"{lineText.TrimEnd()}: x {line.Start.X}, width {line.Extent}, baseline {baseline}");
+}
+```
+
+The ranges cover the whole text with no gap. A line holds the whitespace and the line break that end
+it, so the first line above is `"one\n"`. `GraphemeIndex` and `GraphemeCount` give the same range
+in grapheme clusters, the unit of `TextRun.Start`.
+
+The line box starts at `Start`, its top-left corner. It is `Extent` long along the line and
+`LineHeight` across it, with `LineSpacing` applied. The baseline is `Ascender` below the top of the
+box, and `Descender` above its bottom. In vertical text a line is a column: `Extent` is its height,
+`LineHeight` is its width, and the baseline is down the middle of the column.
+
 ## Measure each glyph
 
 The `TryMeasureCharacter...` methods give one `GlyphBounds` entry for each glyph in the laid-out
-text. Each entry has the `Codepoint` that it came from, and a `Bounds` rectangle.
+text. Each entry has the `Codepoint` that it came from, a `Bounds` rectangle, and the place in the
+text of the characters that the glyph stands for: `StringIndex`, a UTF-16 index, and
+`GraphemeIndex`, an index of grapheme clusters.
 
 ```csharp
 if (TextMeasurer.TryMeasureCharacterBounds("Hi!", options, out ReadOnlySpan<GlyphBounds> glyphs))
 {
     foreach (GlyphBounds glyph in glyphs)
     {
-        Console.WriteLine($"{glyph.Codepoint}: {glyph.Bounds}");
+        Console.WriteLine($"{glyph.Codepoint} at {glyph.StringIndex}: {glyph.Bounds}");
     }
 }
 ```
@@ -75,7 +101,15 @@ The methods return `false`, and an empty span, when the text has no glyphs.
 
 There is one entry for each glyph that shaping produces. That is often one for each character, but
 not always. A ligature such as *fi* in many fonts is one glyph for two characters, so
-`"fi"` can give one entry. Use the `Codepoint` of each entry to map it back to the text.
+`"fi"` can give one entry. A mark can be a glyph of its own, and a color glyph gives one entry for
+each layer.
+
+Use `StringIndex` to map each entry back to the text. It is the UTF-16 index of the first character
+of the glyph's cluster, as `ShapedGlyph.Cluster` gives it. The *fi* ligature has the index of *f*,
+and a mark and each layer of a color glyph have the index of their cluster. The glyph stands for the
+characters from its index up to the next index of another cluster in the text. Right-to-left text
+gives its entries in visual order, but each keeps the index of its characters in the text. Do not
+map an entry back by its `Codepoint`, which fails when a character repeats.
 
 :::
 
