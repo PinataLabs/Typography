@@ -80,6 +80,21 @@ internal class NameTable : Table
     public string GetNameById(CultureInfo culture, KnownNameIds nameId)
         => (this.FindInLanguage(nameId, culture.LCID) ?? this.FindInAnyLanguage(nameId))?.Value ?? string.Empty;
 
+    /// <summary>
+    /// Gets the name IDs that the table has a record for.
+    /// </summary>
+    /// <returns>The name IDs.</returns>
+    public HashSet<ushort> GetNameIds()
+    {
+        var ids = new HashSet<ushort>();
+        foreach (NameRecord name in this.names)
+        {
+            ids.Add((ushort)name.NameID);
+        }
+
+        return ids;
+    }
+
     public string GetNameById(CultureInfo culture, ushort nameId)
         => this.GetNameById(culture, (KnownNameIds)nameId);
 

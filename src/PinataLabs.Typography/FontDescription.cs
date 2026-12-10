@@ -3,6 +3,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using PinataLabs.Typography.Tables;
@@ -105,6 +106,8 @@ public class FontDescription
     /// <param name="nameId">The name id to match.</param>
     /// <returns>The <see cref="string"/> name.</returns>
     public string GetNameById(CultureInfo culture, KnownNameIds nameId) => this.nameTable.GetNameById(culture, nameId);
+
+    internal HashSet<ushort> GetNameIds() => this.nameTable.GetNameIds();
 
     /// <summary>
     /// Reads a <see cref="FontDescription"/> from the specified stream.

@@ -496,6 +496,8 @@ public static partial class Generator
         UnicodeTrie ugc = GenerateUnicodeCategoryTrie();
         GenerateScriptTrie();
         GenerateGraphemeBreakTrie();
+        GenerateWordBreakTrie();
+        GenerateSentenceBreakTrie();
         UnicodeTrie uajt = GenerateArabicShapingTrie();
         UnicodeTrie uisc = GenerateIndicSyllabicCategoryTrie();
         UnicodeTrie uipc = GenerateIndicPositionalCategoryTrie();
@@ -544,6 +546,50 @@ public static partial class Generator
         });
 
         GenerateTrieClass("Grapheme", BuildTrie(values, (uint)GraphemeClusterClass.Any));
+    }
+
+    /// <summary>
+    /// Generates the UnicodeTrie for the Word_Break property, with the Extended_Pictographic and ideographic flags.
+    /// </summary>
+    private static void GenerateWordBreakTrie()
+    {
+        uint[] values = new uint[CodePointCount];
+
+        ForEachRange("WordBreakProperty.txt", (start, end, value)
+            => values.AsSpan(start, end - start + 1).Fill((uint)Enum.Parse<WordBreakClass>(value.Replace("_", string.Empty))));
+
+        SetFlag("emoji-data.txt", "Extended_Pictographic", TrieValueLayout.ExtendedPictographicFlag);
+
+        // The words ICU calls ideographic are Han and Hiragana. Script, not Script_Extensions, so U+3099 stays out.
+        SetFlag("Scripts.txt", "Han", TrieValueLayout.IdeographicFlag);
+        SetFlag("Scripts.txt", "Hiragana", TrieValueLayout.IdeographicFlag);
+
+        GenerateTrieClass("WordBreak", BuildTrie(values, (uint)WordBreakClass.Other));
+
+        void SetFlag(string fileName, string property, uint flag)
+            => ForEachRange(fileName, (start, end, value) =>
+            {
+                if (value == property)
+                {
+                    for (int i = start; i <= end; i++)
+                    {
+                        values[i] |= flag;
+                    }
+                }
+            });
+    }
+
+    /// <summary>
+    /// Generates the UnicodeTrie for the Sentence_Break property.
+    /// </summary>
+    private static void GenerateSentenceBreakTrie()
+    {
+        uint[] values = new uint[CodePointCount];
+
+        ForEachRange("SentenceBreakProperty.txt", (start, end, value)
+            => values.AsSpan(start, end - start + 1).Fill((uint)Enum.Parse<SentenceBreakClass>(value)));
+
+        GenerateTrieClass("SentenceBreak", BuildTrie(values, (uint)SentenceBreakClass.Other));
     }
 
     /// <summary>

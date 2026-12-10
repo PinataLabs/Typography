@@ -33,6 +33,14 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- **`WordBreakEnumerator` and `SentenceBreakEnumerator`.** They find the word and sentence boundaries of UAX #29 in a
+  `ReadOnlySpan<char>`, with `foreach` and no allocation, as `LineBreakEnumerator` finds line breaks. Each gives a
+  `WordSegment` or `SentenceSegment` with `Start` and `Length` in UTF-16 code units, so `text.Slice(Start, Length)` is
+  the segment. The segments cover the text with no gap. `WordSegment.Kind` is a `WordBreakKind`: `Letter`, `Number`,
+  `Kana`, `Ideographic` or `None`, which covers spaces and punctuation, as the ICU word rule status does, so a caller
+  can skip what is not a word. The rules are those of Unicode 18.0.0, and `WordBreakTest.txt` and
+  `SentenceBreakTest.txt` pass in full. The data is two new tries, which add 11.6 KB to each assembly of the package
+  after compression. `UnicodeInfo.Version` does not change (#257).
 - **`TextOptions.ColorPalette`.** It chooses the CPAL palette that colors the layers of a COLR version 0 glyph:
   `ColorPalette.Default` (palette 0), `Light` and `Dark` (the first palette that the CPAL version 1 type flags mark
   for that background), or `ColorPalette.FromIndex(n)`. An index past the last palette, and a `Light` or `Dark` that
@@ -43,6 +51,15 @@ Unicode conformance suites to that version.
   font with their index, name, `ColorPaletteTypes` flags and colors, and the name of each palette entry, from the
   CPAL version 1 name IDs. Names resolve as the name table does for any culture. A font with no CPAL table gives
   empty lists. The palette count, flags and name IDs match HarfBuzz `hb_ot_color_palette_*`.
+- **`FontMetrics.GetFeatures` and `OpenTypeFeature`.** `GetFeatures()` and `GetFeatures(CultureInfo?)` list the features
+  of the GSUB and GPOS tables of a font, one entry for each tag, sorted by tag. `GetFeatures(ScriptClass script,
+  Tag? language = null, CultureInfo? culture = null)` lists the optional features of the language system that the
+  shapers choose for a script and a language, as `hb_ot_layout_language_get_feature_tags` does; the required feature is
+  left out. Each `OpenTypeFeature` has `Tag`, `InGsub` and `InGpos`, and for the `ssXX` and `cvXX` features the names
+  of their FeatureParams: `UiName`, and for `cvXX` `Tooltip`, `SampleText` and `ParameterLabels`. Names come from the
+  `name` table: the record for the culture, else US English, else the first Windows record, else the first record. A
+  FeatureParams table that is not within the font table, a name ID below 256, or a first label ID of 0 gives no names.
+  The loader reads FeatureParams, which it dropped before (#256).
 
 ### Changed
 
