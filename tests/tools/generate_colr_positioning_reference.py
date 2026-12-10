@@ -18,6 +18,9 @@ glyph where HarfBuzz puts the glyph.
 * b, acute: the layers of the acute move to the anchor of a glyph with no layers.
 * VA: no kerning.
 * VbA: a glyph with no layers and a kerned color glyph follow a color glyph.
+* U+4E00 twice: the glyph has no outline, as in many emoji fonts, and its layers have boxes. The font has vmtx and no
+  VORG. HarfBuzz gives the color glyph the box of its layers as its extents, but takes the vertical origin from the
+  outline of the glyph itself, so the origin is its top side bearing above 0, not above the top of a layer.
 
 Each layer is wider and taller than its glyph and has another top side bearing (issue #247). HarfBuzz advances a color
 glyph by the hmtx or vmtx advance of the glyph, not of a layer, and puts it at the vertical origin of the glyph. Each
@@ -34,14 +37,15 @@ os.environ["SOURCE_DATE_EPOCH"] = "0"
 
 from fontTools.colorLib.builder import buildCOLR, buildCPAL
 import uharfbuzz as hb
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
 
 from harfbuzz_reference import FONTS, build_font, load_font, write_reference
 
 FONT = "ColrPositioning.ttf"
 REFERENCE = os.path.join(FONTS, "ColrPositioning.harfbuzz.json")
-CODE_POINTS = [0x41, 0x56, 0x62, 0x0301]
-COLORED = [0x41, 0x56, 0x0301]
+CODE_POINTS = [0x41, 0x56, 0x62, 0x0301, 0x4E00]
+COLORED = [0x41, 0x56, 0x0301, 0x4E00]
 LAYERS = ["layer%d" % i for i in range(2 * len(COLORED))]
 FEATURES = """
 languagesystem DFLT dflt; languagesystem latn dflt;
@@ -50,7 +54,10 @@ markClass [u0301] <anchor 0 0> @Accent;
 feature mark { pos base [u0041 u0062] <anchor 300 500> mark @Accent; } mark;
 table GDEF { GlyphClassDef [u0041 u0056 u0062], , [u0301], ; } GDEF;
 """
-TEXTS = ["AV", "bA", "Á", "b́", "VA", "VbA"]
+TEXTS = ["AV", "bA", "Á", "b́", "VA", "VbA", "\u4E00\u4E00"]
+
+# The boxes of the two layers of U+4E00, as (xMin, yMin, xMax, yMax).
+IDEOGRAPH_LAYER_BOXES = [(100, 0, 500, 700), (50, -100, 550, 600)]
 
 # Each layer is wider and taller than its glyph, and has another top side bearing, so a layer that took its own metrics
 # would advance and stand apart from its glyph.
@@ -71,6 +78,9 @@ def main():
     add_vertical_metrics(font, set(layers))
     for layer in layers:
         font["hmtx"][layer] = (LAYER_ADVANCE_WIDTH, 0)
+    for (layer, _), bounds in zip(color_glyphs[cmap[0x4E00]], IDEOGRAPH_LAYER_BOXES):
+        font["glyf"][layer] = draw_box(bounds)
+        font["hmtx"][layer] = (LAYER_ADVANCE_WIDTH, bounds[0])
     font["CPAL"] = buildCPAL([[(1.0, 0.0, 0.0, 1.0), (0.0, 0.0, 1.0, 1.0)]])
     font.save(path)
 
@@ -93,6 +103,17 @@ def add_vertical_metrics(font, layers):
     vmtx.metrics = {name: (LAYER_ADVANCE_HEIGHT, LAYER_TOP_SIDE_BEARING) if name in layers
                     else (ADVANCE_HEIGHT, TOP_SIDE_BEARING) for name in font.getGlyphOrder()}
     vhea.numberOfVMetrics = len(vmtx.metrics)
+
+
+def draw_box(bounds):
+    x_min, y_min, x_max, y_max = bounds
+    pen = TTGlyphPen(None)
+    pen.moveTo((x_min, y_min))
+    pen.lineTo((x_min, y_max))
+    pen.lineTo((x_max, y_max))
+    pen.lineTo((x_max, y_min))
+    pen.closePath()
+    return pen.glyph()
 
 
 def shape(font, text, direction):

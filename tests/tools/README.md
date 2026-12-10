@@ -888,6 +888,10 @@ of the glyph and puts it at the vertical origin of the glyph, so a layer that to
 its glyph. Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). A "ttb" row gives the horizontal
 origin of each glyph from the middle of the column at its top, with y up.
 
+U+4E00 has no outline, as the base glyph of many emoji fonts has none, and its two layers have boxes. The font has vmtx
+and no VORG. HarfBuzz gives the color glyph the box of its layers as its extents, but it takes the vertical origin from
+the outline of the glyph itself. The origin is therefore the top side bearing above 0, not above the top of a layer.
+
 `ColrPositioningTests` checks that the library puts each layer where HarfBuzz puts its glyph, in horizontal text and in
 upright vertical text.
 
