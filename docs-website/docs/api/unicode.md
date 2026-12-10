@@ -208,12 +208,16 @@ U+200C and U+200D stay in a run, with the character before them, except in these
 `TextItemizer` cuts text into runs of one script and one direction, in visual order. The runs are
 those of `BidiParagraph.GetVisualRuns`, cut at each change of script. The script is found inside
 each bidi run. A run that is right to left and holds several scripts gives its pieces right to
-left.
+left. Han, Hiragana and Katakana are one run in Japanese text, as the shaper splits them: text whose
+language is Japanese, or text of no language whose paragraph has kana. A run of Han and kana has the
+script `Han`, and a run of Hiragana and Katakana has the script `KatakanaOrHiragana`.
 
 | Method | Returns |
 | --- | --- |
 | `Itemize(ReadOnlySpan<char> text, BidiParagraphDirection direction)` | The runs of each paragraph of the text as one line, in visual order, and the paragraphs in text order. Throws `ArgumentOutOfRangeException` for a direction that is not defined. |
 | `Itemize(BidiParagraph paragraph, int lineStart, int lineLength)` | The runs of one line of a resolved paragraph, in visual order. Throws `ArgumentNullException` for a `null` paragraph and `ArgumentOutOfRangeException` for a line that is not inside it. |
+| `Itemize(ReadOnlySpan<char> text, BidiParagraphDirection direction, string? language)` | As above, for text of a BCP 47 language such as `ja` or `zh-Hans`. A language whose primary subtag is not `ja` keeps Han, Hiragana and Katakana apart. `null` or empty is no language. |
+| `Itemize(BidiParagraph paragraph, int lineStart, int lineLength, string? language)` | As above, for one line of a paragraph of a BCP 47 language. |
 
 The runs cover the text, except the characters that rule X9 removes. U+200C and U+200D are
 included.

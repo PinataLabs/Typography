@@ -218,6 +218,24 @@ stretch, so it is part of the Arabic run.
 The runs cover the text, except for the characters that rule X9 removes. U+200C and U+200D are
 included.
 
+### Japanese text
+
+Han, Hiragana and Katakana are one run in Japanese text, so that a lookup of a Japanese font between
+a kanji and a kana applies. The shaper of PinataLabs.Typography splits text in the same way. Text is
+Japanese when its language is Japanese, or when it has no language and its paragraph has kana. Give
+the language as a BCP 47 tag:
+
+```csharp
+ItemizedRun[] japanese = TextItemizer.Itemize("漢字かな", BidiParagraphDirection.Auto, "ja");
+// One run, Han
+
+ItemizedRun[] chinese = TextItemizer.Itemize("漢字かな", BidiParagraphDirection.Auto, "zh-Hans");
+// Two runs, Han and Hiragana
+```
+
+A run of Han and kana has the script `Han`, which the shaper gives the OpenType script `hani`. A
+run of Hiragana and Katakana has the script `KatakanaOrHiragana`.
+
 To shape the runs into glyphs, see [Shape text](../text/shaping-text.md).
 
 ## See also

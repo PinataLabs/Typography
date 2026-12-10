@@ -21,6 +21,9 @@ public class TextItemizerTests
     private const string ByteOrderMark = "\U0000FEFF";
     private const string Be = "\U00000431";
 
+    // Kanji, hiragana and katakana: U+6F22 U+5B57, U+304B U+306A U+30FC (a Common prolonged sound mark), U+30AB U+30CA.
+    private const string Japanese = "\u6F22\u5B57\u304B\u306A\u30FC\u30AB\u30CA";
+
     [Test]
     public async Task ARunIsBothOneDirectionAndOneScript()
         => await AssertRuns(
@@ -183,6 +186,105 @@ public class TextItemizerTests
         await Assert.That(() => TextItemizer.Itemize(paragraph, 2, 2)).Throws<ArgumentOutOfRangeException>();
     }
 
+    // Issue #248. Han, Hiragana and Katakana are one run in Japanese text, as the shaper splits them (#204).
+    [Test]
+    public async Task HanAndKanaOfTextOfNoLanguageAreOneHanRun()
+        => await AssertRuns(Japanese, BidiParagraphDirection.Auto, new ItemizedRun(0, 7, ScriptClass.Han, 0));
+
+    [Test]
+    [Arguments("ja")]
+    [Arguments("ja-JP")]
+    [Arguments("JA-jp")]
+    public async Task HanAndKanaOfJapaneseTextAreOneHanRun(string language)
+        => await AssertRuns(Japanese, BidiParagraphDirection.Auto, language, new ItemizedRun(0, 7, ScriptClass.Han, 0));
+
+    [Test]
+    public async Task HiraganaAndKatakanaAreOneRunOfBoth()
+        => await AssertRuns(
+            "\u304B\u306A\u30AB\u30CA",
+            BidiParagraphDirection.Auto,
+            new ItemizedRun(0, 4, ScriptClass.KatakanaOrHiragana, 0));
+
+    [Test]
+    public async Task KanaOfOneScriptKeepsItsScript()
+        => await AssertRuns("\u304B\u306A", BidiParagraphDirection.Auto, new ItemizedRun(0, 2, ScriptClass.Hiragana, 0));
+
+    [Test]
+    [Arguments("zh-Hans")]
+    [Arguments("ko")]
+    [Arguments("en")]
+    [Arguments("jv")]
+    [Arguments("jam")]
+    public async Task HanAndKanaOfTextOfAnotherLanguageAreRunsOfTheirOwn(string language)
+        => await AssertRuns(
+            Japanese,
+            BidiParagraphDirection.Auto,
+            language,
+            new ItemizedRun(0, 2, ScriptClass.Han, 0),
+            new ItemizedRun(2, 3, ScriptClass.Hiragana, 0),
+            new ItemizedRun(5, 2, ScriptClass.Katakana, 0));
+
+    [Test]
+    [Arguments(null)]
+    [Arguments("ja")]
+    [Arguments("zh-Hant")]
+    public async Task ChineseTextIsOneHanRun(string? language)
+        => await AssertRuns("\u6C49\u5B57\u3002", BidiParagraphDirection.Auto, language, new ItemizedRun(0, 3, ScriptClass.Han, 0));
+
+    [Test]
+    public async Task HanNextToAnotherScriptIsARunOfItsOwnInJapaneseText()
+        => await AssertRuns(
+            "abc \u6F22\u3042",
+            BidiParagraphDirection.Auto,
+            "ja",
+            new ItemizedRun(0, 4, ScriptClass.Latin, 0),
+            new ItemizedRun(4, 2, ScriptClass.Han, 0));
+
+    [Test]
+    public async Task ABracketRoundAMergedRunClosesInTheScriptItOpenedIn()
+        => await AssertRuns(
+            "abc (" + Japanese + ") def",
+            BidiParagraphDirection.Auto,
+            new ItemizedRun(0, 5, ScriptClass.Latin, 0),
+            new ItemizedRun(5, 7, ScriptClass.Han, 0),
+            new ItemizedRun(12, 5, ScriptClass.Latin, 0));
+
+    [Test]
+    public async Task ABracketThatOpensInKanaClosesInsideTheMergedRun()
+    {
+        const string text = "\u304B\u306A(\u6F22)\u5B57";
+
+        await AssertRuns(text, BidiParagraphDirection.Auto, new ItemizedRun(0, 6, ScriptClass.Han, 0));
+        await AssertRuns(
+            text,
+            BidiParagraphDirection.Auto,
+            "zh-Hans",
+            new ItemizedRun(0, 3, ScriptClass.Hiragana, 0),
+            new ItemizedRun(3, 1, ScriptClass.Han, 0),
+            new ItemizedRun(4, 1, ScriptClass.Hiragana, 0),
+            new ItemizedRun(5, 1, ScriptClass.Han, 0));
+    }
+
+    [Test]
+    public async Task HanAndKanaOfTwoParagraphsAreTwoRuns()
+        => await AssertRuns(
+            "\u6F22\n\u3042",
+            BidiParagraphDirection.Auto,
+            new ItemizedRun(0, 2, ScriptClass.Han, 0),
+            new ItemizedRun(2, 1, ScriptClass.Hiragana, 0));
+
+    [Test]
+    public async Task ALineOfAJapaneseParagraphJoinsHanAndKana()
+    {
+        BidiParagraph paragraph = BidiParagraph.Resolve(Japanese, BidiParagraphDirection.Auto);
+
+        await Assert.That(TextItemizer.Itemize(paragraph, 1, 3, "ja"))
+            .IsEquivalentTo([new ItemizedRun(1, 3, ScriptClass.Han, 0)], CollectionOrdering.Matching);
+    }
+
     private static async Task AssertRuns(string text, BidiParagraphDirection direction, params ItemizedRun[] expected)
         => await Assert.That(TextItemizer.Itemize(text, direction)).IsEquivalentTo(expected, CollectionOrdering.Matching);
+
+    private static async Task AssertRuns(string text, BidiParagraphDirection direction, string? language, params ItemizedRun[] expected)
+        => await Assert.That(TextItemizer.Itemize(text, direction, language)).IsEquivalentTo(expected, CollectionOrdering.Matching);
 }

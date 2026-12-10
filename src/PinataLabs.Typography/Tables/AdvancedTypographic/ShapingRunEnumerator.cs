@@ -149,10 +149,8 @@ internal struct ShapingRunEnumerator
     /// <remarks>
     /// Han, Hiragana and Katakana are one run in Japanese text, so that a lookup of a Japanese font between a kanji and a
     /// kana applies (issue #204). Text is Japanese when its language is Japanese, or when it has no language and the
-    /// paragraph of the character has Hiragana or Katakana. A paragraph ends after each character of bidi class B. A run
-    /// of Han and kana has the script Han, so a kanji takes the OpenType script <c>hani</c> whether or not a kana is next
-    /// to it. A run of Hiragana and Katakana has the script <see cref="ScriptClass.KatakanaOrHiragana"/>, which takes
-    /// <c>kana</c>, as each of the two does.
+    /// paragraph of the character has Hiragana or Katakana. A paragraph ends after each character of bidi class B.
+    /// <see cref="HanAndKana"/> gives the script of the run, which <see cref="TextItemizer"/> gives too.
     /// </remarks>
     /// <param name="collection">The glyphs.</param>
     /// <param name="start">The index of the first glyph of the run.</param>
@@ -175,14 +173,14 @@ internal struct ShapingRunEnumerator
             }
             else if (HasOwnScript(next))
             {
-                if (IsJapanese(script) && IsJapanese(next))
+                if (HanAndKana.Contains(script) && HanAndKana.Contains(next))
                 {
                     if (!AreInOneJapaneseRun(collection, script, last, next, end))
                     {
                         break;
                     }
 
-                    script = JoinJapanese(script, next);
+                    script = HanAndKana.Join(script, next);
                 }
                 else if (next != script)
                 {
@@ -205,22 +203,6 @@ internal struct ShapingRunEnumerator
     /// <returns><see langword="true"/> if the script is one of its own.</returns>
     public static bool HasOwnScript(ScriptClass script)
         => script is not ScriptClass.Common and not ScriptClass.Unknown and not ScriptClass.Inherited;
-
-    private static bool IsJapanese(ScriptClass script)
-        => script is ScriptClass.Han or ScriptClass.Hiragana or ScriptClass.Katakana or ScriptClass.KatakanaOrHiragana;
-
-    private static bool IsKana(ScriptClass script)
-        => script is ScriptClass.Hiragana or ScriptClass.Katakana or ScriptClass.KatakanaOrHiragana;
-
-    private static ScriptClass JoinJapanese(ScriptClass script, ScriptClass next)
-    {
-        if (script == next)
-        {
-            return script;
-        }
-
-        return script == ScriptClass.Han || next == ScriptClass.Han ? ScriptClass.Han : ScriptClass.KatakanaOrHiragana;
-    }
 
     // Whether the character at end, of Han or kana, continues the run of Han or kana whose last character is at last.
     private static bool AreInOneJapaneseRun(IGlyphShapingCollection collection, ScriptClass script, int last, ScriptClass next, int end)
@@ -254,7 +236,7 @@ internal struct ShapingRunEnumerator
         TextOptions options = collection.TextOptions;
         for (int i = index; i >= 0 && (i == index || !IsParagraphSeparator(collection, i)); i--)
         {
-            if (IsKana(options.GetScriptClass(collection[i].CodePoint)))
+            if (HanAndKana.IsKana(options.GetScriptClass(collection[i].CodePoint)))
             {
                 return true;
             }
@@ -262,7 +244,7 @@ internal struct ShapingRunEnumerator
 
         for (int i = index + 1; i < collection.Count && !IsParagraphSeparator(collection, i - 1); i++)
         {
-            if (IsKana(options.GetScriptClass(collection[i].CodePoint)))
+            if (HanAndKana.IsKana(options.GetScriptClass(collection[i].CodePoint)))
             {
                 return true;
             }

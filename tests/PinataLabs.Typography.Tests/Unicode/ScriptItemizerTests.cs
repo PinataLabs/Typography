@@ -138,7 +138,7 @@ public class ScriptItemizerTests
 
     private static async Task AssertRuns(string text, int start, int length, params ScriptRun[] expected)
     {
-        ScriptRun[] actual = ScriptItemizer.Itemize(text, start, length).ToArray();
+        ScriptRun[] actual = ScriptItemizer.Itemize(text, start, length, true).ToArray();
 
         await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
