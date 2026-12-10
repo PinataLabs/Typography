@@ -394,6 +394,15 @@ public abstract class FontMetrics
     internal abstract bool HasMarkPositioning(ScriptClass script, TextOptions options);
 
     /// <summary>
+    /// Gets the bounds of a glyph that has a COLR version 1 paint graph. They are the clip box of the glyph when it has one,
+    /// and otherwise the box that the graph draws in, which is computed once.
+    /// </summary>
+    /// <param name="glyphId">The base glyph.</param>
+    /// <param name="bounds">The bounds in font units, with y up.</param>
+    /// <returns><see langword="true"/> if the glyph has a paint graph in the font.</returns>
+    internal abstract bool TryGetColrPaintBounds(ushort glyphId, out Bounds bounds);
+
+    /// <summary>
     /// Applies any available substitutions to the collection of glyphs.
     /// </summary>
     /// <param name="collection">The glyph substitution collection.</param>
