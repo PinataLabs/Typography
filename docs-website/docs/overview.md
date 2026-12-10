@@ -48,8 +48,9 @@ image library or a GPU renderer.
   with their glyph IDs kept, and map glyph names and PDF standard encodings to Unicode. See
   [Font programs](./fonts/font-programs.md), [Subsetting](./fonts/subsetting.md) and
   [Glyph names and encodings](./unicode/glyph-names-and-encodings.md).
-- **Use the Unicode algorithms on their own**: line breaking, bidi paragraphs and script
-  itemization. See [Line breaking](./unicode/line-breaking.md) and
+- **Use the Unicode algorithms on their own**: line, word and sentence breaking, bidi paragraphs
+  and script itemization. See [Line breaking](./unicode/line-breaking.md),
+  [Word and sentence breaking](./unicode/word-and-sentence-breaking.md) and
   [Bidi and scripts](./unicode/bidi-and-scripts.md).
 
 ## How the parts fit together

@@ -33,6 +33,14 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- **`WordBreakEnumerator` and `SentenceBreakEnumerator`.** They find the word and sentence boundaries of UAX #29 in a
+  `ReadOnlySpan<char>`, with `foreach` and no allocation, as `LineBreakEnumerator` finds line breaks. Each gives a
+  `WordSegment` or `SentenceSegment` with `Start` and `Length` in UTF-16 code units, so `text.Slice(Start, Length)` is
+  the segment. The segments cover the text with no gap. `WordSegment.Kind` is a `WordBreakKind`: `Letter`, `Number`,
+  `Kana`, `Ideographic` or `None`, which covers spaces and punctuation, as the ICU word rule status does, so a caller
+  can skip what is not a word. The rules are those of Unicode 18.0.0, and `WordBreakTest.txt` and
+  `SentenceBreakTest.txt` pass in full. The data is two new tries, which add 11.6 KB to each assembly of the package
+  after compression. `UnicodeInfo.Version` does not change (#257).
 - **`TextOptions.ColorPalette`.** It chooses the CPAL palette that colors the layers of a COLR version 0 glyph:
   `ColorPalette.Default` (palette 0), `Light` and `Dark` (the first palette that the CPAL version 1 type flags mark
   for that background), or `ColorPalette.FromIndex(n)`. An index past the last palette, and a `Light` or `Dark` that
