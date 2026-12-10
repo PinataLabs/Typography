@@ -169,7 +169,7 @@ public static class TextMeasurer
     /// <param name="options">The text shaping options.</param>
     /// <returns>One entry for each line, in the order of the text.</returns>
     public static LineMetrics[] GetLineMetrics(ReadOnlySpan<char> text, TextOptions options)
-        => throw new NotImplementedException();
+        => TextLayout.GenerateLineMetrics(text, options);
 
     // Layout holds positions in inches, whose float precision falls as the origin grows, so a measure taken at the
     // caller's origin would depend on where the text is drawn. Absolute bounds are moved to the origin afterward.
@@ -318,7 +318,7 @@ public static class TextMeasurer
             GlyphLayout glyph = glyphLayouts[i];
             FontRectangle bounds = new(0, 0, glyph.AdvanceX * dpi, glyph.AdvanceY * dpi);
             hasSize |= bounds.Width > 0 || bounds.Height > 0;
-            characterBoundsList[i] = new GlyphBounds(glyph.Glyph.GlyphMetrics.CodePoint, in bounds);
+            characterBoundsList[i] = new GlyphBounds(glyph.Glyph.GlyphMetrics.CodePoint, in bounds, glyph.GraphemeIndex, glyph.StringIndex);
         }
 
         characterBounds = characterBoundsList;
@@ -344,7 +344,7 @@ public static class TextMeasurer
             bounds = new(0, 0, bounds.Right - location.X, bounds.Bottom - location.Y);
 
             hasSize |= bounds.Width > 0 || bounds.Height > 0;
-            characterBoundsList[i] = new GlyphBounds(g.Glyph.GlyphMetrics.CodePoint, in bounds);
+            characterBoundsList[i] = new GlyphBounds(g.Glyph.GlyphMetrics.CodePoint, in bounds, g.GraphemeIndex, g.StringIndex);
         }
 
         characterBounds = characterBoundsList;
@@ -366,7 +366,7 @@ public static class TextMeasurer
             GlyphLayout g = glyphLayouts[i];
             FontRectangle bounds = g.BoundingBox(dpi).Offset(origin);
             hasSize |= bounds.Width > 0 || bounds.Height > 0;
-            characterBoundsList[i] = new GlyphBounds(g.Glyph.GlyphMetrics.CodePoint, in bounds);
+            characterBoundsList[i] = new GlyphBounds(g.Glyph.GlyphMetrics.CodePoint, in bounds, g.GraphemeIndex, g.StringIndex);
         }
 
         characterBounds = characterBoundsList;

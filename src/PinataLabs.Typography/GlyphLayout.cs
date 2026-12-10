@@ -21,7 +21,9 @@ internal readonly struct GlyphLayout
         float advanceWidth,
         float advanceHeight,
         GlyphLayoutMode layoutMode,
-        bool isStartOfLine)
+        bool isStartOfLine,
+        int graphemeIndex,
+        int stringIndex)
     {
         this.Glyph = glyph;
         this.CodePoint = glyph.GlyphMetrics.CodePoint;
@@ -33,6 +35,8 @@ internal readonly struct GlyphLayout
         this.AdvanceY = advanceHeight;
         this.LayoutMode = layoutMode;
         this.IsStartOfLine = isStartOfLine;
+        this.GraphemeIndex = graphemeIndex;
+        this.StringIndex = stringIndex;
     }
 
     /// <summary>
@@ -86,6 +90,16 @@ internal readonly struct GlyphLayout
     /// Gets a value indicating whether this glyph is the first glyph on a new line.
     /// </summary>
     public bool IsStartOfLine { get; }
+
+    /// <summary>
+    /// Gets the index in the text of the grapheme cluster that the glyph comes from.
+    /// </summary>
+    public int GraphemeIndex { get; }
+
+    /// <summary>
+    /// Gets the UTF-16 index in the text of the first character of the cluster of the glyph.
+    /// </summary>
+    public int StringIndex { get; }
 
     /// <summary>
     /// Gets a value indicating whether the glyph represents a whitespace character.
