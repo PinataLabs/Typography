@@ -58,6 +58,13 @@ public class TextRun
     public Tag? Language { get; set; }
 
     /// <summary>
+    /// Gets or sets the options that shape the glyphs of this run: the options of the text with the features and the
+    /// language of the run, which <see cref="SetShapingOptions"/> gives. <see langword="null"/> takes the options of the
+    /// collection of glyphs.
+    /// </summary>
+    internal TextOptions? ShapingOptions { get; set; }
+
+    /// <summary>
     /// Returns the slice of the given text representing this <see cref="TextRun"/>.
     /// </summary>
     /// <param name="text">The text to slice.</param>
@@ -102,6 +109,40 @@ public class TextRun
     /// </summary>
     /// <returns>The copied <see cref="TextRun"/>.</returns>
     internal TextRun Clone() => (TextRun)this.MemberwiseClone();
+
+    /// <summary>
+    /// Gives each of the layout's own runs the options that shape its glyphs. Runs whose features and language shape alike
+    /// share one instance, and a run that sets neither shares the options of the text, so
+    /// <see cref="Tables.AdvancedTypographic.ShapingRunEnumerator"/> cuts the text only where they change.
+    /// </summary>
+    /// <param name="runs">The runs, which the layout copied from those of the caller.</param>
+    /// <param name="options">The options of the text.</param>
+    internal static void SetShapingOptions(IReadOnlyList<TextRun> runs, TextOptions options)
+    {
+        List<(TextOptions Options, ResolvedFeatures Features)> distinct = [(options, ResolvedFeatures.Of(options))];
+        foreach (TextRun run in runs)
+        {
+            if (run.Features is null && run.Language is null)
+            {
+                run.ShapingOptions = options;
+                continue;
+            }
+
+            TextOptions candidate = new(options)
+            {
+                Features = [.. options.Features, .. run.Features ?? []],
+                Language = run.Language ?? options.Language,
+            };
+
+            ResolvedFeatures features = ResolvedFeatures.Of(candidate);
+            run.ShapingOptions = distinct.Find(d => d.Options.Language == candidate.Language && d.Features.IsEquivalentTo(features)).Options;
+            if (run.ShapingOptions is null)
+            {
+                run.ShapingOptions = candidate;
+                distinct.Add((candidate, features));
+            }
+        }
+    }
 
     /// <inheritdoc/>
     public override string ToString()

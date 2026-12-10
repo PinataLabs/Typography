@@ -122,13 +122,14 @@ internal class DefaultShaper : BaseShaper
     {
         this.ScriptClass = script;
         this.MarkZeroingMode = markZeroingMode;
-        this.kerningMode = textOptions.KerningMode;
-        this.featureTags = textOptions.FeatureTags;
+        ResolvedFeatures features = ResolvedFeatures.Of(textOptions);
+        this.kerningMode = features.KerningMode;
+        this.featureTags = features.Enabled;
         this.manualJoiners = manualJoiners;
         this.featureOverrides = featureOverrides ?? NoFeatureOverrides;
         this.DisabledFeatureTags = this.featureOverrides.Count == 0
-            ? textOptions.DisabledFeatureTags
-            : GetDisabledFeatureTags(textOptions.DisabledFeatureTags, this.featureOverrides);
+            ? features.Disabled
+            : GetDisabledFeatureTags(features.Disabled, this.featureOverrides);
     }
 
     /// <inheritdoc/>

@@ -55,7 +55,6 @@ public class TextOptions
         this.Script = options.Script;
         this.Features = new List<ShapingFeature>(options.Features);
         this.Language = options.Language;
-        this.DisabledFeatureTags = options.DisabledFeatureTags;
     }
 
     /// <summary>
@@ -264,11 +263,6 @@ public class TextOptions
     /// their own join the script next to them.
     /// </summary>
     internal ScriptClass? Script { get; set; }
-
-    /// <summary>
-    /// Gets or sets the tags of the features that no shaper applies, whatever the script, even when the font lists them.
-    /// </summary>
-    internal IReadOnlyList<Tag> DisabledFeatureTags { get; set; } = [];
 
     /// <summary>
     /// Gets the script of a character for the shapers: the script of the text when it has one, and otherwise the

@@ -34,7 +34,7 @@ internal static class ArabicFallbackShaper
         }
 
         GSubTable gsub = fontMetrics.GetGSubTable();
-        if (!NeedsFallback(gsub, substitution.TextOptions, disabledFeatures))
+        if (!NeedsFallback(gsub, ShapingRunEnumerator.GetOptions(substitution, index).Language, disabledFeatures))
         {
             return;
         }
@@ -60,7 +60,7 @@ internal static class ArabicFallbackShaper
     // As in HarfBuzz, a run falls back only when the font lacks every one of the four joining forms for the language of the
     // run. HarfBuzz plans a form for the fallback only while the caller leaves it on, so a form that the caller turned off
     // ends the fallback, and the letters keep their glyphs.
-    private static bool NeedsFallback(GSubTable gsub, TextOptions options, IReadOnlyList<Tag> disabledFeatures)
+    private static bool NeedsFallback(GSubTable gsub, Tag? language, IReadOnlyList<Tag> disabledFeatures)
     {
         foreach (Tag tag in FormTags)
         {
@@ -70,7 +70,7 @@ internal static class ArabicFallbackShaper
             }
         }
 
-        return !gsub.TryGetFeatureLookups(FormTags, ScriptClass.Arabic, options.Language, disabledFeatures, out _);
+        return !gsub.TryGetFeatureLookups(FormTags, ScriptClass.Arabic, language, disabledFeatures, out _);
     }
 
     private static int GetForm(GlyphShapingData data)
