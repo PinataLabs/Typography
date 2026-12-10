@@ -95,6 +95,52 @@ TextMeasurer.MeasureSize("Add 3/4 cup of flour", options);
 `FeatureTags` only adds features. There is no way to turn off a feature from the table at the top of
 this page, such as `liga`. Kerning is the exception: use `KerningMode`.
 
+## List the features of a font
+
+`FontMetrics.GetFeatures` lists the features that a font has in its GSUB and GPOS tables. For the
+stylistic sets (`ss01` to `ss20`) and the character variants (`cv01` to `cv99`), it also gives the
+names that the font has for them, so that you can show a menu of features:
+
+```csharp
+using System.Globalization;
+
+foreach (OpenTypeFeature feature in font.FontMetrics.GetFeatures(CultureInfo.GetCultureInfo("fr-FR")))
+{
+    Console.WriteLine($"{feature.Tag} {feature.UiName}");
+}
+```
+
+Each `OpenTypeFeature` has these members:
+
+| Member | Value |
+| --- | --- |
+| `Tag` | The tag, such as `ss01`. |
+| `InGsub`, `InGpos` | Whether the GSUB table, the GPOS table or both list the feature. |
+| `UiName` | The name for a menu, from the font's `ssXX` or `cvXX` FeatureParams, or `null`. |
+| `Tooltip`, `SampleText` | The tooltip and sample text of a `cvXX` feature, or `null`. |
+| `ParameterLabels` | The labels of the parameters of a `cvXX` feature. A label that the font lacks is an empty string. |
+
+The list has one entry for each tag, sorted by tag. Names come from the font's `name` table. A name
+that the font does not have in the culture is the US English one, else the first one. With no
+culture, the names are as `CultureInfo.InvariantCulture` gives them. A name is `null` when the
+feature has no FeatureParams, or when the table is not valid.
+
+To list only the features that apply to text in a script and a language, pass them. The script is
+chosen as the shapers choose it: the font's script for the text, else its `DFLT`, `dflt` or `latn`
+script. A language is a language system tag. When the font has no system for the language, the list
+is that of the default one. The required feature of a language system is always on, so it is not
+listed.
+
+```csharp
+using PinataLabs.Typography.Tables.AdvancedTypographic;
+using PinataLabs.Typography.Unicode;
+
+IReadOnlyList<OpenTypeFeature> serbian =
+    font.FontMetrics.GetFeatures(ScriptClass.Cyrillic, Tag.Parse("SRB "));
+```
+
+A tag from this list works in `TextOptions.FeatureTags`.
+
 ## Kerning
 
 Kerning adjusts the space between pairs of glyphs, for example to move `A` and `V` closer together.
