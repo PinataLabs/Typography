@@ -34,7 +34,7 @@ Empty text measures as `FontRectangle.Empty`.
 
 | Member | Description |
 | --- | --- |
-| `GlyphBounds(CodePoint codePoint, in FontRectangle bounds)` | Makes a value with no index into the text. Both indices are 0. |
+| `GlyphBounds(CodePoint codePoint, in FontRectangle bounds)` | Makes a value whose two indices are 0. |
 | `GlyphBounds(CodePoint codePoint, in FontRectangle bounds, int graphemeIndex, int stringIndex)` | Makes a value with an index into the text. |
 | `Codepoint` | The code point that the glyph came from. |
 | `Bounds` | The rectangle that the method measured. |

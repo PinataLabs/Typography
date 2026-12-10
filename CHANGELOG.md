@@ -89,8 +89,8 @@ Unicode conformance suites to that version.
 
 - **`GlyphBounds` holds two more fields, `GraphemeIndex` and `StringIndex`.** `GlyphBounds` does not override `Equals`,
   so two values that differ only in their index are no longer equal. `ToString()` includes both indices. A value made
-  with the shipped two-argument constructor, or `default(GlyphBounds)`, has indices of 0, which means it was made with
-  no index into the text. The struct grows from 20 to 28 bytes. Existing callers compile and run unchanged (#254).
+  with the shipped two-argument constructor, or `default(GlyphBounds)`, has indices of 0. The first glyph of a text has
+  indices of 0 too, so a value made without an index cannot be told from the first glyph. The struct grows from 20 to 28 bytes. Existing callers compile and run unchanged (#254).
 - A font with more than one `cmap` subtable reads them in the order that HarfBuzz picks its one subtable: (3,0), (3,10),
   (0,6), (0,4), (3,1), the other Unicode encodings, then Macintosh. A subtable at (3,10) or (0,6) is no longer behind a
   (3,1) subtable of the same font, so the format 13 subtable of a last resort font wins as it does in HarfBuzz. The library still goes on to the next
