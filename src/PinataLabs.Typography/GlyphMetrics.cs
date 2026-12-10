@@ -16,7 +16,7 @@ namespace PinataLabs.Typography;
 public abstract class GlyphMetrics
 {
     private static readonly Vector2 YInverter = new(1, -1);
-    private readonly float verticalOriginY;
+    private Vector2 verticalOrigin;
 
     internal GlyphMetrics(
         StreamFontMetrics font,
@@ -47,7 +47,7 @@ public abstract class GlyphMetrics
         this.FontAdvanceHeight = advanceHeight;
         this.LeftSideBearing = leftSideBearing;
         this.TopSideBearing = topSideBearing;
-        this.verticalOriginY = verticalOriginY ?? (bounds.Max.Y + topSideBearing);
+        this.verticalOrigin = new(advanceWidth / 2, verticalOriginY ?? (bounds.Max.Y + topSideBearing));
         this.TextAttributes = textAttributes;
         this.TextDecorations = textDecorations;
         this.GlyphType = glyphType;
@@ -88,7 +88,7 @@ public abstract class GlyphMetrics
         this.FontAdvanceHeight = source.FontAdvanceHeight;
         this.LeftSideBearing = source.LeftSideBearing;
         this.TopSideBearing = source.TopSideBearing;
-        this.verticalOriginY = source.verticalOriginY;
+        this.verticalOrigin = source.verticalOrigin;
         this.TextAttributes = textRun.TextAttributes;
         this.TextDecorations = textRun.TextDecorations;
         this.GlyphType = source.GlyphType;
@@ -130,9 +130,9 @@ public abstract class GlyphMetrics
     /// puts on the middle of its column, at the top of its advance height. As in HarfBuzz, it is half the advance width
     /// that the font gives, in whole units, and the origin of the 'VORG' table with the delta of 'VVAR', or else the top
     /// side bearing above the box. A font without 'vmtx' or 'VORG' has the box centred between the ascender and the
-    /// descender.
+    /// descender. A layer of a color glyph has the vertical origin of the glyph.
     /// </summary>
-    internal Vector2 VerticalOrigin => new(this.FontAdvanceWidth / 2, this.verticalOriginY);
+    internal Vector2 VerticalOrigin => this.verticalOrigin;
 
     /// <summary>
     /// Gets the advance height that the font gives the glyph, before positioning in a layout, expressed in font units.
@@ -277,6 +277,19 @@ public abstract class GlyphMetrics
     /// </summary>
     /// <param name="y">The y-advance.</param>
     internal void SetAdvanceHeight(int y) => this.AdvanceHeight = y;
+
+    /// <summary>
+    /// Gives a layer of a color glyph the advances and the vertical origin of the glyph. HarfBuzz positions the glyph, not
+    /// its layers, and a renderer draws each layer where the glyph is. The layer keeps its own font advances, which hint
+    /// its outline.
+    /// </summary>
+    /// <param name="glyph">The metrics of the color glyph.</param>
+    internal void TakePlacementOf(GlyphMetrics glyph)
+    {
+        this.AdvanceWidth = glyph.AdvanceWidth;
+        this.AdvanceHeight = glyph.AdvanceHeight;
+        this.verticalOrigin = glyph.verticalOrigin;
+    }
 
     internal FontRectangle GetBoundingBox(GlyphLayoutMode mode, Vector2 origin, float scaledPointSize)
     {
