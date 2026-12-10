@@ -232,6 +232,23 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
+    /// Gets the offset and the <see cref="GlyphShapingData.Cluster"/> of each glyph. A glyph whose cluster is the index
+    /// in the text of its own offset starts a cluster of the shaper, so a line can break before it. The glyph that a
+    /// ligature makes of several characters is at the offset of the first, so none is at the others.
+    /// </summary>
+    /// <returns>The offsets and clusters.</returns>
+    public HashSet<(int Offset, int Cluster)> GetOffsetsAndClusters()
+    {
+        HashSet<(int Offset, int Cluster)> pairs = [];
+        foreach (GlyphPositioningData glyph in this.glyphs)
+        {
+            pairs.Add((glyph.Offset, glyph.Data.Cluster));
+        }
+
+        return pairs;
+    }
+
+    /// <summary>
     /// Gets the <see cref="GlyphShapingData.SourceOffset"/> of each character that needs a fallback font: one that no
     /// font so far has a glyph for, other than a default-ignorable or a control character, and each default-ignorable
     /// character of the grapheme cluster of one.

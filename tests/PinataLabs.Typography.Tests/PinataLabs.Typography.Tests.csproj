@@ -22,6 +22,9 @@
     <None Update="Fonts\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="HyphenationPatterns\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <!-- The oracle and the mutator of the fuzz harness, and its corpus, for the deterministic mutation tests. -->
