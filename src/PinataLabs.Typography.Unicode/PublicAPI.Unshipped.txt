@@ -1,3 +1,5 @@
 #nullable enable
 PinataLabs.Typography.Unicode.BidiParagraph.IsRemovedByX9(int index) -> bool
 static PinataLabs.Typography.Unicode.BidiParagraph.GetTextDirection(System.ReadOnlySpan<char> text) -> PinataLabs.Typography.Unicode.BidiParagraphDirection
+static PinataLabs.Typography.Unicode.TextItemizer.Itemize(PinataLabs.Typography.Unicode.BidiParagraph! paragraph, int lineStart, int lineLength, string? language) -> PinataLabs.Typography.Unicode.ItemizedRun[]!
+static PinataLabs.Typography.Unicode.TextItemizer.Itemize(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction, string? language) -> PinataLabs.Typography.Unicode.ItemizedRun[]!

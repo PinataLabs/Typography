@@ -44,8 +44,9 @@ internal static class ScriptItemizer
     /// <param name="text">The text.</param>
     /// <param name="start">The index of the first code unit of the window.</param>
     /// <param name="length">The number of code units in the window.</param>
+    /// <param name="joinsHanAndKana">Whether Han, Hiragana and Katakana are one run, as they are in Japanese text.</param>
     /// <returns>The runs, which cover the window.</returns>
-    public static List<ScriptRun> Itemize(ReadOnlySpan<char> text, int start, int length)
+    public static List<ScriptRun> Itemize(ReadOnlySpan<char> text, int start, int length, bool joinsHanAndKana)
     {
         var runs = new List<ScriptRun>();
         if (length == 0)
