@@ -6,98 +6,384 @@ using System;
 
 namespace PinataLabs.Typography.Tables.General.Colr;
 
-internal class ColrTable : Table
+/// <summary>
+/// The 'COLR' table: the color layers of version 0, and for version 1 the paint graphs of glyphs.
+/// https://learn.microsoft.com/typography/opentype/spec/colr
+/// </summary>
+/// <remarks>
+/// The version 0 records are decoded. Version 1 is borrowed: the table keeps the bytes and reads the lists, and the
+/// paints during <see cref="ColrPaintTraversal"/>, where it is used. A version 1 header that is truncated, or a list that
+/// does not fit in the table, makes the table ignore the version 1 data and keep the version 0 records.
+/// </remarks>
+internal sealed class ColrTable : Table
 {
     internal const string TableName = "COLR";
+
+    // uint16 version, uint16 numBaseGlyphRecords, Offset32 baseGlyphRecordsOffset, Offset32 layerRecordsOffset, uint16 numLayerRecords.
+    private const int HeaderSize = 14;
+
+    // The version 0 header, then Offset32 for the BaseGlyphList, LayerList, ClipList, DeltaSetIndexMap and ItemVariationStore.
+    private const int Version1HeaderSize = 34;
+
+    private const int BaseGlyphRecordSize = 6;
+    private const int LayerRecordSize = 4;
+
+    // BaseGlyphList: uint32 count, then records of uint16 glyphID and Offset32 paintOffset.
+    private const int BaseGlyphPaintRecordSize = 6;
+
+    // LayerList: uint32 count, then Offset32 for each paint.
+    private const int LayerListEntrySize = 4;
+
+    // ClipList: uint8 format, uint32 count, then records of uint16 startGlyphID, uint16 endGlyphID and Offset24 clipBoxOffset.
+    private const int ClipListHeaderSize = 5;
+    private const int ClipRecordSize = 7;
+    private const int ClipBoxFormat1Size = 9;
+    private const int ClipBoxFormat2Size = 13;
+
+    private readonly ReadOnlyMemory<byte> data;
     private readonly BaseGlyphRecord[] glyphRecords;
     private readonly LayerRecord[] layers;
 
-    public ColrTable(BaseGlyphRecord[] glyphRecords, LayerRecord[] layers)
+    // The offsets of the version 1 lists, which are 0 for a list that the table lacks, and the counts of their entries.
+    private readonly int baseGlyphListOffset;
+    private readonly int baseGlyphPaintCount;
+    private readonly int layerListOffset;
+    private readonly int layerCount;
+    private readonly int clipListOffset;
+    private readonly int clipCount;
+
+    private ColrTable(ReadOnlyMemory<byte> data, BaseGlyphRecord[] glyphRecords, LayerRecord[] layers, in Version1Lists lists)
     {
+        this.data = data;
         this.glyphRecords = glyphRecords;
         this.layers = layers;
+        this.baseGlyphListOffset = lists.BaseGlyphListOffset;
+        this.baseGlyphPaintCount = lists.BaseGlyphPaintCount;
+        this.layerListOffset = lists.LayerListOffset;
+        this.layerCount = lists.LayerCount;
+        this.clipListOffset = lists.ClipListOffset;
+        this.clipCount = lists.ClipCount;
     }
 
+    /// <summary>
+    /// Gets the bytes of the table, which hold the paints.
+    /// </summary>
+    internal ReadOnlyMemory<byte> Data => this.data;
+
+    /// <summary>
+    /// Gets the number of paints in the version 1 <c>LayerList</c>.
+    /// </summary>
+    internal int LayerPaintCount => this.layerCount;
+
+    /// <summary>
+    /// Gets the number of glyphs that have a paint in the version 1 <c>BaseGlyphList</c>.
+    /// </summary>
+    internal int BaseGlyphPaintCount => this.baseGlyphPaintCount;
+
+    /// <summary>
+    /// Loads the table.
+    /// </summary>
+    /// <param name="fontReader">The font reader.</param>
+    /// <returns>The table, or <see langword="null"/> when the font has none or its header is truncated.</returns>
     public static ColrTable? Load(FontReader fontReader)
     {
-        if (!fontReader.TryGetReaderAtTablePosition(TableName, out BigEndianBinaryReader? binaryReader))
+        byte[]? bytes = fontReader.TryReadTableBytes(TableName);
+        return bytes is null ? null : Parse(bytes);
+    }
+
+    /// <summary>
+    /// Reads a table.
+    /// </summary>
+    /// <param name="data">The bytes of the table, which the table borrows.</param>
+    /// <returns>The table, or <see langword="null"/> when its header is truncated.</returns>
+    public static ColrTable? Parse(ReadOnlyMemory<byte> data)
+    {
+        ReadOnlySpan<byte> span = data.Span;
+        if (span.Length < HeaderSize)
         {
             return null;
         }
 
-        using (binaryReader)
-        {
-            return Load(binaryReader);
-        }
+        ushort version = ColrBytes.UInt16(span, 0);
+        BaseGlyphRecord[] glyphs = ReadBaseGlyphRecords(span);
+        LayerRecord[] layers = ReadLayerRecords(span);
+        Version1Lists lists = version == 1 && TryReadVersion1Lists(span, out Version1Lists read) ? read : default;
+        return new ColrTable(data, glyphs, layers, lists);
     }
 
+    /// <summary>
+    /// Gets the version 0 layers of a glyph.
+    /// </summary>
+    /// <param name="glyph">The base glyph.</param>
+    /// <returns>The layers from bottom to top, or none when the glyph has no record or its record names layers that the table lacks.</returns>
     internal Span<LayerRecord> GetLayers(ushort glyph)
     {
-        foreach (BaseGlyphRecord? g in this.glyphRecords)
+        int low = 0;
+        int high = this.glyphRecords.Length - 1;
+        while (low <= high)
         {
-            if (g.GlyphId == glyph)
+            int middle = low + ((high - low) >> 1);
+            BaseGlyphRecord record = this.glyphRecords[middle];
+            if (record.GlyphId == glyph)
             {
-                return this.layers.AsSpan().Slice(g.FirstLayerIndex, g.LayerCount);
+                return record.FirstLayerIndex + record.LayerCount <= this.layers.Length
+                    ? this.layers.AsSpan(record.FirstLayerIndex, record.LayerCount)
+                    : [];
+            }
+
+            if (record.GlyphId < glyph)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle - 1;
             }
         }
 
         return [];
     }
 
-    public static ColrTable Load(BigEndianBinaryReader reader)
+    /// <summary>
+    /// Finds the root paint of a glyph in the version 1 <c>BaseGlyphList</c>.
+    /// </summary>
+    /// <param name="glyph">The base glyph.</param>
+    /// <param name="paintOffset">The offset of the paint in the table.</param>
+    /// <returns><see langword="true"/> if the glyph has a paint that lies in the table.</returns>
+    internal bool TryGetBasePaint(ushort glyph, out int paintOffset)
     {
-        // HEADER
-
-        // Type      | Name                   | Description
-        // ----------|------------------------|----------------------------------------------------------------------------------------------------
-        // uint16    | version                | Table version number(starts at 0).
-        // uint16    | numBaseGlyphRecords    | Number of Base Glyph Records.
-        // Offset32  | baseGlyphRecordsOffset | Offset(from beginning of COLR table) to Base Glyph records.
-        // Offset32  | layerRecordsOffset     | Offset(from beginning of COLR table) to Layer Records.
-        // uint16    | numLayerRecords        | Number of Layer Records.
-
-        // Base Glyph Record
-        // Type      | Name                   | Description
-        // ----------|------------------------|----------------------------------------------------------------------------------------------------
-        // uint16    | gID                    | Glyph ID of reference glyph. This glyph is for reference only and is not rendered for color.
-        // uint16    | firstLayerIndex        | Index(from beginning of the Layer Records) to the layer record. There will be numLayers consecutive entries for this base glyph.
-        // uint16    | numLayers              | Number of color layers associated with this glyph.
-
-        // Layer Record
-        // Type      | Name                   | Description
-        // ----------|------------------------|----------------------------------------------------------------------------------------------------
-        // uint16    | gID                    | Glyph ID of layer glyph (must be in z-order from bottom to top).
-        // uint16    | paletteIndex           | Index value to use with a selected color palette. This value must be less than numPaletteEntries in
-        //           |                        | > the CPAL table. A palette entry index value of 0xFFFF is a special case indicating that the text
-        //           |                        | > foreground color (defined by a higher-level client) should be used and shall not be treated as
-        //           |                        | > actual index into CPAL ColorRecord array.
-        ushort version = reader.ReadUInt16();
-        ushort numBaseGlyphRecords = reader.ReadUInt16();
-        uint baseGlyphRecordsOffset = reader.ReadOffset32();
-        uint layerRecordsOffset = reader.ReadOffset32();
-        ushort numLayerRecords = reader.ReadUInt16();
-
-        reader.Seek(baseGlyphRecordsOffset, System.IO.SeekOrigin.Begin);
-
-        var glyphs = new BaseGlyphRecord[numBaseGlyphRecords];
-        var layers = new LayerRecord[numLayerRecords];
-        for (int i = 0; i < numBaseGlyphRecords; i++)
+        paintOffset = 0;
+        ReadOnlySpan<byte> span = this.data.Span;
+        int low = 0;
+        int high = this.baseGlyphPaintCount - 1;
+        while (low <= high)
         {
-            ushort gi = reader.ReadUInt16();
-            ushort idx = reader.ReadUInt16();
-            ushort num = reader.ReadUInt16();
-            glyphs[i] = new BaseGlyphRecord(gi, idx, num);
+            int middle = low + ((high - low) >> 1);
+            int record = this.baseGlyphListOffset + 4 + (middle * BaseGlyphPaintRecordSize);
+            ushort id = ColrBytes.UInt16(span, record);
+            if (id == glyph)
+            {
+                return TryGetOffset(span, this.baseGlyphListOffset, ColrBytes.UInt32(span, record + 2), out paintOffset);
+            }
+
+            if (id < glyph)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle - 1;
+            }
         }
 
-        reader.Seek(layerRecordsOffset, System.IO.SeekOrigin.Begin);
-
-        for (int i = 0; i < numLayerRecords; i++)
-        {
-            ushort gi = reader.ReadUInt16();
-            ushort pi = reader.ReadUInt16();
-            layers[i] = new LayerRecord(gi, pi);
-        }
-
-        return new ColrTable(glyphs, layers);
+        return false;
     }
+
+    /// <summary>
+    /// Gets a glyph of the version 1 <c>BaseGlyphList</c>, in the order of the list, which is by glyph ID.
+    /// </summary>
+    /// <param name="index">The index in the list, below <see cref="BaseGlyphPaintCount"/>.</param>
+    /// <returns>The base glyph.</returns>
+    internal ushort GetBaseGlyphAt(int index)
+        => (uint)index < (uint)this.baseGlyphPaintCount
+            ? ColrBytes.UInt16(this.data.Span, this.baseGlyphListOffset + 4 + (index * BaseGlyphPaintRecordSize))
+            : throw new ArgumentOutOfRangeException(nameof(index));
+
+    /// <summary>
+    /// Finds a paint of the version 1 <c>LayerList</c>.
+    /// </summary>
+    /// <param name="index">The index of the layer in the list.</param>
+    /// <param name="paintOffset">The offset of the paint in the table.</param>
+    /// <returns><see langword="true"/> if the list has the layer and its paint lies in the table.</returns>
+    internal bool TryGetLayerPaint(long index, out int paintOffset)
+    {
+        paintOffset = 0;
+        if ((ulong)index >= (ulong)this.layerCount)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> span = this.data.Span;
+        int entry = this.layerListOffset + 4 + ((int)index * LayerListEntrySize);
+        return TryGetOffset(span, this.layerListOffset, ColrBytes.UInt32(span, entry), out paintOffset);
+    }
+
+    /// <summary>
+    /// Finds the clip box of a glyph in the version 1 <c>ClipList</c>.
+    /// </summary>
+    /// <param name="glyph">The base glyph.</param>
+    /// <param name="box">The box in font units.</param>
+    /// <returns><see langword="true"/> if a clip record covers the glyph and its box is valid.</returns>
+    internal bool TryGetClipBox(ushort glyph, out ColrClipBox box)
+    {
+        box = default;
+        ReadOnlySpan<byte> span = this.data.Span;
+
+        // The last record that starts at or before the glyph is the only one that can cover it, as the records are sorted
+        // and do not overlap.
+        int low = 0;
+        int high = this.clipCount - 1;
+        int found = -1;
+        while (low <= high)
+        {
+            int middle = low + ((high - low) >> 1);
+            int record = this.clipListOffset + ClipListHeaderSize + (middle * ClipRecordSize);
+            if (ColrBytes.UInt16(span, record) <= glyph)
+            {
+                found = record;
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        if (found < 0 || glyph > ColrBytes.UInt16(span, found + 2))
+        {
+            return false;
+        }
+
+        long position = (long)this.clipListOffset + ColrBytes.Offset24(span, found + 4);
+        if (!ColrBytes.Fits(span, position, 1, 1))
+        {
+            return false;
+        }
+
+        int start = (int)position;
+        int size = span[start] switch
+        {
+            1 => ClipBoxFormat1Size,
+            2 => ClipBoxFormat2Size,
+            _ => 0,
+        };
+
+        if (size == 0 || !ColrBytes.Fits(span, start, 1, size))
+        {
+            return false;
+        }
+
+        box = new ColrClipBox(ColrBytes.Int16(span, start + 1), ColrBytes.Int16(span, start + 3), ColrBytes.Int16(span, start + 5), ColrBytes.Int16(span, start + 7));
+        return true;
+    }
+
+    private static BaseGlyphRecord[] ReadBaseGlyphRecords(ReadOnlySpan<byte> span)
+    {
+        int count = ColrBytes.UInt16(span, 2);
+        uint offset = ColrBytes.UInt32(span, 4);
+        if (count == 0 || !ColrBytes.Fits(span, offset, count, BaseGlyphRecordSize))
+        {
+            return [];
+        }
+
+        var records = new BaseGlyphRecord[count];
+        for (int i = 0; i < records.Length; i++)
+        {
+            int position = (int)offset + (i * BaseGlyphRecordSize);
+            records[i] = new BaseGlyphRecord(ColrBytes.UInt16(span, position), ColrBytes.UInt16(span, position + 2), ColrBytes.UInt16(span, position + 4));
+        }
+
+        return records;
+    }
+
+    private static LayerRecord[] ReadLayerRecords(ReadOnlySpan<byte> span)
+    {
+        int count = ColrBytes.UInt16(span, 12);
+        uint offset = ColrBytes.UInt32(span, 8);
+        if (count == 0 || !ColrBytes.Fits(span, offset, count, LayerRecordSize))
+        {
+            return [];
+        }
+
+        var records = new LayerRecord[count];
+        for (int i = 0; i < records.Length; i++)
+        {
+            int position = (int)offset + (i * LayerRecordSize);
+            records[i] = new LayerRecord(ColrBytes.UInt16(span, position), ColrBytes.UInt16(span, position + 2));
+        }
+
+        return records;
+    }
+
+    private static bool TryReadVersion1Lists(ReadOnlySpan<byte> span, out Version1Lists lists)
+    {
+        lists = default;
+        if (span.Length < Version1HeaderSize)
+        {
+            return false;
+        }
+
+        uint baseGlyphList = ColrBytes.UInt32(span, 14);
+        uint layerList = ColrBytes.UInt32(span, 18);
+        uint clipList = ColrBytes.UInt32(span, 22);
+        int baseGlyphPaintCount = 0;
+        int layerCount = 0;
+        int clipCount = 0;
+
+        if (baseGlyphList != 0)
+        {
+            if (!TryReadCount(span, baseGlyphList, 0, BaseGlyphPaintRecordSize, out baseGlyphPaintCount))
+            {
+                return false;
+            }
+        }
+
+        if (layerList != 0 && !TryReadCount(span, layerList, 0, LayerListEntrySize, out layerCount))
+        {
+            return false;
+        }
+
+        // Only format 1 of the ClipList exists. A later format is a list that the table lacks.
+        if (clipList != 0)
+        {
+            if (!ColrBytes.Fits(span, clipList, 1, ClipListHeaderSize))
+            {
+                return false;
+            }
+
+            if (span[(int)clipList] == 1)
+            {
+                if (!TryReadCount(span, clipList, 1, ClipRecordSize, out clipCount))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                clipList = 0;
+            }
+        }
+
+        lists = new Version1Lists((int)baseGlyphList, baseGlyphPaintCount, (int)layerList, layerCount, (int)clipList, clipCount);
+        return true;
+    }
+
+    // Reads the uint32 count at the position in a list and checks that the entries that follow it fit.
+    private static bool TryReadCount(ReadOnlySpan<byte> span, uint list, int countPosition, int entrySize, out int count)
+    {
+        count = 0;
+        if (!ColrBytes.Fits(span, list, 1, countPosition + 4))
+        {
+            return false;
+        }
+
+        uint value = ColrBytes.UInt32(span, (int)list + countPosition);
+        if (!ColrBytes.Fits(span, (long)list + countPosition + 4, value, entrySize))
+        {
+            return false;
+        }
+
+        count = (int)value;
+        return true;
+    }
+
+    // Gives the offset in the table of what an Offset32 from the start of a list points to, when that is in the table.
+    private static bool TryGetOffset(ReadOnlySpan<byte> span, int list, uint offset, out int result)
+    {
+        long position = (long)list + offset;
+        result = (int)position;
+        return position < span.Length;
+    }
+
+    private readonly record struct Version1Lists(int BaseGlyphListOffset, int BaseGlyphPaintCount, int LayerListOffset, int LayerCount, int ClipListOffset, int ClipCount);
 }
