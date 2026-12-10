@@ -30,6 +30,7 @@ mutable. Do not change one while another thread uses it.
 | `Origin` | `Vector2` | `(0, 0)` | The point that the text box is placed at. |
 | `WrappingLength` | `float` | `-1` | The width of the text box in pixels (the height, for vertical text). Lines wrap at this length. `-1` turns wrapping off. |
 | `WordBreaking` | `WordBreaking` | `Standard` | How to break words that do not fit. |
+| `Hyphens` | `Hyphens` | `Manual` | Whether a line that breaks after a soft hyphen (U+00AD) ends with a hyphen, as CSS `hyphens`. See [Hyphens at soft hyphens](../text/wrapping-and-alignment.md#hyphens-at-soft-hyphens). |
 | `LineSpacing` | `float` | `1` | A multiple of the font's line height. Must not be `0`. |
 | `TextDirection` | `TextDirection` | `Auto` | The base direction of the text, as CSS `direction`. `Auto` finds the direction of each paragraph from its first strong character. |
 | `TabWidth` | `float` | `-1` | The width of a tab, as a number of spaces. `-1` uses the font's tab glyph. |

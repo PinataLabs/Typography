@@ -35,8 +35,12 @@ off kerning with `KerningMode.None`. See [OpenType features](../text/opentype-fe
 
 ## Does it hyphenate words?
 
-No. Lines break at the places that UAX #14 allows. Lines can also break after a soft hyphen
-(U+00AD) in the text, but the library does not draw a hyphen there: soft hyphens are never drawn.
+Only where the text has a soft hyphen (U+00AD). Lines break at the places that UAX #14 allows,
+which include the place after a soft hyphen. When a line breaks there, the library draws a hyphen
+at the end of the line, as CSS `hyphens: manual` does. A soft hyphen where no line breaks is not
+drawn. Set `TextOptions.Hyphens` to `Hyphens.None` to draw no hyphen, as version 1.0 did. The
+library does not find hyphenation points in words by itself. See
+[Hyphens at soft hyphens](../text/wrapping-and-alignment.md#hyphens-at-soft-hyphens).
 
 ## Is it safe to use from more than one thread?
 
