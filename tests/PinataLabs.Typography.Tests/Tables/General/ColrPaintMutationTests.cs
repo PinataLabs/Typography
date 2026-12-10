@@ -18,7 +18,9 @@ namespace PinataLabs.Typography.Tests.Tables.General;
 /// </summary>
 public class ColrPaintMutationTests
 {
-    private static readonly TimeSpan MaxInputTime = TimeSpan.FromSeconds(2);
+    // An input takes milliseconds when the budgets hold, and the traversal that the stop budget replaced took half a minute on
+    // the gradient seed. The limit is far above the first, because the test project runs thousands of tests in parallel.
+    private static readonly TimeSpan MaxInputTime = TimeSpan.FromSeconds(10);
 
     [Test]
     public async Task EveryCorpusInputMeetsTheContract()
@@ -58,6 +60,8 @@ public class ColrPaintMutationTests
     [Arguments("doubling-60", "16384 edges, truncated")]
     [Arguments("layer-fan-out", "16384 edges, truncated")]
     [Arguments("transform-chain-70", "truncated")]
+    [Arguments("deep-sibling", "1 painted, 65 edges, truncated")]
+    [Arguments("gradient-fan-out", "1 painted, 19 edges, truncated")]
     public async Task AHostileSeedEndsHowItShould(string seed, string expected)
     {
         string outcome = ColrPaintOracle.Run(File.ReadAllBytes(Path.Combine(CorpusDirectory(), $"seed-{seed}.bin")));

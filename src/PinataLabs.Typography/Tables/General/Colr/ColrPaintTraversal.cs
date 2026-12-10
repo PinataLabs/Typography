@@ -16,12 +16,14 @@ namespace PinataLabs.Typography.Tables.General.Colr;
 /// names layers that the <c>LayerList</c> lacks or a glyph that the font lacks is skipped with its children.
 /// </para>
 /// <para>
-/// A graph can point back up, or fan out exponentially without a cycle, so the walk has three limits. It stops at a
-/// nesting depth of <see cref="MaxDepth"/> and after <see cref="MaxEdges"/> edges. A paint counts as one edge when the
-/// walk reaches it, and each layer of a <c>PaintColrLayers</c> counts as one edge when the walk reaches the layer. And it
-/// skips a paint that is already on the path from the root, and a <c>PaintColrGlyph</c> of a glyph that is already on the
-/// path. The same paint on two paths paints twice. When the walk stops, it still closes each clip and group it opened,
-/// so the painter sees as many pops as pushes. Nothing throws.
+/// A graph can point back up, or fan out exponentially without a cycle, so the walk has four limits. A paint deeper than
+/// <see cref="MaxDepth"/> is skipped with its children, and the paints beside it still paint. The walk stops after
+/// <see cref="MaxEdges"/> edges, where a paint counts as one edge when the walk reaches it, which for a layer of a
+/// <c>PaintColrLayers</c> is the paint that the layer names. It stops after it has read <see cref="MaxColorStops"/> stops
+/// of color lines, as a color line is read again at each visit. And it skips a paint that is already on the path from the
+/// root, and a <c>PaintColrGlyph</c> of a glyph that is already on the path. The same paint on two paths paints twice.
+/// When the walk stops, it still closes each clip and group it opened, so the painter sees as many pops as pushes. Nothing
+/// throws.
 /// </para>
 /// <para>
 /// The walk owns the transform stack. A transform paint multiplies the current matrix and paints its child, and the
@@ -41,6 +43,12 @@ internal static class ColrPaintTraversal
     /// </summary>
     public const int MaxEdges = 16_384;
 
+    /// <summary>
+    /// The most stops of color lines that one traversal reads. A gradient has up to 65,535 stops and is read at each visit,
+    /// so the edges alone would allow a billion reads.
+    /// </summary>
+    public const int MaxColorStops = 1 << 16;
+
     // The path holds the paints and the glyphs of PaintColrGlyph from the root, one entry for each paint that is open, and
     // one more for each glyph, and a glyph is always followed by a paint.
     private const int PathCapacity = (2 * MaxDepth) + 2;
@@ -58,7 +66,7 @@ internal static class ColrPaintTraversal
         Span<long> path = stackalloc long[PathCapacity];
         var walker = new Walker(table, glyphCount, painter, path);
         bool hasPaint = walker.VisitGlyph(glyphId);
-        return new ColrTraversalResult(hasPaint, walker.Edges, walker.IsStopped);
+        return new ColrTraversalResult(hasPaint, walker.Edges, walker.StopsRead, walker.IsTruncated);
     }
 
     private ref struct Walker
@@ -88,7 +96,13 @@ internal static class ColrPaintTraversal
 
         public int Edges { get; private set; }
 
+        public int StopsRead { get; private set; }
+
+        // The walk is over: the edges or the stops are spent, and every paint that follows is skipped.
         public bool IsStopped { get; private set; }
+
+        // The walk left out a paint: it is stopped, or it skipped a paint that is too deep.
+        public bool IsTruncated { get; private set; }
 
         // Paints what a glyph has in the BaseGlyphList, clipped to its clip box. It is the root, and PaintColrGlyph.
         public bool VisitGlyph(ushort glyph)
@@ -167,7 +181,7 @@ internal static class ColrPaintTraversal
         {
             if (this.Edges == MaxEdges)
             {
-                this.IsStopped = true;
+                this.IsStopped = this.IsTruncated = true;
                 return false;
             }
 
@@ -177,19 +191,20 @@ internal static class ColrPaintTraversal
 
         private void Visit(int offset)
         {
-            if (this.IsStopped || (uint)offset >= (uint)this.data.Length || !this.TryChargeEdge())
+            if (this.IsStopped || (uint)offset >= (uint)this.data.Length)
             {
                 return;
             }
 
-            if (this.IsOnPath(offset))
-            {
-                return;
-            }
-
+            // A paint that is too deep is skipped with its children, and costs no edge, as in HarfBuzz. The paints beside it paint.
             if (this.depth == MaxDepth)
             {
-                this.IsStopped = true;
+                this.IsTruncated = true;
+                return;
+            }
+
+            if (!this.TryChargeEdge() || this.IsOnPath(offset))
+            {
                 return;
             }
 
@@ -255,7 +270,7 @@ internal static class ColrPaintTraversal
 
             for (int i = 0; i < layers && !this.IsStopped; i++)
             {
-                if (this.TryChargeEdge() && this.table.TryGetLayerPaint(first + i, out int paint))
+                if (this.table.TryGetLayerPaint(first + i, out int paint))
                 {
                     this.Visit(paint);
                 }
@@ -386,6 +401,18 @@ internal static class ColrPaintTraversal
         private void FillGradient(ColrPaintFormat format, int offset)
         {
             long line = (long)offset + ColrBytes.Offset24(this.data, offset + 1);
+            if (!ColrColorLine.TryGetStopCount(this.data, line, out int stopCount))
+            {
+                return;
+            }
+
+            if (stopCount > MaxColorStops - this.StopsRead)
+            {
+                this.IsStopped = this.IsTruncated = true;
+                return;
+            }
+
+            this.StopsRead += stopCount;
             if (!this.colorLine.TryRead(this.data, line, format is ColrPaintFormat.VarLinearGradient or ColrPaintFormat.VarRadialGradient or ColrPaintFormat.VarSweepGradient))
             {
                 return;
@@ -446,7 +473,8 @@ internal static class ColrPaintTraversal
 
         // The table gives the linear gradient three points, where the third sets the direction of the color lines. The
         // gradient that this gives has two points: the color line through p0 that is perpendicular to p0 to p2, and the
-        // projection of p1 onto it. The gradient has no direction when the projection is p0.
+        // projection of p1 onto it. When p2 is p0 the third point sets no direction, and the gradient runs from p0 to p1, as
+        // hb_paint_reduce_linear_anchors of HarfBuzz has it. The gradient has no direction when the projection is p0.
         private static bool TryProjectLinear(ReadOnlySpan<byte> d, int position, out Vector2 p0, out Vector2 direction)
         {
             double x0 = ColrBytes.Int16(d, position);
@@ -459,10 +487,15 @@ internal static class ColrPaintTraversal
             p0 = new Vector2((float)x0, (float)y0);
             direction = default;
             double lengthSquared = (d02x * d02x) + (d02y * d02y);
-            double cross = (d02x * d01y) - (d02y * d01x);
+            if (lengthSquared == 0)
+            {
+                direction = new Vector2((float)d01x, (float)d01y);
+                return d01x != 0 || d01y != 0;
+            }
 
-            // The coordinates are integers, so a cross product of zero is exact: p1 lies on the line to p2, or p2 is p0.
-            if (lengthSquared == 0 || cross == 0)
+            // The coordinates are integers, so a cross product of zero is exact: p1 lies on the line to p2.
+            double cross = (d02x * d01y) - (d02y * d01x);
+            if (cross == 0)
             {
                 return false;
             }

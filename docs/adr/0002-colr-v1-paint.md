@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # COLR v1 paint graphs
@@ -36,7 +36,7 @@ The parity targets are HarfBuzz `hb_font_paint_glyph` with `hb_paint_funcs_t`, F
 - The library owns the transform stack. Clip outlines arrive in device space through the existing figure callbacks. Each gradient arrives in paint space with one matrix to device space.
 - A renderer that does not implement `IPaintGlyphRenderer` gets the glyph's COLR v0 layers when the font has them, and the base glyph outline otherwise.
 - The library resolves palette colors, `Var` deltas, the gradient's third point and the color line. The renderer never sees a palette index or a variation delta.
-- Traversal stops at a nesting depth of 64 and after 16,384 paint edges, and it skips any paint already on the current path. Every push is popped, even when traversal stops early.
+- Traversal skips a paint nested deeper than 64. It stops after 16,384 paint edges and after 65,536 color stops read, and it skips any paint already on the current path. Every push is popped, even when traversal stops early.
 - A glyph's bounds come from its `ClipList` box. A glyph without one gets bounds computed once from its paint graph.
 
 ## Decisions
@@ -165,7 +165,7 @@ The renderer receives resolved values only.
 
 - **Palette.** `PaintSolid` and each `ColorStop` give a palette index and an alpha. The library looks the index up in the palette that #259 selects, and multiplies the color's alpha by the paint's alpha. Index 0xFFFF gives `PaintColor.IsForeground`.
 - **Variable paints.** Each `Var` format adds the deltas at `varIndexBase + n` to its n-th variable field, in field order. The deltas come from the COLR `ItemVariationStore`, through the `DeltaSetIndexMap` when the table has one, at the normalised coordinates of the instance from ADR 0001. The `StreamFontMetrics` of the instance computes the region scalars once, as it does for `HVAR`. A `varIndexBase` of 0xFFFFFFFF means no deltas. The default instance skips the lookups. Angles and scales in F2Dot14 take the deltas before the library converts them.
-- **Linear gradient.** COLR gives three points. Point 2 sets the direction of the color lines. The library projects point 1 onto the line through point 0 that is perpendicular to the line from point 0 to point 2, as the COLR chapter's "Linear gradients" section describes. The renderer gets the two-point form that SVG, PDF axial shadings and Skia use. When point 0 equals point 2, or the projection gives point 0 again, the gradient has no direction, and the library skips the fill.
+- **Linear gradient.** COLR gives three points. Point 2 sets the direction of the color lines. The library projects point 1 onto the line through point 0 that is perpendicular to the line from point 0 to point 2, as the COLR chapter's "Linear gradients" section describes. The renderer gets the two-point form that SVG, PDF axial shadings and Skia use. When point 0 equals point 2, the third point gives no direction, and the gradient runs from point 0 to point 1, as HarfBuzz's `hb_paint_reduce_linear_anchors` has it. When point 1 lies on the line through points 0 and 2, the projection is point 0 again, the gradient has no direction, and the library skips the fill.
 - **Color line.** The COLR chapter allows stops in any order and at any offset. The library sorts the stops by offset, keeping the font's order for equal offsets. It then maps the first offset to 0 and the last offset to 1, and moves the gradient geometry to match. For a linear gradient it moves the two points. For a radial gradient it interpolates the two circles. For a sweep gradient it interpolates the two angles. A color line with one stop becomes a solid fill. A color line with no stops paints nothing.
 - **Sweep angles.** The library converts the F2Dot14 angles to degrees with the scale and any bias that the COLR chapter defines, and passes them counter-clockwise in paint space.
 
@@ -189,19 +189,20 @@ Rejected alternative:
 
 The paint graph is data from the font. Offsets can point back up the graph, and `PaintColrGlyph` can name its own glyph. A graph with no cycle can still grow exponentially, when each level names the next level twice, as the #209 example did for lookups.
 
-The traversal enforces three limits:
+The traversal enforces four limits:
 
 | Limit | Value | Source |
 | --- | --- | --- |
 | Nesting depth | 64 | `HB_MAX_NESTING_LEVEL` in HarfBuzz's `hb-limits.hh`, and `AdvancedTypographicUtils.MaxNestingLevel` |
 | Paint edges for one glyph | 16,384 | `HB_MAX_GRAPH_EDGE_COUNT` in `hb-limits.hh`, which HarfBuzz's COLR code charges |
+| Color stops read for one glyph | 65,536 | none. A gradient has up to 65,535 stops and is read at each visit, so the edge budget alone allows about a billion reads |
 | Cycles | skip | a set of the paint offsets and the `PaintColrGlyph` glyph IDs on the current path |
 
-Each paint the traversal visits counts as one edge. Each layer of a `PaintColrLayers` counts as one edge. A paint already on the current path is skipped, as HarfBuzz's decycler skips it. The same paint can appear twice on separate paths, and both appearances draw.
+Each paint the traversal visits counts as one edge, so each layer of a `PaintColrLayers` counts as one edge, the one of the paint it names. A paint nested deeper than 64 costs no edge. A paint already on the current path is skipped, as HarfBuzz's decycler skips it. The same paint can appear twice on separate paths, and both appearances draw.
 
-When the depth or the edge budget runs out, the library stops the traversal. It pops each open clip and group, in order, so the renderer always sees balanced calls. The parts already drawn stay. Nothing throws at glyph time.
+A paint nested deeper than 64 is skipped with its children, and the paints beside it still draw, as in HarfBuzz. When the edge budget or the stop budget runs out, the library stops the traversal. It pops each open clip and group, in order, so the renderer always sees balanced calls. The parts already drawn stay. Nothing throws at glyph time.
 
-The reader also checks each offset and count at the point of use. A paint offset outside the table, an unknown format, a `PaintColrLayers` range outside the `LayerList`, or a glyph ID outside the font skips that paint and its children. A malformed version 1 header makes the library ignore the version 1 data and keep the version 0 records, which follows the #77 policy for optional tables.
+The reader also checks each offset and count at the point of use. A paint offset outside the table, an unknown format, a `PaintColrLayers` range outside the `LayerList`, or a glyph ID outside the font skips that paint and its children. A truncated version 1 header makes the library ignore the version 1 data and keep the version 0 records, which follows the #77 policy for optional tables. A version 1 list that does not fit in the table, such as a `ClipList` or a `LayerList`, is a list that the table lacks, and the other lists stay.
 
 The reader borrows the table bytes. It reads paints from `ReadOnlyMemory<byte>` during traversal and builds no object graph at load, as spec 002's "borrow, don't decode" rule says. An object graph built from a cyclic table would need the same cycle checks at load, and it would cost memory for glyphs that are never drawn.
 

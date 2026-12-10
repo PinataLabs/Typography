@@ -3,6 +3,7 @@
 
 using System;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
 using PinataLabs.Typography.Fuzz;
 using PinataLabs.Typography.Tables.General.Colr;
@@ -16,6 +17,35 @@ namespace PinataLabs.Typography.Tests.Tables.General;
 public class ColrPaintTraversalTests
 {
     private const int GlyphCount = 100;
+
+    // The bytes that a delegate allocates on this thread, the least of two runs, so that the first use of a static does not count.
+    private static long Allocated(Action action)
+    {
+        long allocated = long.MaxValue;
+        for (int i = 0; i < 2; i++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            action();
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        return allocated;
+    }
+
+    // Glyph 1 is the number of layers of one linear gradient of 1,000 stops in descending order.
+    private static byte[] LayersOfAnUnsortedGradient(int layers)
+    {
+        ColrTableBytes table = new();
+        int gradient = table.AddLinearGradient(0, [.. Enumerable.Range(0, 1000).Select(i => (1.5 - (i * 0.003), (ushort)(i % 6)))], 0, 0, 100, 0, 0, 100);
+        int first = table.AddLayer(gradient);
+        for (int i = 1; i < layers; i++)
+        {
+            table.AddLayer(gradient);
+        }
+
+        table.AddBaseGlyph(1, table.AddColrLayers((byte)layers, (uint)first));
+        return table.ToArray();
+    }
 
     private static (ColrTraversalResult Result, RecordingColrPainter Painter) Paint(byte[] bytes, ushort glyph = 1, int glyphCount = GlyphCount)
     {
@@ -110,13 +140,112 @@ public class ColrPaintTraversalTests
     }
 
     [Test]
-    public async Task APaintBelowTheDepthLimitIsNotReachedAndTheTraversalStops()
+    public async Task APaintBelowTheDepthLimitIsNotReachedAndCostsNoEdge()
     {
         (ColrTraversalResult result, RecordingColrPainter painter) = Paint(ColrHostileTables.TransformChain(ColrPaintTraversal.MaxDepth));
 
         await Assert.That(result.IsTruncated).IsTrue();
-        await Assert.That(result.Edges).IsEqualTo(ColrPaintTraversal.MaxDepth + 1);
+        await Assert.That(result.Edges).IsEqualTo(ColrPaintTraversal.MaxDepth);
         await Assert.That(painter.Kinds).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task ASiblingOfAPaintThatIsTooDeepStillPaints()
+    {
+        // HarfBuzz skips the subtree that is too deep, and goes on with the layer after it: it paints palette entry 2 and not 1.
+        (ColrTraversalResult result, RecordingColrPainter painter) = Paint(ColrHostileTables.DeepSibling());
+
+        await Assert.That(result.IsTruncated).IsTrue();
+        await Assert.That(painter.Kinds).IsEqualTo("solid");
+        await Assert.That(((object[])painter.Events[0][1])[1]).IsEqualTo(2.0);
+
+        // The layers paint, 63 translates paint, the 64th is too deep, and then the sibling.
+        await Assert.That(result.Edges).IsEqualTo(1 + (ColrPaintTraversal.MaxDepth - 1) + 1);
+    }
+
+    [Test]
+    public async Task AGroupWhoseBackdropIsTooDeepStillPaintsItsSource()
+    {
+        // A composite whose backdrop is a chain that is too deep: the source paints, and both groups close.
+        ColrTableBytes table = new();
+        int composite = table.Reserve(8);
+        int[] chain = new int[ColrPaintTraversal.MaxDepth + 6];
+        for (int i = 0; i < chain.Length; i++)
+        {
+            chain[i] = table.Reserve(8);
+        }
+
+        int deep = table.AddSolid(1);
+        for (int i = 0; i < chain.Length; i++)
+        {
+            table.WriteTranslate(chain[i], i + 1 < chain.Length ? chain[i + 1] : deep, 1, 1);
+        }
+
+        table.WriteComposite(composite, table.AddSolid(2), 3, chain[0]);
+        table.AddBaseGlyph(1, composite);
+
+        (ColrTraversalResult result, RecordingColrPainter painter) = Paint(table.ToArray());
+
+        await Assert.That(result.IsTruncated).IsTrue();
+        await Assert.That(painter.Kinds).IsEqualTo("pushGroup pushGroup solid popGroup popGroup");
+        await Assert.That(((object[])painter.Events[2][1])[1]).IsEqualTo(2.0);
+    }
+
+    [Test]
+    public async Task EachLayerOfPaintColrLayersCostsOneEdge()
+    {
+        // The root, and one edge for each of the three layers.
+        ColrTableBytes table = new();
+        int solid = table.AddSolid(0);
+        int first = table.AddLayer(solid);
+        table.AddLayer(solid);
+        table.AddLayer(solid);
+        table.AddBaseGlyph(1, table.AddColrLayers(3, (uint)first));
+
+        (ColrTraversalResult result, RecordingColrPainter painter) = Paint(table.ToArray());
+
+        await Assert.That(painter.Kinds).IsEqualTo("solid solid solid");
+        await Assert.That(result.Edges).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task ALayerFanOutPaintsTheSolidsThatTheEdgeBudgetOfHarfBuzzAllows()
+    {
+        // 255 layers that are each 255 layers of a solid. HarfBuzz 15.0.0 paints 16,319 solids of a font with this graph with its
+        // budget of 16,384 edges: the root, then 63 inner paints with their 255 solids, and then the 64th inner paint with 254.
+        (ColrTraversalResult result, RecordingColrPainter painter) = Paint(ColrHostileTables.LayerFanOut(2));
+
+        await Assert.That(painter.Of("solid").Count()).IsEqualTo(16_319);
+        await Assert.That(result.Edges).IsEqualTo(ColrPaintTraversal.MaxEdges);
+        await Assert.That(result.IsTruncated).IsTrue();
+    }
+
+    [Test]
+    public async Task AGradientIsReadAgainAtEachVisitAndTheStopBudgetEndsTheTraversal()
+    {
+        (ColrTraversalResult result, RecordingColrPainter painter) = Paint(ColrHostileTables.GradientFanOut());
+
+        await Assert.That(painter.Of("linear").Count()).IsEqualTo(ColrPaintTraversal.MaxColorStops / ColrHostileTables.FanOutStops);
+        await Assert.That(result.IsTruncated).IsTrue();
+        await Assert.That(result.Edges).IsLessThan(ColrPaintTraversal.MaxEdges);
+        await Assert.That(painter.Open).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task AnUnsortedColorLineAllocatesItsBuffersOnce()
+    {
+        // A traversal that allocates to sort at each visit allocates about 50 times what a traversal of one visit does.
+        ColrTable one = ColrTable.Parse(LayersOfAnUnsortedGradient(1))!;
+        ColrTable many = ColrTable.Parse(LayersOfAnUnsortedGradient(50))!;
+        RecordingColrPainter recorded = new();
+        ColrPaintTraversal.Paint(many, 1, GlyphCount, recorded);
+        NullPainter painter = new();
+
+        long single = Allocated(() => ColrPaintTraversal.Paint(one, 1, GlyphCount, painter));
+        long repeated = Allocated(() => ColrPaintTraversal.Paint(many, 1, GlyphCount, painter));
+
+        await Assert.That(recorded.Of("linear").Count()).IsEqualTo(50);
+        await Assert.That(repeated).IsLessThan(single + 1024);
     }
 
     [Test]
@@ -294,9 +423,23 @@ public class ColrPaintTraversalTests
     }
 
     [Test]
-    [Arguments(0, 0, 100, 0, 0, 0)]
+    public async Task ALinearGradientWhoseThirdPointIsTheFirstRunsFromTheFirstToTheSecond()
+    {
+        // The third point gives no direction. HarfBuzz reduces the anchors to p0 and p1 as they are, and its raster painter
+        // draws the color line from p0 to p1.
+        ColrTableBytes table = new();
+        table.AddBaseGlyph(1, table.AddLinearGradient(0, [(0, 0), (1, 1)], 10, 20, 110, 70, 10, 20));
+
+        (_, RecordingColrPainter painter) = Paint(table.ToArray());
+
+        object[] linear = painter.Events.Single();
+        await Assert.That(linear.Skip(1).Take(4).Select(x => Convert.ToDouble(x)).ToArray()).IsEquivalentTo([10.0, 20.0, 110.0, 70.0]);
+    }
+
+    [Test]
     [Arguments(0, 0, 100, 0, 200, 0)]
     [Arguments(0, 0, 0, 0, 0, 100)]
+    [Arguments(5, 5, 5, 5, 5, 5)]
     public async Task ALinearGradientWithNoDirectionIsNotPainted(short x0, short y0, short x1, short y1, short x2, short y2)
     {
         ColrTableBytes table = new();
@@ -348,5 +491,45 @@ public class ColrPaintTraversalTests
         await Assert.That(points[0]).IsEqualTo(50.0);
         await Assert.That(points[2] - points[0]).IsBetween(0.0, 0.01);
         await Assert.That(((object[])linear[6]).Cast<object[]>().Select(s => Convert.ToDouble(s[0])).ToArray()).IsEquivalentTo([0.0, 1.0]);
+    }
+
+    // Takes every call and keeps nothing, so that a measure of allocation sees the traversal and not the recording.
+    private sealed class NullPainter : IColrPainter
+    {
+        public void PushClipGlyph(ushort glyphId, in Matrix3x2 transform)
+        {
+        }
+
+        public void PushClipBox(in ColrClipBox box, in Matrix3x2 transform)
+        {
+        }
+
+        public void PopClip()
+        {
+        }
+
+        public void FillSolid(in ColrColor color)
+        {
+        }
+
+        public void FillLinearGradient(Vector2 p0, Vector2 p1, ReadOnlySpan<ColrColorStop> stops, GradientExtend extend, in Matrix3x2 transform)
+        {
+        }
+
+        public void FillRadialGradient(Vector2 c0, float r0, Vector2 c1, float r1, ReadOnlySpan<ColrColorStop> stops, GradientExtend extend, in Matrix3x2 transform)
+        {
+        }
+
+        public void FillSweepGradient(Vector2 center, float startAngle, float endAngle, ReadOnlySpan<ColrColorStop> stops, GradientExtend extend, in Matrix3x2 transform)
+        {
+        }
+
+        public void PushGroup()
+        {
+        }
+
+        public void PopGroup(ColorCompositeMode mode)
+        {
+        }
     }
 }

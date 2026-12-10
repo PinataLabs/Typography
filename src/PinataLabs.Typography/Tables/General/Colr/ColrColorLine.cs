@@ -27,6 +27,7 @@ internal sealed class ColrColorLine
 
     private ColrColorStop[] stops = [];
     private ColrColorStop[] scratch = [];
+    private uint[] keys = [];
     private int count;
 
     /// <summary>
@@ -48,6 +49,25 @@ internal sealed class ColrColorLine
     /// Gets the offset that the last stop had in the font, which is where the geometry of the gradient has offset 1 of the line.
     /// </summary>
     public float End { get; private set; }
+
+    /// <summary>
+    /// Reads the number of stops of a color line, which a caller can charge before it reads them.
+    /// </summary>
+    /// <param name="data">The table.</param>
+    /// <param name="position">The position of the color line in the table.</param>
+    /// <param name="count">The number of stops.</param>
+    /// <returns><see langword="false"/> if the header of the line is not in the table.</returns>
+    public static bool TryGetStopCount(ReadOnlySpan<byte> data, long position, out int count)
+    {
+        count = 0;
+        if (!ColrBytes.Fits(data, position, 1, HeaderSize))
+        {
+            return false;
+        }
+
+        count = ColrBytes.UInt16(data, (int)position + 1);
+        return true;
+    }
 
     /// <summary>
     /// Reads a color line.
@@ -102,31 +122,30 @@ internal sealed class ColrColorLine
         return true;
     }
 
-    // An order that compares the position of two stops in the font when their offsets are equal is a total order, so
-    // any sort of it keeps the order of the font.
+    // The key of a stop is its offset above its position in the font, as one number. Offsets are F2Dot14, so the key sorts by
+    // offset, and by position for equal offsets, and sorting the keys keeps the order of the font without a comparison.
     private void SortStops()
     {
-        ColrColorStop[] source = this.stops;
-        var order = new int[this.count];
-        for (int i = 0; i < order.Length; i++)
+        if (this.keys.Length < this.count)
         {
-            order[i] = i;
+            this.keys = new uint[this.stops.Length];
         }
 
-        Array.Sort(order, (a, b) =>
+        for (int i = 0; i < this.count; i++)
         {
-            int byOffset = source[a].Offset.CompareTo(source[b].Offset);
-            return byOffset != 0 ? byOffset : a.CompareTo(b);
-        });
+            int raw = (int)(this.stops[i].Offset * 16384f);
+            this.keys[i] = ((uint)(raw + 32768) << 16) | (uint)i;
+        }
 
+        Array.Sort(this.keys, 0, this.count);
         if (this.scratch.Length < this.count)
         {
             this.scratch = new ColrColorStop[this.stops.Length];
         }
 
-        for (int i = 0; i < order.Length; i++)
+        for (int i = 0; i < this.count; i++)
         {
-            this.scratch[i] = source[order[i]];
+            this.scratch[i] = this.stops[(int)(this.keys[i] & 0xFFFF)];
         }
 
         (this.stops, this.scratch) = (this.scratch, this.stops);

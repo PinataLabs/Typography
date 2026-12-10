@@ -3,6 +3,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Linq;
 
 namespace PinataLabs.Typography.Tables.General.Colr;
 
@@ -12,8 +13,9 @@ namespace PinataLabs.Typography.Tables.General.Colr;
 /// </summary>
 /// <remarks>
 /// The version 0 records are decoded. Version 1 is borrowed: the table keeps the bytes and reads the lists, and the
-/// paints during <see cref="ColrPaintTraversal"/>, where it is used. A version 1 header that is truncated, or a list that
-/// does not fit in the table, makes the table ignore the version 1 data and keep the version 0 records.
+/// paints during <see cref="ColrPaintTraversal"/>, where it is used. A table that has no version 1 list keeps no bytes. A
+/// version 1 header that is truncated makes the table ignore the version 1 data and keep the version 0 records. A list that
+/// does not fit in the table is a list that the table lacks, and the other lists stay.
 /// </remarks>
 internal sealed class ColrTable : Table
 {
@@ -54,7 +56,8 @@ internal sealed class ColrTable : Table
 
     private ColrTable(ReadOnlyMemory<byte> data, BaseGlyphRecord[] glyphRecords, LayerRecord[] layers, in Version1Lists lists)
     {
-        this.data = data;
+        // The bytes are only for the version 1 lists and paints, so a table without them lets the bytes go.
+        this.data = lists.HasEntries ? data : default;
         this.glyphRecords = glyphRecords;
         this.layers = layers;
         this.baseGlyphListOffset = lists.BaseGlyphListOffset;
@@ -66,7 +69,7 @@ internal sealed class ColrTable : Table
     }
 
     /// <summary>
-    /// Gets the bytes of the table, which hold the paints.
+    /// Gets the bytes of the table, which hold the paints. They are empty when the table has no version 1 list.
     /// </summary>
     internal ReadOnlyMemory<byte> Data => this.data;
 
@@ -107,7 +110,7 @@ internal sealed class ColrTable : Table
         ushort version = ColrBytes.UInt16(span, 0);
         BaseGlyphRecord[] glyphs = ReadBaseGlyphRecords(span);
         LayerRecord[] layers = ReadLayerRecords(span);
-        Version1Lists lists = version == 1 && TryReadVersion1Lists(span, out Version1Lists read) ? read : default;
+        Version1Lists lists = version == 1 ? ReadVersion1Lists(span) : default;
         return new ColrTable(data, glyphs, layers, lists);
     }
 
@@ -126,6 +129,13 @@ internal sealed class ColrTable : Table
             BaseGlyphRecord record = this.glyphRecords[middle];
             if (record.GlyphId == glyph)
             {
+                // The first of the records for one glyph is the one that a scan of the table finds.
+                while (middle > 0 && this.glyphRecords[middle - 1].GlyphId == glyph)
+                {
+                    middle--;
+                }
+
+                record = this.glyphRecords[middle];
                 return record.FirstLayerIndex + record.LayerCount <= this.layers.Length
                     ? this.layers.AsSpan(record.FirstLayerIndex, record.LayerCount)
                     : [];
@@ -283,7 +293,15 @@ internal sealed class ColrTable : Table
             records[i] = new BaseGlyphRecord(ColrBytes.UInt16(span, position), ColrBytes.UInt16(span, position + 2), ColrBytes.UInt16(span, position + 4));
         }
 
-        return records;
+        // The chapter sorts the records by glyph ID, and the lookup is a binary search. A font that does not sort them is
+        // sorted here, and the sort keeps the order of the records for one glyph.
+        bool isSorted = true;
+        for (int i = 1; i < records.Length && isSorted; i++)
+        {
+            isSorted = records[i - 1].GlyphId <= records[i].GlyphId;
+        }
+
+        return isSorted ? records : [.. records.OrderBy(record => record.GlyphId)];
     }
 
     private static LayerRecord[] ReadLayerRecords(ReadOnlySpan<byte> span)
@@ -305,12 +323,12 @@ internal sealed class ColrTable : Table
         return records;
     }
 
-    private static bool TryReadVersion1Lists(ReadOnlySpan<byte> span, out Version1Lists lists)
+    // Reads each version 1 list on its own. A list that does not fit in the table is a list that the table lacks.
+    private static Version1Lists ReadVersion1Lists(ReadOnlySpan<byte> span)
     {
-        lists = default;
         if (span.Length < Version1HeaderSize)
         {
-            return false;
+            return default;
         }
 
         uint baseGlyphList = ColrBytes.UInt32(span, 14);
@@ -322,40 +340,27 @@ internal sealed class ColrTable : Table
 
         if (baseGlyphList != 0)
         {
-            if (!TryReadCount(span, baseGlyphList, 0, BaseGlyphPaintRecordSize, out baseGlyphPaintCount))
-            {
-                return false;
-            }
+            TryReadCount(span, baseGlyphList, 0, BaseGlyphPaintRecordSize, out baseGlyphPaintCount);
         }
 
-        if (layerList != 0 && !TryReadCount(span, layerList, 0, LayerListEntrySize, out layerCount))
+        if (layerList != 0)
         {
-            return false;
+            TryReadCount(span, layerList, 0, LayerListEntrySize, out layerCount);
         }
 
         // Only format 1 of the ClipList exists. A later format is a list that the table lacks.
-        if (clipList != 0)
+        if (clipList != 0 && ColrBytes.Fits(span, clipList, 1, ClipListHeaderSize) && span[(int)clipList] == 1)
         {
-            if (!ColrBytes.Fits(span, clipList, 1, ClipListHeaderSize))
-            {
-                return false;
-            }
-
-            if (span[(int)clipList] == 1)
-            {
-                if (!TryReadCount(span, clipList, 1, ClipRecordSize, out clipCount))
-                {
-                    return false;
-                }
-            }
-            else
-            {
-                clipList = 0;
-            }
+            TryReadCount(span, clipList, 1, ClipRecordSize, out clipCount);
         }
 
-        lists = new Version1Lists((int)baseGlyphList, baseGlyphPaintCount, (int)layerList, layerCount, (int)clipList, clipCount);
-        return true;
+        return new Version1Lists(
+            (int)baseGlyphList,
+            baseGlyphPaintCount,
+            (int)layerList,
+            layerCount,
+            (int)clipList,
+            clipCount);
     }
 
     // Reads the uint32 count at the position in a list and checks that the entries that follow it fit.
@@ -385,5 +390,8 @@ internal sealed class ColrTable : Table
         return position < span.Length;
     }
 
-    private readonly record struct Version1Lists(int BaseGlyphListOffset, int BaseGlyphPaintCount, int LayerListOffset, int LayerCount, int ClipListOffset, int ClipCount);
+    private readonly record struct Version1Lists(int BaseGlyphListOffset, int BaseGlyphPaintCount, int LayerListOffset, int LayerCount, int ClipListOffset, int ClipCount)
+    {
+        public bool HasEntries => this.BaseGlyphPaintCount > 0 || this.LayerCount > 0 || this.ClipCount > 0;
+    }
 }

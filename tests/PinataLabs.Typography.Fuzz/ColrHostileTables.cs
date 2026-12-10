@@ -1,7 +1,9 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PinataLabs.Typography.Fuzz;
 
@@ -18,6 +20,12 @@ internal static class ColrHostileTables
     public const int DoublingLevels = 60;
 
     /// <summary>
+    /// The stops of the gradient that <see cref="GradientFanOut"/> names, which is a number that divides the stop budget of the
+    /// traversal, so that the budget ends at a whole gradient.
+    /// </summary>
+    public const int FanOutStops = 4096;
+
+    /// <summary>
     /// Gets each table, with the name of its seed.
     /// </summary>
     /// <returns>The tables.</returns>
@@ -30,6 +38,8 @@ internal static class ColrHostileTables
         yield return ("doubling-60", DoublingChain(DoublingLevels));
         yield return ("transform-chain-70", TransformChain(70));
         yield return ("layer-fan-out", LayerFanOut());
+        yield return ("deep-sibling", DeepSibling());
+        yield return ("gradient-fan-out", GradientFanOut());
     }
 
     /// <summary>
@@ -141,28 +151,70 @@ internal static class ColrHostileTables
     }
 
     /// <summary>
-    /// Glyph 1 is a PaintColrLayers of 255 layers that are all the next such paint, over three levels, so that it has 255 to the
-    /// power of 3 paths and no cycle.
+    /// Glyph 1 is a PaintColrLayers of two layers. The first is a chain of PaintTranslate that ends in a solid of palette entry 1,
+    /// and is deeper than the traversal goes. The second is a solid of palette entry 2.
     /// </summary>
     /// <returns>The table.</returns>
-    public static byte[] LayerFanOut()
+    public static byte[] DeepSibling()
     {
         ColrTableBytes table = new();
-        int[] levels = [table.Reserve(6), table.Reserve(6), table.Reserve(6)];
-        int solid = table.AddSolid(0);
-        for (int level = 0; level < levels.Length; level++)
+        int[] chain = new int[70];
+        for (int i = 0; i < chain.Length; i++)
         {
-            int next = level + 1 < levels.Length ? levels[level + 1] : solid;
+            chain[i] = table.Reserve(8);
+        }
+
+        int deep = table.AddSolid(1);
+        for (int i = 0; i < chain.Length; i++)
+        {
+            table.WriteTranslate(chain[i], i + 1 < chain.Length ? chain[i + 1] : deep, 1, 1);
+        }
+
+        int first = table.AddLayer(chain[0]);
+        table.AddLayer(table.AddSolid(2));
+        table.AddBaseGlyph(1, table.AddColrLayers(2, (uint)first));
+        return table.ToArray();
+    }
+
+    /// <summary>
+    /// Glyph 1 is a PaintColrLayers of 255 layers that are all the next such paint, over a number of levels, so that it has 255 to
+    /// the power of the levels as paths and no cycle, and the last level has a solid.
+    /// </summary>
+    /// <param name="levels">The number of levels of PaintColrLayers.</param>
+    /// <returns>The table.</returns>
+    public static byte[] LayerFanOut(int levels = 3) => FanOut(levels, table => table.AddSolid(0));
+
+    /// <summary>
+    /// Glyph 1 is the same fan out of two levels as <see cref="LayerFanOut"/>, and its paths end in a linear gradient of
+    /// <see cref="FanOutStops"/> stops. Each visit reads the stops again, so the walk is long before it spends the edge budget.
+    /// </summary>
+    /// <returns>The table.</returns>
+    public static byte[] GradientFanOut()
+        => FanOut(2, table => table.AddLinearGradient(0, [.. Enumerable.Range(0, FanOutStops).Select(i => ((double)i / FanOutStops, (ushort)(i % 6)))], 0, 0, 100, 0, 0, 100));
+
+    private static byte[] FanOut(int levels, Func<ColrTableBytes, int> addLeaf)
+    {
+        ColrTableBytes table = new();
+        int[] paints = new int[levels];
+        for (int i = 0; i < levels; i++)
+        {
+            paints[i] = table.Reserve(6);
+        }
+
+        int leaf = addLeaf(table);
+        for (int level = 0; level < levels; level++)
+        {
+            int next = level + 1 < levels ? paints[level + 1] : leaf;
             int first = table.AddLayer(next);
             for (int i = 1; i < 255; i++)
             {
                 table.AddLayer(next);
             }
 
-            table.WriteColrLayers(levels[level], 255, (uint)first);
+            table.WriteColrLayers(paints[level], 255, (uint)first);
         }
 
-        table.AddBaseGlyph(1, levels[0]);
+        table.AddBaseGlyph(1, paints[0]);
         return table.ToArray();
     }
 }

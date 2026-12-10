@@ -21,8 +21,9 @@ gradient. The recording below, which stands where the library stands, does what 
 
 * It keeps the stack of transforms, and gives each clip and gradient the matrix that maps its coordinates to the space
   of the glyph, as (xx, yx, xy, yy, dx, dy).
-* A linear gradient gets two points. The color line is at right angles to the line from p0 to p2, and p1 is projected
-  onto it. A gradient with no direction is dropped.
+* A linear gradient gets two points, from `hb_paint_reduce_linear_anchors` of HarfBuzz: the color line is at right angles
+  to the line from p0 to p2, and p1 is projected onto it. When p2 is p0, the points are p0 and p1. A gradient along no
+  line, which is p1 on the line from p0 to p2 or p1 at p0, is dropped.
 * The stops of a color line are sorted by offset, which keeps the order of the font for equal offsets. The first
   offset becomes 0 and the last 1, and the points, the circles or the angles move to match. A color line of one stop is a
   solid fill, and a color line of no stop paints nothing.
@@ -183,6 +184,12 @@ def build_cases():
     cases["clip_one"] = box
     cases["clip_two"] = box
     cases["both_versions"] = glyph("tri", solid(2))
+
+    # The third point of a linear gradient: at the first point it gives no direction, and on the line from the first point to
+    # the second it gives a gradient along no line. These cases follow the others, so that the glyph IDs of the others stay.
+    cases["linear_p2_is_p0"] = glyph("box", linear(TWO_STOPS, points=(100, 100, 900, 300, 100, 100)))
+    cases["linear_p1_is_p0"] = glyph("box", linear(TWO_STOPS, points=(100, 100, 100, 100, 100, 500)))
+    cases["linear_p1_on_p0p2"] = glyph("box", linear(TWO_STOPS, points=(100, 100, 300, 100, 900, 100)))
     return cases
 
 
@@ -323,18 +330,26 @@ def record(font, gid):
         return normal, first, last
 
     def linear_gradient(line, x0, y0, x1, y1, x2, y2, data):
-        d01 = (x1 - x0, y1 - y0)
-        d02 = (x2 - x0, y2 - y0)
-        length_squared = d02[0] ** 2 + d02[1] ** 2
-        cross = d02[0] * d01[1] - d02[1] * d01[0]
-        if length_squared == 0 or cross == 0:
+        # HarfBuzz hands the client the three points as the font has them, and hb_paint_reduce_linear_anchors, which its own
+        # cairo and raster painters call, reduces them to two. The same function is here, with its rules for P2 at P0, where
+        # the axis runs from P0 to P1, and for P1 on the line from P0 to P2, where it runs along no line.
+        q2 = (x2 - x0, y2 - y0)
+        s = q2[0] ** 2 + q2[1] ** 2
+        q1 = (x1 - x0, y1 - y0)
+        if s < 1e-6:
+            x1p, y1p = x1, y1
+        elif q1[0] * q2[1] == q1[1] * q2[0]:
+            x1p, y1p = x0, y0
+        else:
+            k = (q2[0] * q1[0] + q2[1] * q1[1]) / s
+            x1p, y1p = x1 - k * q2[0], y1 - k * q2[1]
+        if (x1p, y1p) == (x0, y0):
             return
         normalised = stops_of(line)
         if normalised is None:
             return
         stops, first, last = normalised
-        scale = cross / length_squared
-        direction = (-d02[1] * scale, d02[0] * scale)
+        direction = (x1p - x0, y1p - y0)
         events.append(["linear", x0 + direction[0] * first, y0 + direction[1] * first, x0 + direction[0] * last,
                        y0 + direction[1] * last, int(line.extend), stops, list(stack[-1])])
 

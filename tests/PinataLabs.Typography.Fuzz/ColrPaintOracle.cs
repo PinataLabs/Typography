@@ -13,7 +13,8 @@ namespace PinataLabs.Typography.Fuzz;
 /// input is read as a COLR table. Reading may return <see langword="null"/> and nothing else. A table that was read paints each
 /// of its first and last 32 base glyphs, and glyphs that it lacks, with no exception, and the same calls each time. Each push
 /// has its pop, in the order of a stack, at the end and when the traversal stopped early. The traversal charges no more than
-/// the edge budget, and makes a number of calls that follows from it. Each clip glyph is a glyph of the font, each gradient has
+/// the edge budget, reads no more stops of color lines than the stop budget, and makes a number of calls that follows from them.
+/// Each clip glyph is a glyph of the font, each gradient has
 /// at least two stops that run from 0 to 1, and each matrix is finite. The allocation of reading and of painting follows
 /// from the size of the input. A broken rule throws <see cref="FuzzFindingException"/>.
 /// </summary>
@@ -160,6 +161,8 @@ internal static class ColrPaintOracle
 
         public int Calls { get; private set; }
 
+        public int Stops { get; private set; }
+
         public void PushClipGlyph(ushort glyphId, in Matrix3x2 transform)
         {
             if (glyphId >= GlyphCount)
@@ -223,6 +226,18 @@ internal static class ColrPaintOracle
                 throw new FuzzFindingException($"Painting glyph {glyph} charged {result.Edges} edges, over the budget of {ColrPaintTraversal.MaxEdges}.");
             }
 
+            if (result.StopsRead is < 0 or > ColrPaintTraversal.MaxColorStops)
+            {
+                throw new FuzzFindingException($"Painting glyph {glyph} read {result.StopsRead} stops, over the budget of {ColrPaintTraversal.MaxColorStops}.");
+            }
+
+            // A gradient that the painter gets has the stops that the traversal read, and a line of one stop or a line that no
+            // gradient follows has none to give.
+            if (this.Stops > result.StopsRead)
+            {
+                throw new FuzzFindingException($"Painting glyph {glyph} gave the painter {this.Stops} stops, and the traversal read {result.StopsRead}.");
+            }
+
             if (this.Calls > (CallsPerEdge * result.Edges) + 4)
             {
                 throw new FuzzFindingException($"Painting glyph {glyph} made {this.Calls} calls for {result.Edges} edges.");
@@ -256,6 +271,7 @@ internal static class ColrPaintOracle
         private void CheckGradient(ReadOnlySpan<ColrColorStop> stops, GradientExtend extend, in Matrix3x2 transform)
         {
             CheckFinite(transform);
+            this.Stops += stops.Length;
             if (!Enum.IsDefined(extend))
             {
                 throw new FuzzFindingException($"A gradient has the undefined extend mode {(int)extend}.");

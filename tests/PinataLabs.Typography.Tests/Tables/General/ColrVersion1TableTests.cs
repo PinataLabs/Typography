@@ -179,11 +179,11 @@ public class ColrVersion1TableTests
     }
 
     [Test]
-    [Arguments(14, uint.MaxValue)]
-    [Arguments(18, uint.MaxValue)]
-    [Arguments(22, uint.MaxValue)]
-    [Arguments(22, 0x01000000)]
-    public async Task AListThatDoesNotFitMakesTheTableIgnoreVersion1(int field, uint offset)
+    [Arguments(14, uint.MaxValue, false, true, true)]
+    [Arguments(18, uint.MaxValue, true, false, true)]
+    [Arguments(22, uint.MaxValue, true, true, false)]
+    [Arguments(22, 0x01000000, true, true, false)]
+    public async Task AListThatDoesNotFitIsTheOnlyListThatTheTableLacks(int field, uint offset, bool hasPaints, bool hasLayers, bool hasClips)
     {
         // A table of version 1 that has the three lists and a version 0 record, and then one offset that points past the end.
         ColrTableBytes builder = new();
@@ -195,22 +195,73 @@ public class ColrVersion1TableTests
 
         ColrTable table = ColrTable.Parse(bytes)!;
 
-        await Assert.That(table.BaseGlyphPaintCount).IsEqualTo(0);
-        await Assert.That(table.LayerPaintCount).IsEqualTo(0);
-        await Assert.That(table.TryGetClipBox(2, out _)).IsFalse();
+        await Assert.That(table.BaseGlyphPaintCount > 0).IsEqualTo(hasPaints);
+        await Assert.That(table.LayerPaintCount > 0).IsEqualTo(hasLayers);
+        await Assert.That(table.TryGetClipBox(2, out _)).IsEqualTo(hasClips);
     }
 
     [Test]
-    public async Task ACountThatDoesNotFitMakesTheTableIgnoreVersion1()
+    public async Task ACountThatDoesNotFitIsTheOnlyListThatTheTableLacks()
     {
         ColrTableBytes builder = new();
         builder.AddBaseGlyph(2, builder.AddSolid(0));
+        builder.AddLayer(builder.AddSolid(1));
         byte[] bytes = builder.ToArray();
 
         // The list of base glyphs is the first thing after the header, and it claims a million records.
         BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(ColrTableBytes.HeaderSize), 1_000_000);
 
-        await Assert.That(ColrTable.Parse(bytes)!.BaseGlyphPaintCount).IsEqualTo(0);
+        ColrTable table = ColrTable.Parse(bytes)!;
+
+        await Assert.That(table.BaseGlyphPaintCount).IsEqualTo(0);
+        await Assert.That(table.LayerPaintCount).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ATableThatKeepsNoVersion1ListKeepsNoBytes()
+    {
+        byte[] version0 = Version0(baseGlyphs: [(7, 0, 1)], layers: 1);
+        ColrTableBytes builder = new();
+        builder.AddBaseGlyph(2, builder.AddSolid(0));
+        byte[] version1 = builder.ToArray();
+        BinaryPrimitives.WriteUInt32BigEndian(version1.AsSpan(ColrTableBytes.HeaderSize), 1_000_000);
+
+        await Assert.That(ColrTable.Parse(version0)!.Data.Length).IsEqualTo(0);
+        await Assert.That(ColrTable.Parse(version1)!.Data.Length).IsEqualTo(0);
+        await Assert.That(ColrTable.Parse(version0)!.GetLayers(7).Length).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ATableWithAVersion1ListKeepsItsBytes()
+    {
+        ColrTableBytes builder = new();
+        builder.AddBaseGlyph(2, builder.AddSolid(0));
+        byte[] bytes = builder.ToArray();
+
+        await Assert.That(ColrTable.Parse(bytes)!.Data.Length).IsEqualTo(bytes.Length);
+    }
+
+    [Test]
+    public async Task Version0RecordsThatAreNotSortedAreFoundByGlyph()
+    {
+        // Glyph 9 has layer 2, glyph 3 has layer 0 and glyph 7 has layer 1, and layer i has the glyph i + 1.
+        ColrTable table = ColrTable.Parse(Version0(baseGlyphs: [(9, 2, 1), (3, 0, 1), (7, 1, 1)], layers: 3))!;
+
+        await Assert.That(table.GetLayers(3)[0].GlyphId).IsEqualTo((ushort)1);
+        await Assert.That(table.GetLayers(7)[0].GlyphId).IsEqualTo((ushort)2);
+        await Assert.That(table.GetLayers(9)[0].GlyphId).IsEqualTo((ushort)3);
+        await Assert.That(table.GetLayers(5).Length).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task OfTwoVersion0RecordsForOneGlyphTheFirstOneWins()
+    {
+        // A scan of the records finds the first, so the lookup does as well, in a table that is sorted and in one that is not.
+        ColrTable sorted = ColrTable.Parse(Version0(baseGlyphs: [(2, 0, 1), (5, 1, 1), (5, 2, 1), (5, 0, 1), (8, 0, 1)], layers: 3))!;
+        ColrTable unsorted = ColrTable.Parse(Version0(baseGlyphs: [(8, 0, 1), (5, 1, 1), (2, 0, 1), (5, 2, 1)], layers: 3))!;
+
+        await Assert.That(sorted.GetLayers(5)[0].GlyphId).IsEqualTo((ushort)2);
+        await Assert.That(unsorted.GetLayers(5)[0].GlyphId).IsEqualTo((ushort)2);
     }
 
     // A table of version 0 with a header of the 14 bytes of version 0, the base glyph records and then the layer records.
