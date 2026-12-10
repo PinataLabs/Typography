@@ -34,7 +34,73 @@ internal static class TextLayout
         }
 
         TextBox textBox = ProcessText(text, options);
-        return LayoutText(textBox, options, origin);
+        return LayoutText(textBox, options, origin, null);
+    }
+
+    /// <summary>
+    /// Lays out the text and gives the place in the text and the line box of each line, in the order of the text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The text options.</param>
+    /// <returns>The metrics of each line, in pixels, offset by <see cref="TextOptions.Origin"/>.</returns>
+    public static LineMetrics[] GenerateLineMetrics(ReadOnlySpan<char> text, TextOptions options)
+    {
+        if (text.IsEmpty)
+        {
+            return [];
+        }
+
+        // The UTF-16 index of the start of each grapheme, and the length of the text after the last one.
+        List<int> graphemeStarts = [];
+        var graphemes = new SpanGraphemeEnumerator(text);
+        int charIndex = 0;
+        while (graphemes.MoveNext())
+        {
+            graphemeStarts.Add(charIndex);
+            charIndex += graphemes.Current.Length;
+        }
+
+        graphemeStarts.Add(text.Length);
+        int graphemeCount = graphemeStarts.Count - 1;
+
+        // Layout holds positions in inches, so it runs at the zero origin and the origin is added in pixels, as
+        // TextMeasurer measures glyph bounds.
+        TextBox textBox = ProcessText(text, options);
+        IReadOnlyList<TextLine> lines = textBox.TextLines;
+        if (lines.Count == 0)
+        {
+            // Text that no line lays out, such as a lone variation selector, has no glyph to give a line its size. The
+            // lines still cover the text, so one empty line holds all of it, where the text starts.
+            return [new LineMetrics(0, text.Length, 0, graphemeCount, 0, 0, 0, options.Origin, 0)];
+        }
+
+        LineBox[] boxes = new LineBox[lines.Count];
+        LayoutText(textBox, options, Vector2.Zero, boxes);
+
+        // A line breaks only between graphemes and the lines are in the order of the text, so each line runs from its
+        // first grapheme to the first grapheme of the next line. The first line starts at the start of the text and
+        // the last ends at its end, so the characters that no line lays out, such as the whitespace at a wrap or a line
+        // feed, are in the line that they end.
+        float dpi = options.Dpi;
+        LineMetrics[] metrics = new LineMetrics[lines.Count];
+        for (int i = 0; i < lines.Count; i++)
+        {
+            int start = i == 0 ? 0 : lines[i].FirstGraphemeIndex;
+            int end = i == lines.Count - 1 ? graphemeCount : lines[i + 1].FirstGraphemeIndex;
+            LineBox box = boxes[i];
+            metrics[i] = new LineMetrics(
+                graphemeStarts[start],
+                graphemeStarts[end] - graphemeStarts[start],
+                start,
+                end - start,
+                box.Ascender * dpi,
+                (box.LineHeight - box.Ascender) * dpi,
+                box.LineHeight * dpi,
+                (box.Start * dpi) + options.Origin,
+                box.Extent * dpi);
+        }
+
+        return metrics;
     }
 
     public static IReadOnlyList<TextRun> BuildTextRuns(ReadOnlySpan<char> text, TextOptions options)
@@ -235,7 +301,15 @@ internal static class TextLayout
         return BreakLines(text, options, bidiLevels, positionings, layoutMode);
     }
 
-    private static IReadOnlyList<GlyphLayout> LayoutText(TextBox textBox, TextOptions options, Vector2 origin)
+    /// <summary>
+    /// Positions the glyphs of each line.
+    /// </summary>
+    /// <param name="textBox">The lines of the text.</param>
+    /// <param name="options">The text options.</param>
+    /// <param name="origin">The origin of the layout, in pixels.</param>
+    /// <param name="lineBoxes">When not <see langword="null"/>, receives the box of each line, at the index of the line.</param>
+    /// <returns>The glyphs.</returns>
+    private static IReadOnlyList<GlyphLayout> LayoutText(TextBox textBox, TextOptions options, Vector2 origin, LineBox[]? lineBoxes)
     {
         LayoutMode layoutMode = options.LayoutMode;
         List<GlyphLayout> glyphs = [];
@@ -254,91 +328,30 @@ internal static class TextLayout
             maxScaledAdvance = Math.Max(options.WrappingLength / options.Dpi, maxScaledAdvance);
         }
 
-        if (layoutMode == LayoutMode.HorizontalTopBottom)
+        // A layout mode that stacks its lines from the bottom up, or from right to left, places the last line first.
+        bool isReversed = layoutMode is not (LayoutMode.HorizontalTopBottom or LayoutMode.VerticalLeftRight or LayoutMode.VerticalMixedLeftRight);
+        int count = textBox.TextLines.Count;
+        for (int index = 0; index < count; index++)
         {
-            for (int i = 0; i < textBox.TextLines.Count; i++)
+            int i = isReversed ? count - 1 - index : index;
+            TextLine textLine = textBox.TextLines[i];
+            LineBox box;
+            if (layoutMode.IsHorizontal())
             {
-                glyphs.AddRange(LayoutLineHorizontal(
-                    textBox,
-                    textBox.TextLines[i],
-                    maxScaledAdvance,
-                    options,
-                    i,
-                    ref boxLocation,
-                    ref penLocation));
+                glyphs.AddRange(LayoutLineHorizontal(textBox, textLine, maxScaledAdvance, options, index, ref boxLocation, ref penLocation, out box));
             }
-        }
-        else if (layoutMode == LayoutMode.HorizontalBottomTop)
-        {
-            int index = 0;
-            for (int i = textBox.TextLines.Count - 1; i >= 0; i--)
+            else if (layoutMode.IsVertical())
             {
-                glyphs.AddRange(LayoutLineHorizontal(
-                    textBox,
-                    textBox.TextLines[i],
-                    maxScaledAdvance,
-                    options,
-                    index++,
-                    ref boxLocation,
-                    ref penLocation));
+                glyphs.AddRange(LayoutLineVertical(textBox, textLine, maxScaledAdvance, options, index, ref boxLocation, ref penLocation, out box));
             }
-        }
-        else if (layoutMode is LayoutMode.VerticalLeftRight)
-        {
-            for (int i = 0; i < textBox.TextLines.Count; i++)
+            else
             {
-                glyphs.AddRange(LayoutLineVertical(
-                    textBox,
-                    textBox.TextLines[i],
-                    maxScaledAdvance,
-                    options,
-                    i,
-                    ref boxLocation,
-                    ref penLocation));
+                glyphs.AddRange(LayoutLineVerticalMixed(textBox, textLine, maxScaledAdvance, options, index, ref boxLocation, ref penLocation, out box));
             }
-        }
-        else if (layoutMode is LayoutMode.VerticalRightLeft)
-        {
-            int index = 0;
-            for (int i = textBox.TextLines.Count - 1; i >= 0; i--)
+
+            if (lineBoxes is not null)
             {
-                glyphs.AddRange(LayoutLineVertical(
-                    textBox,
-                    textBox.TextLines[i],
-                    maxScaledAdvance,
-                    options,
-                    index++,
-                    ref boxLocation,
-                    ref penLocation));
-            }
-        }
-        else if (layoutMode is LayoutMode.VerticalMixedLeftRight)
-        {
-            for (int i = 0; i < textBox.TextLines.Count; i++)
-            {
-                glyphs.AddRange(LayoutLineVerticalMixed(
-                    textBox,
-                    textBox.TextLines[i],
-                    maxScaledAdvance,
-                    options,
-                    i,
-                    ref boxLocation,
-                    ref penLocation));
-            }
-        }
-        else
-        {
-            int index = 0;
-            for (int i = textBox.TextLines.Count - 1; i >= 0; i--)
-            {
-                glyphs.AddRange(LayoutLineVerticalMixed(
-                    textBox,
-                    textBox.TextLines[i],
-                    maxScaledAdvance,
-                    options,
-                    index++,
-                    ref boxLocation,
-                    ref penLocation));
+                lineBoxes[i] = box;
             }
         }
 
@@ -352,7 +365,8 @@ internal static class TextLayout
         TextOptions options,
         int index,
         ref Vector2 boxLocation,
-        ref Vector2 penLocation)
+        ref Vector2 penLocation,
+        out LineBox lineBox)
     {
         // Offset the location to center the line vertically.
         bool isFirstLine = index == 0;
@@ -427,6 +441,12 @@ internal static class TextLayout
 
         penLocation.X += offsetX;
 
+        // The line box starts half the leading above the pen, and the baseline is the ascender of the line below the pen.
+        float halfLeading = (advanceY - lineHeight) * .5F;
+        Vector2 boxStart = new(penLocation.X, penLocation.Y - halfLeading);
+        float boxAscender = halfLeading + textLine.ScaledMaxAscender;
+        float laidOutAdvance = 0;
+
         List<GlyphLayout> glyphs = [];
         for (int i = 0; i < textLine.Count; i++)
         {
@@ -441,9 +461,11 @@ internal static class TextLayout
                 continue;
             }
 
+            laidOutAdvance += data.ScaledAdvance;
             Vector2 baselinePenLocation = penLocation + new Vector2(0, textLine.ScaledMaxAscender);
-            foreach (GlyphMetrics metric in data.Metrics)
+            for (int m = 0; m < data.Metrics.Count; m++)
             {
+                GlyphMetrics metric = data.Metrics[m];
                 glyphs.Add(new GlyphLayout(
                     new Glyph(metric, data.PointSize),
                     boxLocation,
@@ -453,7 +475,9 @@ internal static class TextLayout
                     data.ScaledAdvance,
                     advanceY,
                     GlyphLayoutMode.Horizontal,
-                    i == 0));
+                    i == 0,
+                    data.GraphemeIndex,
+                    data.MetricClusters[m]));
             }
 
             boxLocation.X += data.ScaledAdvance;
@@ -468,6 +492,7 @@ internal static class TextLayout
             boxLocation.Y += advanceY;
         }
 
+        lineBox = new(boxStart, laidOutAdvance, boxAscender, advanceY);
         return glyphs;
     }
 
@@ -478,7 +503,8 @@ internal static class TextLayout
         TextOptions options,
         int index,
         ref Vector2 boxLocation,
-        ref Vector2 penLocation)
+        ref Vector2 penLocation,
+        out LineBox lineBox)
     {
         float originY = penLocation.Y;
         float offsetY = 0;
@@ -556,6 +582,10 @@ internal static class TextLayout
 
         penLocation.X += offsetX;
 
+        // The column starts half the leading left of the pen, and its glyphs sit on the central baseline.
+        Vector2 boxStart = new(penLocation.X - ((advanceX - scaledMaxLineHeight) * .5F), penLocation.Y);
+        float laidOutAdvance = 0;
+
         List<GlyphLayout> glyphs = [];
         for (int i = 0; i < textLine.Count; i++)
         {
@@ -570,9 +600,11 @@ internal static class TextLayout
                 continue;
             }
 
+            laidOutAdvance += data.ScaledAdvance;
             Vector2 uprightPenLocation = penLocation + new Vector2((scaledMaxLineHeight - data.ScaledLineHeight) * .5F, 0);
-            foreach (GlyphMetrics metric in data.Metrics)
+            for (int m = 0; m < data.Metrics.Count; m++)
             {
+                GlyphMetrics metric = data.Metrics[m];
                 glyphs.Add(new GlyphLayout(
                     new Glyph(metric, data.PointSize),
                     boxLocation,
@@ -582,7 +614,9 @@ internal static class TextLayout
                     advanceX,
                     data.ScaledAdvance,
                     GlyphLayoutMode.Vertical,
-                    i == 0));
+                    i == 0,
+                    data.GraphemeIndex,
+                    data.MetricClusters[m]));
             }
 
             penLocation.Y += data.ScaledAdvance;
@@ -596,6 +630,7 @@ internal static class TextLayout
             penLocation.X += xLineAdvance;
         }
 
+        lineBox = new(boxStart, laidOutAdvance, advanceX * .5F, advanceX);
         return glyphs;
     }
 
@@ -606,7 +641,8 @@ internal static class TextLayout
         TextOptions options,
         int index,
         ref Vector2 boxLocation,
-        ref Vector2 penLocation)
+        ref Vector2 penLocation,
+        out LineBox lineBox)
     {
         float originY = penLocation.Y;
         float offsetY = 0;
@@ -684,6 +720,10 @@ internal static class TextLayout
 
         penLocation.X += offsetX;
 
+        // The column starts half the leading left of the pen, and its glyphs sit on the central baseline.
+        Vector2 boxStart = new(penLocation.X - ((advanceX - scaledMaxLineHeight) * .5F), penLocation.Y);
+        float laidOutAdvance = 0;
+
         List<GlyphLayout> glyphs = [];
         for (int i = 0; i < textLine.Count; i++)
         {
@@ -698,12 +738,16 @@ internal static class TextLayout
                 continue;
             }
 
+            laidOutAdvance += data.ScaledAdvance;
+
             // A rotated glyph's pen moves onto its baseline, but its advance spans the same column as an upright glyph.
             Vector2 uprightPenLocation = penLocation + new Vector2((scaledMaxLineHeight - data.ScaledLineHeight) * .5F, 0);
             if (data.IsRotated)
             {
-                foreach (GlyphMetrics metric in data.Metrics)
+                for (int m = 0; m < data.Metrics.Count; m++)
                 {
+                    GlyphMetrics metric = data.Metrics[m];
+
                     // CSS Writing Modes 3 §4.2: rotated text sits on the central baseline, halfway between the
                     // used ascent and descent (hhea, or OS/2 typo with USE_TYPO_METRICS). Browsers centre it in
                     // the column whatever the line gap; see tests/tools/central_baseline.
@@ -721,13 +765,16 @@ internal static class TextLayout
                         advanceX,
                         data.ScaledAdvance,
                         GlyphLayoutMode.VerticalRotated,
-                        i == 0));
+                        i == 0,
+                        data.GraphemeIndex,
+                        data.MetricClusters[m]));
                 }
             }
             else
             {
-                foreach (GlyphMetrics metric in data.Metrics)
+                for (int m = 0; m < data.Metrics.Count; m++)
                 {
+                    GlyphMetrics metric = data.Metrics[m];
                     glyphs.Add(new GlyphLayout(
                         new Glyph(metric, data.PointSize),
                         boxLocation,
@@ -737,7 +784,9 @@ internal static class TextLayout
                         advanceX,
                         data.ScaledAdvance,
                         GlyphLayoutMode.Vertical,
-                        i == 0));
+                        i == 0,
+                        data.GraphemeIndex,
+                        data.MetricClusters[m]));
                 }
             }
 
@@ -752,6 +801,7 @@ internal static class TextLayout
             penLocation.X += xLineAdvance;
         }
 
+        lineBox = new(boxStart, laidOutAdvance, advanceX * .5F, advanceX);
         return glyphs;
     }
 
@@ -841,12 +891,16 @@ internal static class TextLayout
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
-                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out int cluster, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
+                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<int> clusters, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
                 {
                     // Codepoint was skipped during original enumeration.
                     codePointIndex++;
                     continue;
                 }
+
+                // The glyphs at an offset can have different clusters. A decomposed glyph keeps its own on its own entry,
+                // and the entry of the others has the cluster that its last glyph has.
+                int cluster = clusters[^1];
 
                 // Determine whether the glyph advance should be calculated using vertical or horizontal metrics.
                 // Vertical mixed layout rotates the glyphs that were shaped in a rotated run, so a mark has the
@@ -1157,6 +1211,7 @@ internal static class TextLayout
                     lineAdvance += decomposedAdvance;
                     textLine.Add(
                         isDecomposed ? new GlyphMetrics[] { metric } : metrics,
+                        isDecomposed ? new int[] { clusters[i] } : clusters,
                         pointSize,
                         decomposedAdvance,
                         lineHeight,
@@ -1221,6 +1276,15 @@ internal static class TextLayout
     }
 
     /// <summary>
+    /// The box of a laid-out line, in inches.
+    /// </summary>
+    /// <param name="Start">The top-left corner of the box.</param>
+    /// <param name="Extent">The length of the box along the line.</param>
+    /// <param name="Ascender">The distance from the top of the box to the baseline, across the line.</param>
+    /// <param name="LineHeight">The size of the box across the line, with the line spacing applied.</param>
+    private readonly record struct LineBox(Vector2 Start, float Extent, float Ascender, float LineHeight);
+
+    /// <summary>
     /// The bidi types and resolved levels of the codepoints of the text, and its paragraphs. Rule L1 applies to each line,
     /// and <see cref="TextLine.OrderVisually"/> applies it to the levels of the line in place.
     /// </summary>
@@ -1276,10 +1340,16 @@ internal static class TextLayout
 
         public float ScaledMaxDescender { get; private set; } = -1;
 
+        /// <summary>
+        /// Gets the index of the first grapheme of the line in the order of the text.
+        /// </summary>
+        public int FirstGraphemeIndex => this.data.Min(x => x.GraphemeIndex);
+
         public GlyphLayoutData this[int index] => this.data[index];
 
         public void Add(
             IReadOnlyList<GlyphMetrics> metrics,
+            IReadOnlyList<int> metricClusters,
             float pointSize,
             float scaledAdvance,
             float scaledLineHeight,
@@ -1301,6 +1371,7 @@ internal static class TextLayout
 
             this.data.Add(new(
                 metrics,
+                metricClusters,
                 pointSize,
                 scaledAdvance,
                 scaledLineHeight,
@@ -1758,6 +1829,7 @@ internal static class TextLayout
         {
             public GlyphLayoutData(
                 IReadOnlyList<GlyphMetrics> metrics,
+                IReadOnlyList<int> metricClusters,
                 float pointSize,
                 float scaledAdvance,
                 float scaledLineHeight,
@@ -1771,6 +1843,7 @@ internal static class TextLayout
                 bool joinsNext)
             {
                 this.Metrics = metrics;
+                this.MetricClusters = metricClusters;
                 this.PointSize = pointSize;
                 this.ScaledAdvance = scaledAdvance;
                 this.ScaledLineHeight = scaledLineHeight;
@@ -1787,6 +1860,11 @@ internal static class TextLayout
             public readonly CodePoint CodePoint => this.Metrics[0].CodePoint;
 
             public IReadOnlyList<GlyphMetrics> Metrics { get; }
+
+            /// <summary>
+            /// Gets the cluster of the glyph of each of <see cref="Metrics"/>, which differs among glyphs that share an offset.
+            /// </summary>
+            public IReadOnlyList<int> MetricClusters { get; }
 
             public float PointSize { get; }
 

@@ -33,6 +33,21 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- **`GlyphBounds.StringIndex` and `GlyphBounds.GraphemeIndex`.** Each entry that `TryMeasureCharacterAdvances`,
+  `TryMeasureCharacterSizes` and `TryMeasureCharacterBounds` give now says where its glyph is in the text, so a caller
+  can map a glyph back to the text when a character repeats. `StringIndex` is the UTF-16 index of the first character
+  of the glyph's cluster, as `ShapedGlyph.Cluster` gives it: a mark, each layer of a color glyph, and each glyph of a
+  ligature or a decomposition take the index of the first character of their cluster. `GraphemeIndex` counts grapheme
+  clusters, as `TextRun.Start` does. Glyphs from fallback fonts and in bidi text keep the index of their characters in
+  the text, whatever their visual order. A new constructor takes both indices; the shipped one remains (#254).
+- **`TextMeasurer.GetLineMetrics` and `LineMetrics`.** They give one entry for each line of the laid-out text, in the
+  order of the text: its range in the text as a UTF-16 `StringIndex` and `StringLength` and as a `GraphemeIndex` and
+  `GraphemeCount`, the `Ascender` from the top of the line box to the baseline, the `Descender` from the baseline to
+  the bottom, the `LineHeight` with `LineSpacing` applied, the top-left `Start` of the line box and its `Extent` along
+  the line. The ranges cover the text with no gap, so a line holds the whitespace and the line break that end it. Text
+  that no line lays out, such as a lone variation selector, gives one line of its whole range, at `Origin` and with no
+  size.
+  Positions are in the space of `TryMeasureCharacterBounds`. Hit testing, carets and selection follow in #262 (#254).
 - **`TextOptions.Features`, `TextOptions.Language`, `TextRun.Features` and `TextRun.Language`.** Layout can turn an
   OpenType feature off, such as `liga`, as well as on, and can set the OpenType language system, such as `TRK ` for the
   Turkish forms of `locl`. A text run sets them for a range of graphemes: its features merge with those of the options
@@ -72,6 +87,10 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- **`GlyphBounds` holds two more fields, `GraphemeIndex` and `StringIndex`.** `GlyphBounds` does not override `Equals`,
+  so two values that differ only in their index are no longer equal. `ToString()` includes both indices. A value made
+  with the shipped two-argument constructor, or `default(GlyphBounds)`, has indices of 0. The first glyph of a text has
+  indices of 0 too, so a value made without an index cannot be told from the first glyph. The struct grows from 20 to 28 bytes. Existing callers compile and run unchanged (#254).
 - A font with more than one `cmap` subtable reads them in the order that HarfBuzz picks its one subtable: (3,0), (3,10),
   (0,6), (0,4), (3,1), the other Unicode encodings, then Macintosh. A subtable at (3,10) or (0,6) is no longer behind a
   (3,1) subtable of the same font, so the format 13 subtable of a last resort font wins as it does in HarfBuzz. The library still goes on to the next

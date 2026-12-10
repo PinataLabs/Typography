@@ -47,3 +47,20 @@ PinataLabs.Typography.OpenTypeFeature.Tag.get -> PinataLabs.Typography.Tables.Ad
 PinataLabs.Typography.OpenTypeFeature.Tooltip.get -> string?
 PinataLabs.Typography.OpenTypeFeature.UiName.get -> string?
 override PinataLabs.Typography.OpenTypeFeature.ToString() -> string!
+PinataLabs.Typography.GlyphBounds.GlyphBounds(PinataLabs.Typography.Unicode.CodePoint codePoint, in PinataLabs.Typography.FontRectangle bounds, int graphemeIndex, int stringIndex) -> void
+PinataLabs.Typography.GlyphBounds.GraphemeIndex.get -> int
+PinataLabs.Typography.GlyphBounds.StringIndex.get -> int
+PinataLabs.Typography.LineMetrics
+PinataLabs.Typography.LineMetrics.Ascender.get -> float
+PinataLabs.Typography.LineMetrics.Descender.get -> float
+PinataLabs.Typography.LineMetrics.Extent.get -> float
+PinataLabs.Typography.LineMetrics.GraphemeCount.get -> int
+PinataLabs.Typography.LineMetrics.GraphemeIndex.get -> int
+PinataLabs.Typography.LineMetrics.LineHeight.get -> float
+PinataLabs.Typography.LineMetrics.LineMetrics() -> void
+PinataLabs.Typography.LineMetrics.Start.get -> System.Numerics.Vector2
+PinataLabs.Typography.LineMetrics.StringIndex.get -> int
+PinataLabs.Typography.LineMetrics.StringLength.get -> int
+override PinataLabs.Typography.LineMetrics.ToString() -> string!
+static PinataLabs.Typography.TextMeasurer.GetLineMetrics(System.ReadOnlySpan<char> text, PinataLabs.Typography.TextOptions! options) -> PinataLabs.Typography.LineMetrics[]!
+static PinataLabs.Typography.TextMeasurer.GetLineMetrics(string! text, PinataLabs.Typography.TextOptions! options) -> PinataLabs.Typography.LineMetrics[]!

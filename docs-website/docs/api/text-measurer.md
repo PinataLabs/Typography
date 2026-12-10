@@ -1,6 +1,6 @@
 ---
 title: TextMeasurer
-description: API reference for TextMeasurer and GlyphBounds.
+description: API reference for TextMeasurer, GlyphBounds and LineMetrics.
 ---
 
 Namespace: `PinataLabs.Typography`. Guide: [Measuring text](../text/measuring-text.md).
@@ -18,6 +18,7 @@ Lays out text and measures it. Every method has an overload that takes `string` 
 | `MeasureSize(text, options)` | The size from the top-left of the layout to the far edge of the ink. The position is `(0, 0)`. Rounded up to whole pixels. |
 | `MeasureBounds(text, options)` | The ink box of the text, at its real position, including `Origin` and alignment. Not rounded. |
 | `CountLines(text, options)` | The number of lines after wrapping and line breaks. |
+| `GetLineMetrics(text, options)` | A `LineMetrics` for each line, in the order of the text. |
 | `TryMeasureCharacterAdvances(text, options, out ReadOnlySpan<GlyphBounds> advances)` | The advance of each glyph. Positions are `(0, 0)`. |
 | `TryMeasureCharacterSizes(text, options, out ReadOnlySpan<GlyphBounds> sizes)` | The size of each glyph, from its origin to the edge of its ink. Positions are `(0, 0)`. |
 | `TryMeasureCharacterBounds(text, options, out ReadOnlySpan<GlyphBounds> bounds)` | The ink box of each glyph, at its real position. |
@@ -33,6 +34,31 @@ Empty text measures as `FontRectangle.Empty`.
 
 | Member | Description |
 | --- | --- |
-| `GlyphBounds(CodePoint codePoint, in FontRectangle bounds)` | Makes a value. |
+| `GlyphBounds(CodePoint codePoint, in FontRectangle bounds)` | Makes a value whose two indices are 0. |
+| `GlyphBounds(CodePoint codePoint, in FontRectangle bounds, int graphemeIndex, int stringIndex)` | Makes a value with an index into the text. |
 | `Codepoint` | The code point that the glyph came from. |
 | `Bounds` | The rectangle that the method measured. |
+| `StringIndex` | The UTF-16 index in the text of the first character of the glyph's cluster. A mark, each layer of a color glyph, and each glyph of a ligature take the index of the first character of their cluster, as `ShapedGlyph.Cluster` does. |
+| `GraphemeIndex` | The index in the text of the grapheme cluster that the glyph came from, as `TextRun.Start` counts. |
+
+`GlyphBounds` does not override `Equals`, so two values are equal only when the code point, the bounds and both
+indices are equal.
+
+## LineMetrics
+
+`public readonly struct LineMetrics`
+
+One line of laid-out text. Lengths are in pixels at `options.Dpi`, in the same space as
+`TryMeasureCharacterBounds`, so `Origin` and alignment are included. In vertical text a line is a column.
+
+| Member | Description |
+| --- | --- |
+| `StringIndex` | The UTF-16 index of the first character of the line. |
+| `StringLength` | The number of UTF-16 code units in the line. The lines cover the text with no gap, so a line includes the whitespace and the line break at its end. |
+| `GraphemeIndex` | The index of the first grapheme cluster of the line. |
+| `GraphemeCount` | The number of grapheme clusters in the line. |
+| `Start` | The top-left corner of the line box. |
+| `Extent` | The length of the line box along the line: the width of a horizontal line, the height of a column. |
+| `LineHeight` | The size of the line box across the line, with `LineSpacing` applied: the height of a horizontal line, the width of a column. |
+| `Ascender` | The distance from the top of the line box to the baseline. In vertical text the glyphs sit on the central baseline, so it is half of `LineHeight`. |
+| `Descender` | The distance from the baseline to the bottom of the line box. `Ascender + Descender` is `LineHeight`. |

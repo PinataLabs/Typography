@@ -153,6 +153,30 @@ public static class TextMeasurer
     public static int CountLines(ReadOnlySpan<char> text, TextOptions options)
         => TextLayout.GenerateLayout(text, options).Count(x => x.IsStartOfLine);
 
+    /// <summary>
+    /// Gets the place in the text and the position in the layout of each line of the laid-out text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The text shaping options.</param>
+    /// <returns>
+    /// One entry for each line, in the order of the text. Text that no line lays out, such as a lone variation selector,
+    /// gives one line of its whole range, at <see cref="TextOptions.Origin"/> and with no size. An empty text gives no line.
+    /// </returns>
+    public static LineMetrics[] GetLineMetrics(string text, TextOptions options)
+        => GetLineMetrics(text.AsSpan(), options);
+
+    /// <summary>
+    /// Gets the place in the text and the position in the layout of each line of the laid-out text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The text shaping options.</param>
+    /// <returns>
+    /// One entry for each line, in the order of the text. Text that no line lays out, such as a lone variation selector,
+    /// gives one line of its whole range, at <see cref="TextOptions.Origin"/> and with no size. An empty text gives no line.
+    /// </returns>
+    public static LineMetrics[] GetLineMetrics(ReadOnlySpan<char> text, TextOptions options)
+        => TextLayout.GenerateLineMetrics(text, options);
+
     // Layout holds positions in inches, whose float precision falls as the origin grows, so a measure taken at the
     // caller's origin would depend on where the text is drawn. Absolute bounds are moved to the origin afterward.
     private static IReadOnlyList<GlyphLayout> LayoutAtZeroOrigin(ReadOnlySpan<char> text, TextOptions options)
@@ -300,7 +324,7 @@ public static class TextMeasurer
             GlyphLayout glyph = glyphLayouts[i];
             FontRectangle bounds = new(0, 0, glyph.AdvanceX * dpi, glyph.AdvanceY * dpi);
             hasSize |= bounds.Width > 0 || bounds.Height > 0;
-            characterBoundsList[i] = new GlyphBounds(glyph.Glyph.GlyphMetrics.CodePoint, in bounds);
+            characterBoundsList[i] = new GlyphBounds(glyph.Glyph.GlyphMetrics.CodePoint, in bounds, glyph.GraphemeIndex, glyph.StringIndex);
         }
 
         characterBounds = characterBoundsList;
@@ -326,7 +350,7 @@ public static class TextMeasurer
             bounds = new(0, 0, bounds.Right - location.X, bounds.Bottom - location.Y);
 
             hasSize |= bounds.Width > 0 || bounds.Height > 0;
-            characterBoundsList[i] = new GlyphBounds(g.Glyph.GlyphMetrics.CodePoint, in bounds);
+            characterBoundsList[i] = new GlyphBounds(g.Glyph.GlyphMetrics.CodePoint, in bounds, g.GraphemeIndex, g.StringIndex);
         }
 
         characterBounds = characterBoundsList;
@@ -348,7 +372,7 @@ public static class TextMeasurer
             GlyphLayout g = glyphLayouts[i];
             FontRectangle bounds = g.BoundingBox(dpi).Offset(origin);
             hasSize |= bounds.Width > 0 || bounds.Height > 0;
-            characterBoundsList[i] = new GlyphBounds(g.Glyph.GlyphMetrics.CodePoint, in bounds);
+            characterBoundsList[i] = new GlyphBounds(g.Glyph.GlyphMetrics.CodePoint, in bounds, g.GraphemeIndex, g.StringIndex);
         }
 
         characterBounds = characterBoundsList;
