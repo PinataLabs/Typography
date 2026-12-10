@@ -31,6 +31,19 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+### Added
+
+- **`TextOptions.ColorPalette`.** It chooses the CPAL palette that colors the layers of a COLR version 0 glyph:
+  `ColorPalette.Default` (palette 0), `Light` and `Dark` (the first palette that the CPAL version 1 type flags mark
+  for that background), or `ColorPalette.FromIndex(n)`. An index past the last palette, and a `Light` or `Dark` that
+  no palette satisfies, give palette 0. The color is chosen when the glyph is rendered, so the cached glyph metrics
+  do not depend on the palette. `GlyphMetrics.GlyphColor` still holds the color of palette 0. COLR version 1 is not
+  part of this change (#259, #261).
+- **`FontMetrics.GetColorPalettes(culture)` and `GetColorPaletteEntryNames(culture)`.** They list the palettes of a
+  font with their index, name, `ColorPaletteTypes` flags and colors, and the name of each palette entry, from the
+  CPAL version 1 name IDs. Names resolve as the name table does for any culture. A font with no CPAL table gives
+  empty lists. The palette count, flags and name IDs match HarfBuzz `hb_ot_color_palette_*`.
+
 ## [1.0.1] - 2026-12-10
 
 ### Added
