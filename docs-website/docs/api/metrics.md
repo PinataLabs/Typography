@@ -75,7 +75,7 @@ The metrics of one glyph. `TrueTypeGlyphMetrics` is the subclass for TrueType ou
 | --- | --- | --- |
 | `GlyphId` | `ushort` | The index of the glyph in its font. |
 | `CodePoint` | `CodePoint` | The code point that the glyph is for. |
-| `GlyphType` | `GlyphType` | `Standard`, `Fallback`, `ColrLayer` or `Hyphen`. |
+| `GlyphType` | `GlyphType` | `Standard`, `Fallback`, `ColrLayer`, `Hyphen` or `ColrPaint`. |
 | `GlyphColor` | `GlyphColor?` | The color of a color layer, or `null`. |
 | `UnitsPerEm` | `ushort` | The units per em of the font. |
 | `ScaleFactor` | `Vector2` | The scale factor of the font, for each axis. |
