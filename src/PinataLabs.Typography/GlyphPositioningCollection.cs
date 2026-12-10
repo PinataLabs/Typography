@@ -249,6 +249,28 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
+    /// Gets, for each offset that has glyphs, how many other characters their glyph took in, as a ligature takes in the
+    /// characters after the first. Those characters have no glyph of their own, and so have the characters that a font
+    /// deletes. A character that is deleted is in no count, so the two can be told apart. A glyph that is split in several
+    /// keeps the count of the glyph it came from, so the offset takes the greatest of them and not the sum.
+    /// </summary>
+    /// <returns>The count for each offset that takes in other characters.</returns>
+    public Dictionary<int, int> GetAbsorbedCodePointCounts()
+    {
+        Dictionary<int, int> counts = [];
+        foreach (GlyphPositioningData glyph in this.glyphs)
+        {
+            int absorbed = glyph.Data.CodePointCount - 1;
+            if (absorbed > 0 && (!counts.TryGetValue(glyph.Offset, out int known) || absorbed > known))
+            {
+                counts[glyph.Offset] = absorbed;
+            }
+        }
+
+        return counts;
+    }
+
+    /// <summary>
     /// Gets the <see cref="GlyphShapingData.SourceOffset"/> of each character that needs a fallback font: one that no
     /// font so far has a glyph for, other than a default-ignorable or a control character, and each default-ignorable
     /// character of the grapheme cluster of one.

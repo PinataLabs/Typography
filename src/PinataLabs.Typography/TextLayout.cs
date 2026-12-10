@@ -258,19 +258,10 @@ internal static class TextLayout
         Vector2 boxLocation = origin / options.Dpi;
         Vector2 penLocation = boxLocation;
 
-        // If a wrapping length is specified that should be used to determine the
-        // box size to align text within. Only left-to-right text aligned to Start can skip it;
-        // for a right-to-left line, Start is the far edge of the box.
-        bool isLeftToRightStart = options.TextAlignment == TextAlignment.Start
-            && textBox.TextLines.All(line => line.Direction == TextDirection.LeftToRight);
-        float maxScaledAdvance = textBox.ScaledMaxAdvance();
-        if (!isLeftToRightStart && options.WrappingLength > 0)
-        {
-            maxScaledAdvance = Math.Max(options.WrappingLength / options.Dpi, maxScaledAdvance);
-        }
+        float maxScaledAdvance = GetMaxScaledAdvance(textBox, options);
 
         // A layout mode that stacks its lines from the bottom up, or from right to left, places the last line first.
-        bool isReversed = layoutMode is not (LayoutMode.HorizontalTopBottom or LayoutMode.VerticalLeftRight or LayoutMode.VerticalMixedLeftRight);
+        bool isReversed = IsReversed(layoutMode);
         int count = textBox.TextLines.Count;
         for (int index = 0; index < count; index++)
         {
@@ -297,6 +288,59 @@ internal static class TextLayout
         }
 
         return glyphs;
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the layout mode stacks its lines from the bottom up, or from right to left, so that
+    /// each line is placed before the one before it in the text.
+    /// </summary>
+    /// <param name="layoutMode">The layout mode.</param>
+    /// <returns><see langword="true"/> if the lines are stacked in reverse; otherwise, <see langword="false"/>.</returns>
+    public static bool IsReversed(LayoutMode layoutMode)
+        => layoutMode is not (LayoutMode.HorizontalTopBottom or LayoutMode.VerticalLeftRight or LayoutMode.VerticalMixedLeftRight);
+
+    /// <summary>
+    /// Gets the length along the line of the box that the lines are aligned within.
+    /// </summary>
+    /// <param name="textBox">The lines of the text.</param>
+    /// <param name="options">The text options.</param>
+    /// <returns>The length, in the units of the layout, which are not yet pixels.</returns>
+    public static float GetMaxScaledAdvance(TextBox textBox, TextOptions options)
+    {
+        // If a wrapping length is specified that should be used to determine the
+        // box size to align text within. Only left-to-right text aligned to Start can skip it;
+        // for a right-to-left line, Start is the far edge of the box.
+        bool isLeftToRightStart = options.TextAlignment == TextAlignment.Start
+            && textBox.TextLines.All(line => line.Direction == TextDirection.LeftToRight);
+        float maxScaledAdvance = textBox.ScaledMaxAdvance();
+        if (!isLeftToRightStart && options.WrappingLength > 0)
+        {
+            maxScaledAdvance = Math.Max(options.WrappingLength / options.Dpi, maxScaledAdvance);
+        }
+
+        return maxScaledAdvance;
+    }
+
+    /// <summary>
+    /// Gets how far along the line a line of the given direction and advance sits from the start of its box, as
+    /// <see cref="TextOptions.TextAlignment"/> puts it.
+    /// </summary>
+    /// <param name="options">The text options.</param>
+    /// <param name="direction">The direction of the line.</param>
+    /// <param name="maxScaledAdvance">The length of the box, as <see cref="GetMaxScaledAdvance"/> gives it.</param>
+    /// <param name="lineAdvance">The advance of the line.</param>
+    /// <returns>The offset, in the units of the box.</returns>
+    public static float GetAlignmentOffset(TextOptions options, TextDirection direction, float maxScaledAdvance, float lineAdvance)
+    {
+        TextAlignment alignment = options.TextAlignment;
+        if (alignment == TextAlignment.Center)
+        {
+            return (maxScaledAdvance * .5F) - (lineAdvance * .5F);
+        }
+
+        // Start is at the near end of a left-to-right line, and at the far end of a right-to-left line.
+        bool isAtFarEnd = direction == TextDirection.LeftToRight ? alignment == TextAlignment.End : alignment == TextAlignment.Start;
+        return isAtFarEnd ? maxScaledAdvance - lineAdvance : 0;
     }
 
     private static IEnumerable<GlyphLayout> LayoutLineHorizontal(
@@ -355,30 +399,7 @@ internal static class TextLayout
         }
 
         // Set the alignment of lines within the text.
-        if (textLine.Direction == TextDirection.LeftToRight)
-        {
-            switch (options.TextAlignment)
-            {
-                case TextAlignment.End:
-                    offsetX += maxScaledAdvance - textLine.ScaledLineAdvance;
-                    break;
-                case TextAlignment.Center:
-                    offsetX += (maxScaledAdvance * .5F) - (textLine.ScaledLineAdvance * .5F);
-                    break;
-            }
-        }
-        else
-        {
-            switch (options.TextAlignment)
-            {
-                case TextAlignment.Start:
-                    offsetX += maxScaledAdvance - textLine.ScaledLineAdvance;
-                    break;
-                case TextAlignment.Center:
-                    offsetX += (maxScaledAdvance * .5F) - (textLine.ScaledLineAdvance * .5F);
-                    break;
-            }
-        }
+        offsetX += GetAlignmentOffset(options, textLine.Direction, maxScaledAdvance, textLine.ScaledLineAdvance);
 
         penLocation.X += offsetX;
 
@@ -418,7 +439,8 @@ internal static class TextLayout
                     GlyphLayoutMode.Horizontal,
                     i == 0,
                     data.GraphemeIndex,
-                    data.MetricClusters[m]));
+                    data.MetricClusters[m],
+                    data.BidiLevel));
             }
 
             boxLocation.X += data.ScaledAdvance;
@@ -471,30 +493,7 @@ internal static class TextLayout
         }
 
         // Set the alignment of lines within the text.
-        if (textLine.Direction == TextDirection.LeftToRight)
-        {
-            switch (options.TextAlignment)
-            {
-                case TextAlignment.End:
-                    offsetY += maxScaledAdvance - textLine.ScaledLineAdvance;
-                    break;
-                case TextAlignment.Center:
-                    offsetY += (maxScaledAdvance * .5F) - (textLine.ScaledLineAdvance * .5F);
-                    break;
-            }
-        }
-        else
-        {
-            switch (options.TextAlignment)
-            {
-                case TextAlignment.Start:
-                    offsetY += maxScaledAdvance - textLine.ScaledLineAdvance;
-                    break;
-                case TextAlignment.Center:
-                    offsetY += (maxScaledAdvance * .5F) - (textLine.ScaledLineAdvance * .5F);
-                    break;
-            }
-        }
+        offsetY += GetAlignmentOffset(options, textLine.Direction, maxScaledAdvance, textLine.ScaledLineAdvance);
 
         penLocation.Y += offsetY;
 
@@ -557,7 +556,8 @@ internal static class TextLayout
                     GlyphLayoutMode.Vertical,
                     i == 0,
                     data.GraphemeIndex,
-                    data.MetricClusters[m]));
+                    data.MetricClusters[m],
+                    data.BidiLevel));
             }
 
             penLocation.Y += data.ScaledAdvance;
@@ -609,30 +609,7 @@ internal static class TextLayout
         }
 
         // Set the alignment of lines within the text.
-        if (textLine.Direction == TextDirection.LeftToRight)
-        {
-            switch (options.TextAlignment)
-            {
-                case TextAlignment.End:
-                    offsetY += maxScaledAdvance - textLine.ScaledLineAdvance;
-                    break;
-                case TextAlignment.Center:
-                    offsetY += (maxScaledAdvance * .5F) - (textLine.ScaledLineAdvance * .5F);
-                    break;
-            }
-        }
-        else
-        {
-            switch (options.TextAlignment)
-            {
-                case TextAlignment.Start:
-                    offsetY += maxScaledAdvance - textLine.ScaledLineAdvance;
-                    break;
-                case TextAlignment.Center:
-                    offsetY += (maxScaledAdvance * .5F) - (textLine.ScaledLineAdvance * .5F);
-                    break;
-            }
-        }
+        offsetY += GetAlignmentOffset(options, textLine.Direction, maxScaledAdvance, textLine.ScaledLineAdvance);
 
         penLocation.Y += offsetY;
 
@@ -708,7 +685,8 @@ internal static class TextLayout
                         GlyphLayoutMode.VerticalRotated,
                         i == 0,
                         data.GraphemeIndex,
-                        data.MetricClusters[m]));
+                        data.MetricClusters[m],
+                        data.BidiLevel));
                 }
             }
             else
@@ -727,7 +705,8 @@ internal static class TextLayout
                         GlyphLayoutMode.Vertical,
                         i == 0,
                         data.GraphemeIndex,
-                        data.MetricClusters[m]));
+                        data.MetricClusters[m],
+                        data.BidiLevel));
                 }
             }
 
@@ -827,20 +806,43 @@ internal static class TextLayout
 
         // Enumerate through each grapheme in the text.
         var graphemeEnumerator = new SpanGraphemeEnumerator(text);
+        HashSet<int> ligatureComponents = [];
+        Dictionary<int, int> absorbedCodePoints = positionings.GetAbsorbedCodePointCounts();
+
+        // The characters that the glyphs before the codepoint took in, which have no glyph of their own, and are not yet
+        // met.
+        int absorbing = 0;
         for (graphemeIndex = 0; graphemeEnumerator.MoveNext(); graphemeIndex++)
         {
             // Now enumerate through each codepoint in the grapheme. A line breaks only at the first codepoint of the
             // grapheme that is laid out, and the codepoints skipped before it do not count.
             bool isGraphemeStart = true;
+            bool hasGlyph = false;
+            bool isAbsorbed = false;
+            bool startsAbsorbed = false;
+            bool isFirstCodePoint = true;
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
+                bool isGraphemeFirst = isFirstCodePoint;
+                isFirstCodePoint = false;
                 if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<int> clusters, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
                 {
-                    // Codepoint was skipped during original enumeration.
+                    // Codepoint was skipped during original enumeration. It is in the glyph of an earlier one when a
+                    // ligature took it in, and the font deleted it when no glyph did.
+                    if (absorbing > 0)
+                    {
+                        absorbing--;
+                        isAbsorbed = true;
+                        startsAbsorbed |= isGraphemeFirst;
+                    }
+
                     codePointIndex++;
                     continue;
                 }
+
+                hasGlyph = true;
+                absorbing += absorbedCodePoints.GetValueOrDefault(codePointIndex);
 
                 // The glyphs at an offset can have different clusters. A decomposed glyph keeps its own on its own entry,
                 // and the entry of the others has the cluster that its last glyph has.
@@ -1173,6 +1175,14 @@ internal static class TextLayout
 
                 codePointIndex++;
             }
+
+            // A grapheme is in the glyph of an earlier one when a ligature of the font took in its first character, though a
+            // mark on it can have a glyph of its own, or when it has no glyph and the ligature took in the rest. One that the
+            // font deletes, or that is default-ignorable, is in no glyph and takes no room.
+            if (startsAbsorbed || (!hasGlyph && isAbsorbed))
+            {
+                ligatureComponents.Add(graphemeIndex);
+            }
         }
 
         // Add the final line.
@@ -1197,7 +1207,7 @@ internal static class TextLayout
             }
         }
 
-        return new TextBox(options, textLines);
+        return new TextBox(options, textLines, ligatureComponents);
 
         // Ends the line. The next line starts with the split, the glyphs that the line gave up, or is empty when the split
         // is the line itself. The line breaks before the first glyph of the split, or else before the position.
@@ -1291,9 +1301,10 @@ internal static class TextLayout
 
     internal sealed class TextBox
     {
-        public TextBox(TextOptions options, IReadOnlyList<TextLine> textLines)
+        public TextBox(TextOptions options, IReadOnlyList<TextLine> textLines, HashSet<int> ligatureComponents)
         {
             this.TextLines = textLines;
+            this.LigatureComponents = ligatureComponents;
             for (int i = 0; i < this.TextLines.Count - 1; i++)
             {
                 this.TextLines[i].Justify(options);
@@ -1301,6 +1312,13 @@ internal static class TextLayout
         }
 
         public IReadOnlyList<TextLine> TextLines { get; }
+
+        /// <summary>
+        /// Gets the indices of the graphemes that a ligature of the font took into the glyph of the grapheme before them,
+        /// so that they have no glyph of their own, or only the glyph of a mark. A character that the font deletes is not
+        /// in a ligature, and its grapheme is not in this set.
+        /// </summary>
+        public HashSet<int> LigatureComponents { get; }
 
         /// <summary>
         /// Gets the advance of the longest line, or 0 when no codepoint of the text has a glyph to lay out.
@@ -1713,6 +1731,14 @@ internal static class TextLayout
                 }
             }
 
+            // Keep the level that orders each glyph, for the caret of its grapheme.
+            for (int i = 0; i < this.data.Count; i++)
+            {
+                GlyphLayoutData g = this.data[i];
+                g.BidiLevel = LevelOf(g);
+                this.data[i] = g;
+            }
+
             // Build up the collection of ordered runs.
             OrderedBidiRun orderedRun = new(LevelOf(this.data[0]));
             OrderedBidiRun? current = orderedRun;
@@ -1920,6 +1946,12 @@ internal static class TextLayout
             public int Cluster { get; }
 
             public bool JoinsNext { get; }
+
+            /// <summary>
+            /// Gets or sets the level that orders the glyph visually. It is 0 until <see cref="TextLine.OrderVisually"/> sets it, and
+            /// an odd level means that the glyph is drawn in the reverse of the order of the text.
+            /// </summary>
+            public int BidiLevel { get; set; }
 
             public readonly bool IsNewLine => CodePoint.IsNewLine(this.CodePoint);
 
