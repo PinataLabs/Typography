@@ -148,6 +148,21 @@ public class ColrPaintBoundsTests
     }
 
     [Test]
+    [MethodDataSource(nameof(Glyphs))]
+    public async Task AnInstanceAtTheDefaultCoordinatesHasTheBoundsOfTheFace(string glyphId)
+    {
+        StreamFontMetrics face = StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf"));
+        Font font = new FontCollection().Add(TestFonts.GetPath("ColrPaint.ttf")).CreateFont(100, FontStyle.Regular, [new FontVariation(Tag.Parse("VARA"), 0), new FontVariation(Tag.Parse("VARB"), 0)]);
+        FontMetrics atDefault = font.FontMetrics;
+
+        bool faceFound = face.TryGetColrPaintBounds(ushort.Parse(glyphId), out Bounds expected);
+        bool found = atDefault.TryGetColrPaintBounds(ushort.Parse(glyphId), out Bounds actual);
+
+        await Assert.That(found).IsEqualTo(faceFound);
+        await AssertBounds(actual, expected.Min.X, expected.Min.Y, expected.Max.X, expected.Max.Y);
+    }
+
+    [Test]
     public async Task AClipOfAGlyphWithoutAnOutlineDrawsNothingAndDoesNotTakeTheBoxOfNotdef()
     {
         StreamFontMetrics font = StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf"));

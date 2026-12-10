@@ -120,7 +120,7 @@ Two kinds of glyph differ from this order:
 | `PopClip` | Restore the clip that was current before the last `EndClipPath`. |
 | `FillSolid` | Fill the current clip with one color. |
 | `FillLinearGradient` | Fill the current clip with a gradient from `p0` to `p1`. The color lines are at right angles to the line between the two points. |
-| `FillRadialGradient` | Fill the current clip with a gradient between the circle at `c0` with radius `r0` and the circle at `c1` with radius `r1`. |
+| `FillRadialGradient` | Fill the current clip with a gradient between the circle at `c0` with radius `r0` and the circle at `c1` with radius `r1`. A variable font instance can give a negative radius, which is passed on as it is, as HarfBuzz does. |
 | `FillSweepGradient` | Fill the current clip with a gradient that sweeps around `center`, from `startAngle` to `endAngle`, in degrees counter-clockwise. |
 | `PushGroup` | Start an empty, transparent group. Draw the calls that follow into it. |
 | `PopGroup` | End the last open group, and composite it onto what lies below it with `mode`. |

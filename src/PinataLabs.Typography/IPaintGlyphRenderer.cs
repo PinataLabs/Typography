@@ -66,6 +66,10 @@ public interface IPaintGlyphRenderer : IGlyphRenderer
     /// <summary>
     /// Fills the current clip with a radial gradient between two circles.
     /// </summary>
+    /// <remarks>
+    /// The radii are not clamped. The deltas of a variable font instance can make a radius negative, and the library passes
+    /// it on as HarfBuzz does, so a renderer that cannot take a negative radius must clamp it to 0 or skip the fill.
+    /// </remarks>
     /// <param name="c0">The center of the circle of the first stop, in paint space.</param>
     /// <param name="r0">The radius of the circle of the first stop.</param>
     /// <param name="c1">The center of the circle of the last stop, in paint space.</param>

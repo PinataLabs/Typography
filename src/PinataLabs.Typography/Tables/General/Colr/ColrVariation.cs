@@ -27,6 +27,7 @@ internal readonly struct ColrVariation
 
     private readonly ItemVariationScalars scalars;
     private readonly DeltaSetIndexMap? map;
+    private readonly bool hasDeltas;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ColrVariation"/> struct.
@@ -43,18 +44,16 @@ internal readonly struct ColrVariation
         {
             if (scalar != 0)
             {
-                this.IsEmpty = false;
+                this.hasDeltas = true;
                 return;
             }
         }
-
-        this.IsEmpty = true;
     }
 
     /// <summary>
     /// Gets a value indicating whether every delta is 0, so that a reader can skip the lookups.
     /// </summary>
-    public bool IsEmpty { get; }
+    public bool IsEmpty => !this.hasDeltas;
 
     /// <summary>
     /// Gets the delta of a field.

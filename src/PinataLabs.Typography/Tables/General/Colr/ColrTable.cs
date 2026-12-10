@@ -18,8 +18,8 @@ namespace PinataLabs.Typography.Tables.General.Colr;
 /// version 1 header that is truncated makes the table ignore the version 1 data and keep the version 0 records. A list that
 /// does not fit in the table is a list that the table lacks, and the other lists stay. The <c>ItemVariationStore</c> and the
 /// <c>DeltaSetIndexMap</c> give the deltas of the <c>Var</c> paints and of the clip boxes of format 2. A store that is
-/// missing or malformed leaves the table with no deltas, so that its paints are those of the default instance, and so does a
-/// map that is malformed, as the indexes that the paints hold mean nothing without it.
+/// missing or malformed leaves the table with no deltas, so that its paints are those of the default instance. A map that is
+/// malformed is dropped alone, as HarfBuzz neuters the offset, and the indexes of the paints then go to the store directly.
 /// </remarks>
 internal sealed class ColrTable : Table
 {
@@ -319,7 +319,9 @@ internal sealed class ColrTable : Table
             yMax = MathF.Ceiling(yMax + variation.GetDelta(varIndexBase, 3));
         }
 
-        box = new ColrClipBox(xMin, yMin, xMax, yMax);
+        // HarfBuzz 15.0.0 pushes a clip rectangle whose minimum is past its maximum as an empty clip, which paints nothing, and
+        // its extents keep the negative size. A box has no inverted form here, so the box of no area stands for it.
+        box = xMin > xMax || yMin > yMax ? default : new ColrClipBox(xMin, yMin, xMax, yMax);
         return true;
     }
 
@@ -414,8 +416,8 @@ internal sealed class ColrTable : Table
             hasVariations);
     }
 
-    // The map is optional, and the store is what gives the deltas. A store or a map that is malformed leaves no deltas. A map of
-    // no entries is no map, as it is in HVAR.
+    // The map is optional, and the store is what gives the deltas. A store that is malformed leaves no deltas, and a map that is
+    // malformed or has no entries is no map, as it is in HVAR.
     private static bool TryReadVariations(ReadOnlyMemory<byte> data, out ItemVariationStore store, out DeltaSetIndexMap? map)
     {
         store = default;
@@ -433,12 +435,13 @@ internal sealed class ColrTable : Table
             return true;
         }
 
-        if (mapOffset > int.MaxValue || !DeltaSetIndexMap.TryRead(data, (int)mapOffset, out DeltaSetIndexMap read))
+        // HarfBuzz sanitizes an offset on its own and neuters the one that fails, so a malformed map is no map and the index of a
+        // paint is the index into the store, while the store stays.
+        if (mapOffset <= int.MaxValue && DeltaSetIndexMap.TryRead(data, (int)mapOffset, out DeltaSetIndexMap read) && read.Count != 0)
         {
-            return false;
+            map = read;
         }
 
-        map = read.Count == 0 ? null : read;
         return true;
     }
 

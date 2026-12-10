@@ -976,7 +976,7 @@ internal partial class StreamFontMetrics : FontMetrics
             : glyphId < this.compactFontTables!.Cff.GlyphCount ? this.compactFontTables.Cff.GetGlyph(glyphId).GetBounds() : Bounds.Empty;
 
         // Deltas move the points of a glyph and cannot give an outline to one that has none.
-        return this.IsDefaultInstance || header.Equals(Bounds.Empty) ? header : this.GetPaintOutline(glyphId)?.Bounds ?? header;
+        return this.coordinates.IsDefault || header.Equals(Bounds.Empty) ? header : this.GetPaintOutline(glyphId)?.Bounds ?? header;
     }
 
     private bool TryGetColoredMetrics(

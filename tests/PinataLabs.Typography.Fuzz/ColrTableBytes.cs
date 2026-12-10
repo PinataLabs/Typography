@@ -326,10 +326,23 @@ internal sealed class ColrTableBytes
     /// <param name="points">The three points as x0, y0, x1, y1, x2, y2, and then the variation index base of the paint.</param>
     /// <returns>The position of the paint.</returns>
     public int AddVarLinearGradient(byte extend, (double Offset, ushort PaletteIndex, uint VarIndexBase)[] stops, params int[] points)
+        => this.AddVarGradient(5, extend, stops, points);
+
+    /// <summary>
+    /// Adds a PaintVarRadialGradient and its VarColorLine, which follows it. Each stop has full alpha.
+    /// </summary>
+    /// <param name="extend">The extend mode.</param>
+    /// <param name="stops">The offset of each stop in the F2Dot14 range, its palette index and its variation index base.</param>
+    /// <param name="fields">The fields as x0, y0, r0, x1, y1, r1, and then the variation index base of the paint.</param>
+    /// <returns>The position of the paint.</returns>
+    public int AddVarRadialGradient(byte extend, (double Offset, ushort PaletteIndex, uint VarIndexBase)[] stops, params int[] fields)
+        => this.AddVarGradient(7, extend, stops, fields);
+
+    private int AddVarGradient(byte format, byte extend, (double Offset, ushort PaletteIndex, uint VarIndexBase)[] stops, int[] points)
     {
         int position = this.Reserve(20);
         int colorLine = this.Reserve(3 + (10 * stops.Length));
-        List<byte> bytes = [5];
+        List<byte> bytes = [format];
         Offset24(bytes, colorLine - position);
         foreach (int point in points.Take(6))
         {

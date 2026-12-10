@@ -544,12 +544,14 @@ internal static class ColrPaintTraversal
             if (lengthSquared < 1e-6)
             {
                 direction = new Vector2((float)d01x, (float)d01y);
-                return d01x != 0 || d01y != 0;
+                return (d01x * d01x) + (d01y * d01y) >= 1e-6;
             }
 
-            // Without deltas the coordinates are integers, so a cross product of zero is exact: p1 lies on the line to p2.
+            // The direction is the part of p1 that is perpendicular to p0 to p2, and its length squared is cross^2 / lengthSquared.
+            // Deltas make the coordinates fractions, so p1 almost on the line gives a tiny direction and not an exact zero. It has
+            // none below the 1e-6 that HarfBuzz sets for the length squared of p0 to p2.
             double cross = (d02x * d01y) - (d02y * d01x);
-            if (cross == 0)
+            if ((cross * cross) < 1e-6 * lengthSquared)
             {
                 return false;
             }
