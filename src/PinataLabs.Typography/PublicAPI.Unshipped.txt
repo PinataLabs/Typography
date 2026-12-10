@@ -100,6 +100,7 @@ PinataLabs.Typography.CaretPosition.IsRightToLeft.get -> bool
 PinataLabs.Typography.CaretPosition.LineIndex.get -> int
 PinataLabs.Typography.CaretPosition.Start.get -> System.Numerics.Vector2
 PinataLabs.Typography.LaidOutText.GetCaretPosition(int stringIndex, bool trailing) -> PinataLabs.Typography.CaretPosition
+PinataLabs.Typography.LaidOutText.GetSelectionRectangles(int stringIndex, int length) -> PinataLabs.Typography.FontRectangle[]!
 override PinataLabs.Typography.CaretPosition.Equals(object? obj) -> bool
 override PinataLabs.Typography.CaretPosition.GetHashCode() -> int
 override PinataLabs.Typography.CaretPosition.ToString() -> string!

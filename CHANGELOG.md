@@ -135,6 +135,16 @@ Unicode conformance suites to that version.
   after the break, where an editor types, at the start edge of its paragraph and with a `LineIndex` equal to the length
   of `Lines`. A character that the font deletes has no width and sits at the edge of the grapheme before it, and the
   hyphen that a break adds is no part of the letter before it (#299, part C of #262; ADR 0003).
+- **`LaidOutText.GetSelectionRectangles`.** `GetSelectionRectangles(stringIndex, length)` gives the rectangles that
+  highlight a range of the text, as DirectWrite's `HitTestTextRange` does. Each rectangle spans the line box across a
+  horizontal line, and the column across a vertical one, and covers the selected graphemes along the line. The selection
+  splits at line breaks, and wherever the selected text is not contiguous on the screen, so a range that runs from Latin
+  into a Hebrew word gives two rectangles on one line, and the letters between them are not highlighted. A grapheme inside
+  a ligature takes its edges from the caret positions, so a range that covers half of a ligature covers half of its glyph.
+  Each end of the range moves out to the boundary of its grapheme, so a grapheme that the range touches is selected
+  whole. A line break has no width and adds no rectangle. A `length` of 0 gives an empty array, and a range outside the
+  text throws `ArgumentOutOfRangeException`. The rectangles come back in the order of the first character that each
+  covers (#301, part E of #262; ADR 0003).
 
 ### Changed
 

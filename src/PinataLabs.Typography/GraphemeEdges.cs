@@ -13,8 +13,13 @@ namespace PinataLabs.Typography;
 internal sealed class GraphemeEdges
 {
     private readonly Edge[] edges;
+    private readonly Dictionary<int, (float Low, float High)> hyphens;
 
-    private GraphemeEdges(Edge[] edges) => this.edges = edges;
+    private GraphemeEdges(Edge[] edges, Dictionary<int, (float Low, float High)> hyphens)
+    {
+        this.edges = edges;
+        this.hyphens = hyphens;
+    }
 
     /// <summary>
     /// Gets the edges of a grapheme, in the order of its position in the text.
@@ -22,6 +27,20 @@ internal sealed class GraphemeEdges
     /// <param name="graphemeIndex">The index of the grapheme in the text.</param>
     /// <returns>The edges.</returns>
     public Edge this[int graphemeIndex] => this.edges[graphemeIndex];
+
+    /// <summary>
+    /// Gets the extent along the line of the hyphen that a break adds after a grapheme, which is no part of the grapheme.
+    /// </summary>
+    /// <param name="graphemeIndex">The index of the grapheme that the hyphen follows.</param>
+    /// <param name="low">The low end of the hyphen along the line.</param>
+    /// <param name="high">The high end of the hyphen along the line.</param>
+    /// <returns>Whether a break adds a hyphen after the grapheme.</returns>
+    public bool TryGetHyphen(int graphemeIndex, out float low, out float high)
+    {
+        bool found = this.hyphens.TryGetValue(graphemeIndex, out (float Low, float High) extent);
+        (low, high) = extent;
+        return found;
+    }
 
     /// <summary>
     /// Finds the edges of each grapheme of the text.
@@ -59,16 +78,20 @@ internal sealed class GraphemeEdges
         int[] firstGlyph = new int[graphemeCount];
         int[] lastGlyph = new int[graphemeCount];
         Array.Fill(firstGlyph, -1);
+        Dictionary<int, (float Low, float High)> hyphens = [];
         for (int i = 0; i < glyphs.Count; i++)
         {
             GlyphLayout glyph = glyphs[i];
             int g = glyph.GraphemeIndex;
+            (float start, float end) = GetExtent(glyph, isVertical, dpi, origin);
             if (hasText[g] && IsHyphenGlyph(glyph))
             {
+                hyphens[g] = hyphens.TryGetValue(g, out (float Low, float High) known)
+                    ? (Math.Min(known.Low, start), Math.Max(known.High, end))
+                    : (start, end);
                 continue;
             }
 
-            (float start, float end) = GetExtent(glyph, isVertical, dpi, origin);
             if (firstGlyph[g] < 0)
             {
                 firstGlyph[g] = i;
@@ -159,7 +182,7 @@ internal sealed class GraphemeEdges
             }
         }
 
-        return new GraphemeEdges(edges);
+        return new GraphemeEdges(edges, hyphens);
     }
 
     // The glyph of a hyphen that a break adds. The hyphen of a soft hyphen of the text is the same type of glyph, which the
