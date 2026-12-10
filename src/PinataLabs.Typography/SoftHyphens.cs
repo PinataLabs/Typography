@@ -11,13 +11,16 @@ using static PinataLabs.Typography.TextLayout;
 namespace PinataLabs.Typography;
 
 /// <summary>
-/// The soft hyphens (U+00AD) of a text, and the hyphens that <see cref="Hyphens.Manual"/> draws at the end of the lines
-/// that break after them, as CSS Text 3 <c>hyphens: manual</c> does.
+/// The soft hyphens (U+00AD) of a text, the places in its words that <see cref="Hyphens.Auto"/> adds, and the hyphens
+/// that <see cref="Hyphens.Manual"/> and <see cref="Hyphens.Auto"/> draw at the end of the lines that break there, as
+/// CSS Text 3 <c>hyphens: manual</c> and <c>hyphens: auto</c> do.
 /// <para>
-/// The hyphen is a glyph of the font of the word before the soft hyphen: U+2010, or U+002D when the font lacks U+2010.
+/// The hyphen is a glyph of the font of the word before the break: U+2010, or U+002D when the font lacks U+2010.
 /// It is shaped alone, as a browser shapes it, with the script, direction, features, language and text attributes of
-/// that word, so a right-to-left word and vertical text take their own glyph and position. It takes the place of the
-/// soft hyphen in the line, with its offset, grapheme and cluster, so its text index is that of the soft hyphen.
+/// that word, so a right-to-left word and vertical text take their own glyph and position. After a soft hyphen it
+/// takes the place of the soft hyphen in the line, with its offset, grapheme and cluster, so its text index is that of
+/// the soft hyphen. At a break that <see cref="Hyphens.Auto"/> adds there is no soft hyphen, so its text index is that
+/// of the last letter of the word before it.
 /// </para>
 /// </summary>
 internal sealed class SoftHyphens
@@ -62,12 +65,21 @@ internal sealed class SoftHyphens
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="options">The options of the text.</param>
+    /// <param name="textRuns">The text runs of the text, as <see cref="TextLayout.BuildTextRuns"/> gives them.</param>
     /// <param name="fonts">The fonts that the glyphs of the text can come from.</param>
     /// <param name="levels">The bidi level of each code point of the text, before rule L1.</param>
+    /// <param name="positionings">The positioned glyphs of the text.</param>
     /// <returns>The places, or <see langword="null"/>.</returns>
-    public static SoftHyphens? Create(ReadOnlySpan<char> text, TextOptions options, IEnumerable<Font> fonts, sbyte[] levels)
+    public static SoftHyphens? Create(
+        ReadOnlySpan<char> text,
+        TextOptions options,
+        IReadOnlyList<TextRun> textRuns,
+        IEnumerable<Font> fonts,
+        sbyte[] levels,
+        GlyphPositioningCollection positionings)
     {
-        bool isAuto = options.Hyphens == Hyphens.Auto && options.HyphenationPatterns.Count > 0;
+        // Text that does not wrap has no line to end with a hyphen.
+        bool isAuto = options.Hyphens == Hyphens.Auto && options.HyphenationPatterns.Count > 0 && options.WrappingLength > 0;
         if (options.Hyphens is not (Hyphens.Manual or Hyphens.Auto) || (!isAuto && text.IndexOf((char)SoftHyphen) < 0))
         {
             return null;
@@ -100,7 +112,15 @@ internal sealed class SoftHyphens
             graphemeIndex++;
         }
 
-        List<int> autoBreaks = isAuto ? FindAutoBreaks(text, options, stringIndices, graphemeIndices) : [];
+        List<int> autoBreaks = isAuto ? FindAutoBreaks(text, options, textRuns, stringIndices, graphemeIndices) : [];
+        if (autoBreaks.Count > 0)
+        {
+            // A line breaks before a glyph, so a place where no glyph starts, inside a ligature, is no place to break. Nor
+            // is a place inside a cluster of the shaper, where the glyph joins the one before it.
+            HashSet<(int Offset, int Cluster)> clusterStarts = positionings.GetOffsetsAndClusters();
+            autoBreaks.RemoveAll(position => !clusterStarts.Contains((position, stringIndices[position])));
+        }
+
         foreach (int position in autoBreaks)
         {
             // The hyphen follows the last character of the word and has its text index.
@@ -156,7 +176,7 @@ internal sealed class SoftHyphens
 
     // The code point indices where a hyphen may follow the character before, by the patterns of the language of each
     // word, at grapheme boundaries. A word with a soft hyphen or a digit has none.
-    private static List<int> FindAutoBreaks(ReadOnlySpan<char> text, TextOptions options, List<int> stringIndices, List<int> graphemeIndices)
+    private static List<int> FindAutoBreaks(ReadOnlySpan<char> text, TextOptions options, IReadOnlyList<TextRun> textRuns, List<int> stringIndices, List<int> graphemeIndices)
     {
         List<int> breaks = [];
         WordBreakEnumerator words = new(text);
@@ -193,7 +213,7 @@ internal sealed class SoftHyphens
                 }
                 else if (!isLetter && partStart >= 0)
                 {
-                    AddPart(text, options, stringIndices, graphemeIndices, word.Start + partStart, i - partStart, breaks);
+                    AddPart(text, options, textRuns, stringIndices, graphemeIndices, word.Start + partStart, i - partStart, breaks);
                     partStart = -1;
                 }
 
@@ -217,16 +237,17 @@ internal sealed class SoftHyphens
             return false;
         }
 
-        static void AddPart(ReadOnlySpan<char> text, TextOptions options, List<int> stringIndices, List<int> graphemeIndices, int start, int length, List<int> breaks)
+        static void AddPart(ReadOnlySpan<char> text, TextOptions options, IReadOnlyList<TextRun> textRuns, List<int> stringIndices, List<int> graphemeIndices, int start, int length, List<int> breaks)
         {
-            // The language of the last text run of the word that sets one, else that of the options.
+            // The language of the text run of the word, as shaping takes it: the run that sets none has that of the options.
             int grapheme = graphemeIndices[stringIndices.BinarySearch(start)];
             Tag? language = options.Language;
-            foreach (TextRun run in options.TextRuns)
+            foreach (TextRun run in textRuns)
             {
-                if (run.Language is not null && run.Start <= grapheme && grapheme < run.End)
+                if (run.Start <= grapheme && grapheme < run.End)
                 {
-                    language = run.Language;
+                    language = run.Language ?? options.Language;
+                    break;
                 }
             }
 
@@ -278,8 +299,9 @@ internal sealed class SoftHyphens
     }
 
     /// <summary>
-    /// Ends each line that wraps after a soft hyphen with a hyphen, at the break that the line breaker fitted it at. A
-    /// line that a mandatory break or the end of the text ends takes none.
+    /// Ends each line that wraps after a soft hyphen, or at a place that <see cref="Hyphens.Auto"/> adds, with a hyphen,
+    /// at the break that the line breaker fitted it at. A line that a mandatory break or the end of the text ends takes
+    /// none.
     /// </summary>
     /// <param name="lines">The lines, each in logical order.</param>
     public void AddHyphens(List<TextLine> lines)
@@ -293,8 +315,9 @@ internal sealed class SoftHyphens
         }
     }
 
-    // The hyphen that a break at the position adds to the line, if the position is after a soft hyphen of the line and
-    // the font of its word has a hyphen.
+    // The hyphen that a break at the position adds to the line, if the position is after a soft hyphen of the line or at a
+    // place that Auto adds, and the font of its word has a hyphen. The hyphen has the text index of the soft hyphen, or
+    // of the last letter of the word where there is none.
     private bool TryGetHyphen(TextLine line, int position, [NotNullWhen(true)] out TextLine.GlyphLayoutData[]? hyphen)
     {
         hyphen = null;

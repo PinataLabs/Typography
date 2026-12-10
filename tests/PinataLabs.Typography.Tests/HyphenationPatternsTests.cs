@@ -128,6 +128,62 @@ public class HyphenationPatternsTests
     public async Task EmptyPatterns_AllowNoBreak()
         => await Assert.That(Hyphenate(Load(string.Empty), "hyphenation")).IsEqualTo("hyphenation");
 
+    // A letter with its marks counts once, and a mark is not matched or counted as a letter of its own.
+    [Test]
+    public async Task Hyphenate_CountsAMarkWithItsLetter()
+    {
+        // "1b" breaks before each b. Of "abé" a break leaves "bé", two letters, short of the three that RightMin keeps.
+        HyphenationPatterns patterns = Load("1b", 1, 3);
+
+        await Assert.That(patterns.Hyphenate("abe\u0301")).IsEmpty();
+        await Assert.That(patterns.Hyphenate("ab\u00E9")).IsEmpty();
+    }
+
+    [Test]
+    public async Task Hyphenate_GivesTheSameBreaksForDecomposedAndComposedText()
+    {
+        HyphenationPatterns patterns = Load("1b", 1, 3);
+
+        // The break before the b is at 2 in the composed word, and at 3 in the decomposed one, after the mark.
+        await Assert.That(patterns.Hyphenate("\u00E9ab\u00E9x")).IsEquivalentTo(new[] { 2 });
+        await Assert.That(patterns.Hyphenate("e\u0301abe\u0301x")).IsEquivalentTo(new[] { 3 });
+    }
+
+    [Test]
+    public async Task Hyphenate_MatchesPatternsOfComposedLettersInDecomposedText()
+    {
+        HyphenationPatterns patterns = Load("\u00E91b", 1, 1);
+
+        await Assert.That(patterns.Hyphenate("e\u0301b")).IsEquivalentTo(new[] { 2 });
+        await Assert.That(patterns.Hyphenate("\u00E9b")).IsEquivalentTo(new[] { 1 });
+    }
+
+    [Test]
+    public async Task Hyphenate_NeverBreaksBeforeAMark()
+    {
+        // No composed form of q with an acute exists, so the mark stays a code point of its own.
+        HyphenationPatterns patterns = Load("q1", 1, 1);
+
+        await Assert.That(patterns.Hyphenate("aq\u0301b")).IsEmpty();
+    }
+
+    [Test]
+    public async Task Load_ReadsAFileOfExceptionsAlone()
+    {
+        HyphenationPatterns patterns = Load("\\hyphenation{\npre-sent as-so-ciate\n}");
+
+        await Assert.That(Hyphenate(patterns, "present")).IsEqualTo("pre-sent");
+        await Assert.That(Hyphenate(patterns, "associate")).IsEqualTo("as-so-ciate");
+    }
+
+    [Test]
+    public async Task Exception_DropsAHyphenAtTheEdgesOfTheWord()
+    {
+        HyphenationPatterns patterns = Load("\\hyphenation{ -pre-sent- }");
+
+        await Assert.That(Hyphenate(patterns, "present")).IsEqualTo("pre-sent");
+    }
+
     private static HyphenationPatterns Load(string patterns, int leftMin = 2, int rightMin = 3)
         => HyphenationPatterns.Load(new StringReader(patterns), leftMin, rightMin);
 

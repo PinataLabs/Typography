@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography;
 
@@ -30,12 +31,12 @@ public sealed class HyphenationPatterns
     }
 
     /// <summary>
-    /// Gets the least number of characters of a word that stay before a hyphen.
+    /// Gets the least number of letters of a word that stay before a hyphen. A letter with its combining marks counts once.
     /// </summary>
     public int LeftMin { get; }
 
     /// <summary>
-    /// Gets the least number of characters of a word that stay after a hyphen.
+    /// Gets the least number of letters of a word that stay after a hyphen. A letter with its combining marks counts once.
     /// </summary>
     public int RightMin { get; }
 
@@ -44,13 +45,13 @@ public sealed class HyphenationPatterns
     /// <para>
     /// The reader holds the patterns of the <c>\patterns{...}</c> command, and the exceptions of the
     /// <c>\hyphenation{...}</c> command, whose words mark their hyphens with <c>-</c>. A <c>%</c> starts a comment that
-    /// ends with the line. A reader that holds no <c>\patterns</c> command is read as a list of patterns, separated by
+    /// ends with the line. A reader that holds neither command is read as a list of patterns, separated by
     /// white space. The files of the hyph-utf8 project are in this form.
     /// </para>
     /// </summary>
     /// <param name="reader">The reader of the pattern file.</param>
-    /// <param name="leftMin">The least number of characters of a word before a hyphen.</param>
-    /// <param name="rightMin">The least number of characters of a word after a hyphen.</param>
+    /// <param name="leftMin">The least number of letters of a word before a hyphen.</param>
+    /// <param name="rightMin">The least number of letters of a word after a hyphen.</param>
     /// <returns>The patterns.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="leftMin"/> or <paramref name="rightMin"/> is less than 1.</exception>
@@ -71,7 +72,7 @@ public sealed class HyphenationPatterns
 
         string text = content.ToString();
         HyphenationPatterns patterns = new(leftMin, rightMin);
-        if (!text.Contains("\\patterns", StringComparison.Ordinal))
+        if (!text.Contains("\\patterns", StringComparison.Ordinal) && !text.Contains("\\hyphenation", StringComparison.Ordinal))
         {
             foreach (string token in text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
             {
@@ -136,40 +137,57 @@ public sealed class HyphenationPatterns
     /// <summary>
     /// Finds where a word may break.
     /// </summary>
-    /// <param name="word">The word. The patterns are in lower case, so the letters are lowered first.</param>
+    /// <param name="word">
+    /// The word. The patterns are in lower case, so the letters are lowered first. A letter with its combining marks is
+    /// one letter, and a word of decomposed letters (NFD) breaks where the same word of composed letters (NFC) does.
+    /// </param>
     /// <returns>
     /// The indices in <paramref name="word"/>, in ascending order, where a hyphen may follow the character before the
-    /// index. The result leaves <see cref="LeftMin"/> characters before the first hyphen and <see cref="RightMin"/>
-    /// after the last, except in a word that the patterns list as an exception.
+    /// index, never between a letter and its marks. The result leaves <see cref="LeftMin"/> letters before the first
+    /// hyphen and <see cref="RightMin"/> after the last, except in a word that the patterns list as an exception.
     /// </returns>
     public int[] Hyphenate(ReadOnlySpan<char> word)
     {
-        // The code points of the word, and the index of each in the word.
+        // The word as the patterns see it: the code points of its grapheme clusters, each composed (NFC) and lowered,
+        // between the dots that mark the edges of a word. A break goes between grapheme clusters, so it is where a
+        // grapheme cluster starts: its index in the word, and the index in the letters of its first code point.
         List<int> letters = new(word.Length + 2) { '.' };
-        List<int> indices = new(word.Length + 2) { 0 };
-        string lowered = word.ToString().ToLowerInvariant();
-        for (int i = 0; i < lowered.Length;)
+        List<int> starts = new(word.Length + 1);
+        List<int> firstLetters = new(word.Length + 1);
+        StringBuilder composed = new(word.Length);
+        SpanGraphemeEnumerator graphemes = new(word);
+        int index = 0;
+        while (graphemes.MoveNext())
         {
-            int length = char.IsHighSurrogate(lowered[i]) && i + 1 < lowered.Length && char.IsLowSurrogate(lowered[i + 1]) ? 2 : 1;
-            letters.Add(length == 2 ? char.ConvertToUtf32(lowered, i) : lowered[i]);
-            indices.Add(i);
-            i += length;
+            ReadOnlySpan<char> grapheme = graphemes.Current;
+            starts.Add(index);
+            firstLetters.Add(letters.Count);
+            index += grapheme.Length;
+
+            string lowered = ComposeAndLower(grapheme.ToString());
+            composed.Append(lowered);
+            AddLetters(lowered, letters);
         }
 
-        int count = letters.Count - 1;
+        int count = starts.Count;
+        starts.Add(index);
+        firstLetters.Add(letters.Count);
         letters.Add('.');
-        indices.Add(lowered.Length);
 
-        if (this.exceptions.TryGetValue(lowered, out int[]? known))
+        if (this.exceptions.TryGetValue(composed.ToString(), out int[]? known))
         {
-            // The exception counts code points.
-            int[] result = new int[known.Length];
-            for (int i = 0; i < known.Length; i++)
+            // The exception counts code points, and a point is a break only where a grapheme cluster starts.
+            List<int> result = new(known.Length);
+            foreach (int point in known)
             {
-                result[i] = indices[known[i] + 1];
+                int grapheme = firstLetters.BinarySearch(point + 1);
+                if (grapheme > 0 && grapheme < count)
+                {
+                    result.Add(starts[grapheme]);
+                }
             }
 
-            return result;
+            return [.. result];
         }
 
         // The score between letters[j - 1] and letters[j].
@@ -197,17 +215,45 @@ public sealed class HyphenationPatterns
         List<int> points = [];
         for (int before = this.LeftMin; before <= count - this.RightMin; before++)
         {
-            if ((scores[before + 1] & 1) == 1)
+            if ((scores[firstLetters[before]] & 1) == 1)
             {
-                points.Add(indices[before + 1]);
+                points.Add(starts[before]);
             }
         }
 
         return [.. points];
     }
 
+    // The word in NFC, lowered. Text that is not valid UTF-16 stays as it is.
+    private static string ComposeAndLower(string text)
+    {
+        if (text.Length > 1 || (text.Length == 1 && text[0] >= 0x80))
+        {
+            try
+            {
+                text = text.Normalize(NormalizationForm.FormC);
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+
+        return text.ToLowerInvariant();
+    }
+
+    private static void AddLetters(string text, List<int> letters)
+    {
+        for (int i = 0; i < text.Length;)
+        {
+            int length = char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]) ? 2 : 1;
+            letters.Add(length == 2 ? char.ConvertToUtf32(text, i) : text[i]);
+            i += length;
+        }
+    }
+
     private void AddPattern(string token)
     {
+        token = ComposeAndLower(token);
         List<int> letters = [];
         List<int> values = [0];
         for (int i = 0; i < token.Length;)
@@ -247,24 +293,34 @@ public sealed class HyphenationPatterns
         this.maxPatternLength = Math.Max(this.maxPatternLength, letters.Count);
     }
 
-    // An exception is a word with a hyphen at each place where it may break, such as "as-so-ciate".
+    // An exception is a word with a hyphen at each place where it may break, such as "as-so-ciate". A hyphen at an edge
+    // of the word breaks nothing, so it is dropped.
     private void AddException(string token)
     {
         StringBuilder word = new();
         List<int> points = [];
         int count = 0;
-        for (int i = 0; i < token.Length; i++)
+        foreach (string part in token.Split('-'))
         {
-            if (token[i] == '-')
+            if (part.Length == 0)
             {
-                points.Add(count);
                 continue;
             }
 
-            word.Append(token[i]);
-            if (!char.IsLowSurrogate(token[i]))
+            string letters = ComposeAndLower(part);
+
+            if (count > 0)
             {
-                count++;
+                points.Add(count);
+            }
+
+            word.Append(letters);
+            foreach (char c in letters)
+            {
+                if (!char.IsLowSurrogate(c))
+                {
+                    count++;
+                }
             }
         }
 
@@ -274,7 +330,7 @@ public sealed class HyphenationPatterns
         }
 
         // The points are in code points, and Hyphenate maps them to indices.
-        this.exceptions[word.ToString().ToLowerInvariant()] = points.ToArray();
+        this.exceptions[word.ToString()] = points.ToArray();
     }
 
     private sealed class Node

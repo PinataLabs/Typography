@@ -29,6 +29,14 @@ public class AutoHyphensTests
 
     private static readonly Font DejaVu = Fonts.Add(TestFonts.Anchor2FontFile).CreateFont(24);
 
+    private static readonly Font OpenSans = Fonts.Add(TestFonts.OpenSansFile).CreateFont(24);
+
+    private static readonly Lazy<HyphenationPatterns> EnglishUs = new(() =>
+    {
+        using StreamReader reader = new(Path.Combine(AppContext.BaseDirectory, "HyphenationPatterns", "hyph-en-us.tex"));
+        return HyphenationPatterns.Load(reader);
+    });
+
     [Test]
     public async Task WordWithPatterns_BreaksWithAHyphenAndTheLineFits()
     {
@@ -218,6 +226,63 @@ public class AutoHyphensTests
         TextOptions auto = new(manual) { Hyphens = Hyphens.Auto };
 
         await Assert.That(Text(GetLines(text, auto))).IsEqualTo(Text(GetLines(text, manual)));
+    }
+
+    // The patterns of the language would break "office" between its two f, inside the ffi ligature of the font, where no
+    // glyph starts: the break is not taken.
+    [Test]
+    public async Task BreakInsideALigature_IsNotTaken()
+    {
+        TextOptions options = new(OpenSans)
+        {
+            Hyphens = Hyphens.Auto,
+            Language = English,
+            HyphenationPatterns = new Dictionary<Tag, HyphenationPatterns> { [English] = EnglishUs.Value },
+            WrappingLength = Width("of‐", OpenSans) + 1,
+        };
+
+        // The font ligates the f and the i, so the premise of the test holds.
+        await Assert.That(TextLayout.GenerateLayout("office".AsSpan(), new TextOptions(OpenSans)).Count).IsLessThan(6);
+
+        GlyphLayout[][] lines = GetLines("office", options);
+
+        await Assert.That(lines.Length).IsEqualTo(1);
+        await Assert.That(lines.SelectMany(x => x).Any(g => g.Glyph.GlyphMetrics.GlyphType == GlyphType.Hyphen)).IsFalse();
+    }
+
+    // The language of a word is that of the last text run that covers it, which takes the language of the options
+    // when it sets none, as shaping does.
+    [Test]
+    public async Task LaterTextRunWithoutALanguage_TakesTheLanguageOfTheOptions()
+    {
+        TextOptions options = Options(Width("hyphen‐", DejaVu) + 1);
+        options.Language = Turkish;
+        options.TextRuns =
+        [
+            new TextRun { Start = 0, End = 11, Language = English },
+            new TextRun { Start = 0, End = 11 },
+        ];
+
+        await Assert.That(Text(GetLines("hyphenation", options))).IsEqualTo("hyphenation");
+    }
+
+    [Test]
+    public async Task NullTextRuns_BreaksByTheLanguageOfTheOptions()
+    {
+        TextOptions options = Options(Width("hyphen‐", DejaVu) + 1);
+        options.TextRuns = null!;
+
+        await Assert.That(Text(GetLines("hyphenation", options))).IsEqualTo("hyphen‐|ation");
+    }
+
+    [Test]
+    public async Task ZeroWrappingLength_DrawsNoHyphen()
+    {
+        TextOptions options = Options(0);
+
+        IReadOnlyList<GlyphLayout> glyphs = TextLayout.GenerateLayout("hyphenation".AsSpan(), options);
+
+        await Assert.That(glyphs.Any(g => g.Glyph.GlyphMetrics.GlyphType == GlyphType.Hyphen)).IsFalse();
     }
 
     private static TextOptions Options(float wrappingLength) => new(DejaVu)

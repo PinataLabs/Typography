@@ -45,7 +45,10 @@ Unicode conformance suites to that version.
   places where a word may break, by Liang's algorithm. `TextOptions.HyphenationPatterns` maps the tag of an OpenType
   language system to its patterns, and the language of a word is that of its text run or else `TextOptions.Language`.
   Text with a language that has no patterns breaks at its soft hyphens only. A word with a soft hyphen breaks only at
-  its soft hyphens. No patterns ship with the package, because their licences differ (#255).
+  its soft hyphens. The hyphen of an `Auto` break has the text index of the last letter of the word before it, and
+  no break is taken inside a ligature or at no glyph. A letter with its combining marks counts once toward `LeftMin`
+  and `RightMin`, and a decomposed word breaks where the composed one does. No patterns ship with the package, because
+  their licences differ (#255).
 
 - **`GlyphBounds.StringIndex` and `GlyphBounds.GraphemeIndex`.** Each entry that `TryMeasureCharacterAdvances`,
   `TryMeasureCharacterSizes` and `TryMeasureCharacterBounds` give now says where its glyph is in the text, so a caller
