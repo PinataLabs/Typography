@@ -184,7 +184,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="isDecomposed">Whether the glyph is the result of a decomposition substitution.</param>
     /// <param name="isInUprightRun">Whether the glyph was shaped in a run of upright glyphs.</param>
     /// <param name="cluster">The <see cref="GlyphShapingData.Cluster"/> of the last glyph at the offset.</param>
-    /// <param name="joinsNext">Whether the last glyph at the offset joins the letter after it in a cursive script.</param>
+    /// <param name="joinsNext">Whether the last glyph at the offset that is not transparent joins the letter after it in a cursive script.</param>
     /// <param name="metrics">
     /// When this method returns, contains the glyph metrics associated with the specified offset,
     /// if the value is found; otherwise, the default value for the type of the metrics parameter.
@@ -210,7 +210,11 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 isDecomposed |= glyph.Data.IsDecomposed;
                 isInUprightRun |= glyph.Data.IsInUprightRun;
                 cluster = glyph.Data.Cluster;
-                joinsNext = glyph.Data.JoinsNext;
+                if (!ArabicShaper.IsTransparent(glyph.Data.CodePoint))
+                {
+                    joinsNext = glyph.Data.JoinsNext;
+                }
+
                 pointSize = glyph.PointSize;
                 match.AddRange(glyph.Metrics);
             }

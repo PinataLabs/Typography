@@ -1489,7 +1489,7 @@ internal static class TextLayout
 
         /// <summary>
         /// Gets a value indicating whether justification pads the glyph: whitespace before the end of the content of the
-        /// line, or with <see cref="TextJustification.InterCharacter"/> a glyph that may have a gap after it.
+        /// line, or with <see cref="TextJustification.InterCharacter"/> a glyph that may have a gap after it, but a ZWJ or ZWNJ.
         /// </summary>
         /// <param name="index">The index of the glyph, which is not the last glyph of the line.</param>
         /// <param name="contentEnd">The offset of the last codepoint of the line that is not whitespace.</param>
@@ -1503,7 +1503,8 @@ internal static class TextLayout
                 return glyph.Offset < contentEnd;
             }
 
-            return gaps?[index] == true;
+            // A ZWJ or ZWNJ has no ink, so padding it would show as an indent where it starts a line.
+            return gaps?[index] == true && !CodePoint.IsZeroWidthJoiner(glyph.CodePoint) && !CodePoint.IsZeroWidthNonJoiner(glyph.CodePoint);
         }
 
         /// <summary>
@@ -1513,8 +1514,9 @@ internal static class TextLayout
         /// <para>
         /// The glyphs of one grapheme cluster, or of one cluster of the shaper, which a ligature widens over the marks
         /// that it skips, are one unit. The letter of a unit is the last unit, in logical order, up to it that holds a
-        /// character that is not transparent, so a unit of marks alone takes the letter before it. Two units are joined
-        /// when the letter of the first joins the letter after it, and the second has that letter or the one after it.
+        /// character that is not transparent, so a unit of marks alone takes the letter before it. A unit joins the letter
+        /// after it when its last character in logical order that is not transparent does. Two units are joined when the
+        /// letter of the first joins the letter after it, and the second has that letter or the one after it.
         /// The glyphs are in visual order, so the first of two neighbours in logical order can be either.
         /// </para>
         /// </summary>
@@ -1535,8 +1537,11 @@ internal static class TextLayout
                     units.Add((false, false));
                 }
 
-                (bool hasLetter, bool joinsNext) = units[^1];
-                units[^1] = (hasLetter || !ArabicShaper.IsTransparent(glyph.CodePoint), joinsNext || glyph.JoinsNext);
+                if (!ArabicShaper.IsTransparent(glyph.CodePoint))
+                {
+                    units[^1] = (true, glyph.JoinsNext);
+                }
+
                 unitOf[logical[k]] = units.Count - 1;
             }
 

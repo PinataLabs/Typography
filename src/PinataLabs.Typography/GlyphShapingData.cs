@@ -230,9 +230,10 @@ internal class GlyphShapingData
     public int CursiveAttachment { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the letter of a cursive script joins the letter after it, as the joining
-    /// form that the shaper gives it says, unless the caller turned that form off. A ligature takes the value of its last
-    /// letter. A transparent character, such as a mark, joins nothing.
+    /// Gets or sets a value indicating whether the letter of a cursive script joins the next letter in the text. It does
+    /// when the joining forms that the shaper gives the two letters join each other, and the caller turned neither form
+    /// off. A font without a lookup for a form draws the letters apart, but they still count as joined. A ligature takes
+    /// the value of its last letter in the text. A transparent character, such as a mark, joins nothing.
     /// </summary>
     public bool JoinsNext { get; set; }
 

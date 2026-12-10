@@ -218,23 +218,65 @@ internal sealed class ArabicShaper : DefaultShaper
             }
         }
 
-        // The forms chosen before substitution say which letters join the letter after them, unless the caller turned
-        // the form off. Positioning sees the ligatures that substitution made, so it keeps what substitution recorded.
+        // Two letters next to each other join when the first, in the order of shaping, takes a form that joins the letter
+        // after it and the second takes a form that joins the letter before it, and the caller turned neither form off.
+        // The first of the two in the text records the join. A run shaped in reverse holds its letters in the reverse of
+        // their order in the text, so there it is the second. Positioning sees the ligatures that substitution made, so it
+        // keeps what substitution recorded. A font that has no lookup for a form draws the letters apart, but they still
+        // count as joined here.
         if (collection is GlyphSubstitutionCollection)
         {
-            bool initJoins = !LookupFeatures.IsDisabled(disabledFeatures, InitTag);
-            bool mediJoins = !LookupFeatures.IsDisabled(disabledFeatures, MediTag);
-            for (int i = 0; i < actions.Length; i++)
+            bool reversed = count > 0 && collection[index].IsShapedInReverse;
+            int previous = -1;
+            for (int i = 0; i < count; i++)
             {
-                collection[i + index].JoinsNext = actions[i] switch
+                GlyphShapingData data = collection[i + index];
+                data.JoinsNext = false;
+                if (IsTransparent(data.CodePoint))
                 {
-                    Init => initJoins,
-                    Medi => mediJoins,
-                    _ => false,
-                };
+                    continue;
+                }
+
+                if (previous != -1 && JoinsFollowing(actions[previous], disabledFeatures) && JoinsPreceding(actions[i], disabledFeatures))
+                {
+                    collection[(reversed ? i : previous) + index].JoinsNext = true;
+                }
+
+                previous = i;
             }
         }
     }
+
+    /// <summary>
+    /// Gets a value indicating whether a joining form joins the letter after it, in the order of shaping.
+    /// </summary>
+    /// <param name="action">The joining form.</param>
+    /// <param name="disabledFeatures">The tags of the features that the caller turned off.</param>
+    /// <returns><see langword="true"/> if the form joins the letter after it.</returns>
+    private static bool JoinsFollowing(byte action, IReadOnlyList<Tag> disabledFeatures)
+        => action switch
+        {
+            Init => !LookupFeatures.IsDisabled(disabledFeatures, InitTag),
+            Medi => !LookupFeatures.IsDisabled(disabledFeatures, MediTag),
+            _ => false,
+        };
+
+    /// <summary>
+    /// Gets a value indicating whether a joining form joins the letter before it, in the order of shaping.
+    /// </summary>
+    /// <param name="action">The joining form.</param>
+    /// <param name="disabledFeatures">The tags of the features that the caller turned off.</param>
+    /// <returns><see langword="true"/> if the form joins the letter before it.</returns>
+    private static bool JoinsPreceding(byte action, IReadOnlyList<Tag> disabledFeatures)
+        => action switch
+        {
+            Fina => !LookupFeatures.IsDisabled(disabledFeatures, FinaTag),
+            Fin2 => !LookupFeatures.IsDisabled(disabledFeatures, Fin2Tag),
+            Fin3 => !LookupFeatures.IsDisabled(disabledFeatures, Fin3Tag),
+            Medi => !LookupFeatures.IsDisabled(disabledFeatures, MediTag),
+            Med2 => !LookupFeatures.IsDisabled(disabledFeatures, Med2Tag),
+            _ => false,
+        };
 
     /// <summary>
     /// Gets a value indicating whether the joining of the letters around a character passes through it, as through a
