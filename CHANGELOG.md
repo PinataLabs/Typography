@@ -48,8 +48,9 @@ Unicode conformance suites to that version.
 - A context or chained context lookup with a NULL rule set offset, or with a coverage index or class past its rule
   sets, matches nothing at that glyph, as in HarfBuzz. A NULL offset of format 1 was read as a rule set at the start
   of the subtable, and the others threw `NullReferenceException` or `IndexOutOfRangeException` (#252).
-- A GSUB or GPOS script list that names a script twice keeps the first record. It threw `ArgumentException`, so the
-  font did not shape, where HarfBuzz shapes it (#252).
+- A GSUB or GPOS script list that names a script twice keeps the first record of the script. It threw
+  `ArgumentException`, so the font did not shape. HarfBuzz shapes such a font too, but binary-searches the list, so it
+  picks the first of two records and another one of a longer list. The library does not copy that (#252).
 
 ## [1.0.1] - 2026-12-10
 
