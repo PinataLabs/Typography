@@ -425,9 +425,14 @@ internal partial class StreamFontMetrics : FontMetrics
     private float GetContourPoint(ushort glyphId, int pointIndex, bool vertical)
     {
         IReadOnlyList<GlyphMetrics> metrics = this.GetGlyphMetrics(default, glyphId, TextAttributes.None, TextDecorations.None, LayoutMode.HorizontalTopBottom, ColorFontSupport.None);
-        return metrics.Count > 0 && metrics[0] is TrueTypeGlyphMetrics glyph && glyph.TryGetPoint(pointIndex, out Vector2 point)
-            ? (vertical ? point.Y : point.X)
-            : 0;
+        if (metrics.Count == 0 || metrics[0] is not TrueTypeGlyphMetrics glyph || !glyph.TryGetPoint(pointIndex, out Vector2 point))
+        {
+            return 0;
+        }
+
+        // HarfBuzz gives the point relative to the origin of the glyph in the direction of the text (get_glyph_contour_point_for_origin).
+        // A horizontal origin is at 0, and a vertical one is the 'VORG' or 'vmtx' origin that vertical layout uses.
+        return vertical ? point.Y - glyph.VerticalOrigin.Y : point.X;
     }
 
     /// <inheritdoc/>

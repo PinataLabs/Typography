@@ -1574,6 +1574,17 @@ uharfbuzz does not bind that function, so `harfbuzz_ligature_carets.mjs` calls i
 same HarfBuzz to WebAssembly. HarfBuzz's OpenType font functions have no contour points, so it gives 0 for a format 2 caret.
 The reference therefore also holds the position of that point at each weight, which fontTools computes.
 
+In a vertical direction `CaretValueFormat2` calls `get_glyph_contour_point_for_origin` (HarfBuzz 15.0.0,
+`OT/Layout/GDEF/GDEF.hh` and `hb-font.hh`), which subtracts the vertical origin of the glyph from the point before it takes
+y. The font has vhea and vmtx with a top side bearing of 100, so the origin of a glyph is its top plus 100, and the
+reference holds it as `origins`. uharfbuzz gives it, because harfbuzzjs gives none. HarfBuzz reads it from the default
+outline, so it does not change with the weight.
+
+`LigatureCaretsNulls.ttf` is the same font with an offset of 0 for the `LigGlyph` of `LIG1` and for the first `CaretValue`
+of `LIG3`. HarfBuzz reads an offset of 0 as an empty table: `LIG1` has no carets, and the first caret of `LIG3` is 0, with
+the count of carets unchanged. The record `harfbuzz_js` is the version of harfbuzzjs that ran the helper, and `harfbuzz` is
+the version of uharfbuzz that wrote the file.
+
 To write the files again, install fontTools 4.68 or later, Node.js and harfbuzzjs 1.6.4, and run this from the repository root:
 
 ```

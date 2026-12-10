@@ -28,12 +28,19 @@ points (only its FreeType functions have them). So the reference holds `formats`
 `points`, the position of the point that a format 2 caret names at each weight, which fontTools computes by applying gvar.
 A test compares the format 1 and 3 carets with HarfBuzz and the format 2 carets with `points`.
 
+`LigatureCaretsNulls.ttf` is the same font with a null offset (0) for the LigGlyph of `LIG1` and for the first CaretValue of
+`LIG3`. HarfBuzz reads an offset of 0 as an empty table: `LIG1` has no carets, and the first caret of `LIG3` is 0, with
+the count of carets unchanged. `origins` holds the vertical origin that HarfBuzz gives each glyph, which it subtracts from
+a format 2 caret in a vertical direction (`CaretValueFormat2` calls `get_glyph_contour_point_for_origin`). The font has
+vhea and vmtx, with a top side bearing of 100, so the origin of a glyph is the top of its default outline plus 100.
+
 The GDEF header holds the offsets of its subtables before the ligature caret list, so the list never starts at offset 0,
 where an offset from the start of the table would happen to be right.
 """
 
 import json
 import os
+import struct
 import subprocess
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
@@ -44,12 +51,15 @@ from fontTools.pens.recordingPen import RecordingPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables import otTables as ot
+from fontTools.ttLib.tables.DefaultTable import DefaultTable
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 from fontTools.varLib import builder as var_builder
 from fontTools.varLib.varStore import OnlineVarStoreBuilder
 
 PATH = os.path.join(ref.FONTS, "Variations", "LigatureCarets.ttf")
+NULLS_PATH = os.path.join(ref.FONTS, "Variations", "LigatureCaretsNulls.ttf")
+NULLS_REFERENCE = os.path.join(ref.FONTS, "Variations", "LigatureCaretsNulls.harfbuzz.json")
 REFERENCE = os.path.join(ref.FONTS, "Variations", "LigatureCarets.harfbuzz.json")
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "harfbuzz_ligature_carets.mjs")
 
@@ -63,6 +73,10 @@ ADVANCE = {"LIG1": 2 * COMPONENT, "LIG2": 2 * COMPONENT, "LIG3": 3 * COMPONENT, 
 # The outlines of LIG2 and LIG4: a hexagon of six points that touch the left, the right and the middle of the advance.
 # The caret of format 2 takes point 2, and gvar moves that point at the peak of the axis.
 POINT = 2
+
+# The top side bearing in vmtx, so that the vertical origin of a glyph is the top of its outline plus this, which
+# HarfBuzz reads from vmtx (the font has no VORG).
+VERTICAL_BEARING = 100
 
 
 def outline(advance):
@@ -161,6 +175,8 @@ def build():
     builder.setupGlyf(glyphs)
     builder.setupHorizontalMetrics({name: (ADVANCE.get(name, COMPONENT), 0) for name in GLYPHS})
     builder.setupHorizontalHeader(ascent=800, descent=-200)
+    builder.setupVerticalHeader(ascent=500, descent=-500)
+    builder.setupVerticalMetrics({name: (1000, VERTICAL_BEARING) for name in GLYPHS})
     builder.setupNameTable({"familyName": "LigatureCarets", "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
     builder.setupPost(keepGlyphNames=False)
@@ -173,6 +189,11 @@ def build():
 
 # The format of each caret of a glyph, by glyph name.
 FORMATS = {"LIG1": [1], "LIG2": [2], "LIG3": [3, 3], "LIG4": [1, 2, 3]}
+
+
+# The format of each caret of the glyphs of LigatureCaretsNulls.ttf. A null LigGlyph has no carets, and a null CaretValue is
+# read as the 0 that HarfBuzz gives for a table of no format.
+NULLS_FORMATS = {**FORMATS, "LIG1": [], "LIG3": [0, 3]}
 
 
 def contour_points(font):
@@ -188,18 +209,64 @@ def contour_points(font):
     return result
 
 
-def main():
-    build().save(PATH)
+def vertical_origins():
+    """Gives [glyph ID, weight, [x, y]], the vertical origin that HarfBuzz gives each glyph at each weight.
+
+    HarfBuzz subtracts it from a format 2 caret in a vertical direction, so that the caret is relative to the origin.
+    harfbuzzjs gives none for a font without VORG, so uharfbuzz gives it.
+    """
+    face = ref.hb.Face(ref.hb.Blob.from_file_path(PATH))
+    result = []
+    for weight in WEIGHTS:
+        font = ref.hb.Font(face)
+        font.set_variations({"wght": weight})
+        result += [[glyph, weight, list(font.get_glyph_v_origin(glyph))] for glyph in range(len(GLYPHS))]
+    return result
+
+
+def write_nulls_font():
+    """Writes a copy of the font whose LigGlyph offset of LIG1 and first CaretValue offset of LIG3 are 0, which are null offsets."""
     font = TTFont(PATH)
-    print(os.path.relpath(PATH, ref.ROOT))
+    data = bytearray(font.reader["GDEF"])
+    list_offset = struct.unpack_from(">H", data, 8)[0]
+    count = struct.unpack_from(">H", data, list_offset + 2)[0]
+    lig_glyphs = struct.unpack_from(">%dH" % count, data, list_offset + 4)
+    # LIG1 is the first glyph of the coverage, so its LigGlyph offset is the first of the list.
+    struct.pack_into(">H", data, list_offset + 4, 0)
+    # LigGlyph of LIG3 (third of the list): caretCount, then the offset of its first CaretValue.
+    struct.pack_into(">H", data, list_offset + lig_glyphs[2] + 2, 0)
+    table = DefaultTable("GDEF")
+    table.data = bytes(data)
+    font["GDEF"] = table
+    font.save(NULLS_PATH)
+    print(os.path.relpath(NULLS_PATH, ref.ROOT))
+
+
+def harfbuzz(path):
+    """Runs HarfBuzz through harfbuzzjs over each glyph of the font at each weight."""
     output = subprocess.run(
-        ["node", SCRIPT, PATH, json.dumps(WEIGHTS), str(len(GLYPHS))],
+        ["node", SCRIPT, path, json.dumps(WEIGHTS), str(len(GLYPHS))],
         check=True,
         capture_output=True,
         text=True,
     ).stdout
-    result = json.loads(output)
-    ref.write_reference(REFERENCE, result["rows"], font="LigatureCarets.ttf", weights=WEIGHTS, glyphs=GLYPHS, formats=FORMATS, points=contour_points(font))
+    return json.loads(output)
+
+
+def main():
+    build().save(PATH)
+    font = TTFont(PATH)
+    print(os.path.relpath(PATH, ref.ROOT))
+    result = harfbuzz(PATH)
+    ref.write_reference(
+        REFERENCE, result["rows"], harfbuzz_js=result["harfbuzz"], font="LigatureCarets.ttf", weights=WEIGHTS, glyphs=GLYPHS, formats=FORMATS,
+        points=contour_points(font), origins=vertical_origins())
+
+    write_nulls_font()
+    nulls = harfbuzz(NULLS_PATH)
+    ref.write_reference(
+        NULLS_REFERENCE, nulls["rows"], harfbuzz_js=nulls["harfbuzz"], font="LigatureCaretsNulls.ttf", weights=WEIGHTS, glyphs=GLYPHS,
+        formats=NULLS_FORMATS, points=contour_points(font), origins=vertical_origins())
 
 
 if __name__ == "__main__":

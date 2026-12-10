@@ -43,28 +43,53 @@ internal readonly struct CaretValue
     /// <summary>
     /// Reads a <c>CaretValue</c> table, and gives a coordinate of 0 for a format that the library does not know.
     /// </summary>
-    /// <param name="reader">The big endian binary reader.</param>
-    /// <param name="offset">The position of the table from the beginning of the GDEF table.</param>
-    /// <returns>The caret value.</returns>
-    public static CaretValue Load(BigEndianBinaryReader reader, long offset)
+    /// <param name="reader">The big endian binary reader of the ligature caret list.</param>
+    /// <param name="offset">The position of the table from the beginning of the ligature caret list.</param>
+    /// <param name="value">The caret value.</param>
+    /// <returns><see langword="false"/> if the table is not within the list.</returns>
+    public static bool TryLoad(BigEndianBinaryReader reader, long offset, out CaretValue value)
     {
         // Format 1: uint16 format, int16 coordinate.
         // Format 2: uint16 format, uint16 caretValuePointIndex.
         // Format 3: uint16 format, int16 coordinate, Offset16 deviceOffset (from beginning of CaretValue table).
+        value = default;
+        if (!reader.IsWithinTable(offset, 2))
+        {
+            return false;
+        }
+
         reader.Seek(offset, SeekOrigin.Begin);
         ushort format = reader.ReadUInt16();
+        long size = format switch
+        {
+            1 or 2 => 4,
+            3 => 6,
+            _ => 2,
+        };
+
+        if (!reader.IsWithinTable(offset, size))
+        {
+            return false;
+        }
+
         switch (format)
         {
             case 1:
-                return new CaretValue(format, reader.ReadInt16(), 0, default);
+                value = new CaretValue(format, reader.ReadInt16(), 0, default);
+                break;
             case 2:
-                return new CaretValue(format, 0, reader.ReadUInt16(), default);
+                value = new CaretValue(format, 0, reader.ReadUInt16(), default);
+                break;
             case 3:
                 short coordinate = reader.ReadInt16();
                 ushort deviceOffset = reader.ReadOffset16();
-                return new CaretValue(format, coordinate, 0, DeviceTable.LoadVariationIndex(reader, offset, deviceOffset));
+                value = new CaretValue(format, coordinate, 0, DeviceTable.LoadVariationIndex(reader, offset, deviceOffset));
+                break;
             default:
-                return new CaretValue(format, 0, 0, default);
+                value = new CaretValue(format, 0, 0, default);
+                break;
         }
+
+        return true;
     }
 }
