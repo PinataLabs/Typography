@@ -33,6 +33,14 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- **`IPaintGlyphRenderer`, `PaintColor`, `ColorStop`, `GradientExtend`, `ColorCompositeMode`, `GlyphType.ColrPaint`,
+  `ColorFontSupport.ColrV1` and `GlyphRendererParameters.ColorPaletteIndex`.** They draw the COLR version 1 paint graphs
+  of color fonts (ADR 0002). A renderer that implements `IPaintGlyphRenderer` gets, for a glyph of the type `ColrPaint`,
+  device-space clip paths, solid, linear, radial and sweep fills, and groups with a composite mode. The library owns the
+  transform stack and resolves the palette of `TextOptions.ColorPalette`, the third point of a linear gradient and the
+  color line, so the renderer sees no palette index. `ColorPaletteIndex` is the resolved palette of a painted glyph, so a
+  renderer can key a cache of painted glyphs by it. The values of `ColorCompositeMode` and `GradientExtend` are those of
+  the COLR table. `GlyphType.ColrPaint` follows `Hyphen` and has the value 4 (#293, part of #261).
 - **`TextOptions.Hyphens`, the `Hyphens` enum and `GlyphType.Hyphen`.** They follow CSS Text 3 `hyphens`.
   `Hyphens.Manual`, the default, shows a hyphen at the end of a line that breaks after a soft hyphen (U+00AD), and
   `Hyphens.None` shows none, as 1.0.x did. The hyphen is a glyph of the font of the word: U+2010, or U+002D when the
