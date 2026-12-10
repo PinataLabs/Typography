@@ -111,36 +111,35 @@ public class TextRun
     internal TextRun Clone() => (TextRun)this.MemberwiseClone();
 
     /// <summary>
-    /// Gives each of the layout's own runs the options that shape its glyphs. Runs whose features and language shape alike
-    /// share one instance, and a run that sets neither shares the options of the text, so
-    /// <see cref="Tables.AdvancedTypographic.ShapingRunEnumerator"/> cuts the text only where they change.
+    /// Gives each of the layout's own runs the options that shape its glyphs, with their features resolved once. Runs
+    /// whose features and language shape alike share one instance, and a run that sets neither shares the one of the
+    /// text, so <see cref="Tables.AdvancedTypographic.ShapingRunEnumerator"/> cuts the text only where they change.
     /// </summary>
     /// <param name="runs">The runs, which the layout copied from those of the caller.</param>
     /// <param name="options">The options of the text.</param>
     internal static void SetShapingOptions(IReadOnlyList<TextRun> runs, TextOptions options)
     {
-        List<(TextOptions Options, ResolvedFeatures Features)> distinct = [(options, ResolvedFeatures.Of(options))];
+        ResolvedFeatures features = ResolvedFeatures.Of(options);
+        TextOptions shaping = options.ForShaping(options.Features, options.Language, features);
+        Dictionary<(Tag? Language, ResolvedFeatures Features), TextOptions>? distinct = null;
         foreach (TextRun run in runs)
         {
             if (run.Features is null && run.Language is null)
             {
-                run.ShapingOptions = options;
+                run.ShapingOptions = shaping;
                 continue;
             }
 
-            TextOptions candidate = new(options)
+            Tag? language = run.Language ?? options.Language;
+            ResolvedFeatures runFeatures = run.Features is null ? features : ResolvedFeatures.Of(options, run.Features);
+            distinct ??= new() { [(options.Language, features)] = shaping };
+            if (!distinct.TryGetValue((language, runFeatures), out TextOptions? runShaping))
             {
-                Features = [.. options.Features, .. run.Features ?? []],
-                Language = run.Language ?? options.Language,
-            };
-
-            ResolvedFeatures features = ResolvedFeatures.Of(candidate);
-            run.ShapingOptions = distinct.Find(d => d.Options.Language == candidate.Language && d.Features.IsEquivalentTo(features)).Options;
-            if (run.ShapingOptions is null)
-            {
-                run.ShapingOptions = candidate;
-                distinct.Add((candidate, features));
+                runShaping = options.ForShaping([.. options.Features, .. run.Features ?? []], language, runFeatures);
+                distinct.Add((language, runFeatures), runShaping);
             }
+
+            run.ShapingOptions = runShaping;
         }
     }
 

@@ -128,6 +128,33 @@ public class LayoutFeaturesTests
         await Assert.That(AreClose(withRuns, withoutRuns)).IsTrue();
     }
 
+    // Runs that list the same features in another order, and a run whose language is that of the options, shape alike,
+    // so they are one run for GPOS and A V across their boundaries is kerned as without runs.
+    [Test]
+    public async Task RunsWithEquivalentSettingsKernAcrossTheirBoundary()
+    {
+        Font font = GetFont("TextShaper.ttf");
+        Tag smcp = Tag.Parse("smcp");
+        TextOptions options = new(font)
+        {
+            Language = Tag.Parse("TRK "),
+            Features = [new(smcp, false)],
+            TextRuns =
+            [
+                new TextRun { Start = 0, End = 1, Features = [new(Liga, false), new(smcp, false)] },
+                new TextRun { Start = 1, End = 2, Features = [new(smcp, false), new(Liga, true), new(Liga, false)], Language = Tag.Parse("TRK ") },
+                new TextRun { Start = 2, End = 3, Features = [new(Liga, false)] },
+            ],
+        };
+
+        float[] withRuns = Advances("AVA", options);
+        float[] withoutRuns = Advances("AVA", new TextOptions(font) { Language = Tag.Parse("TRK "), Features = [new(Liga, false), new(smcp, false)] });
+        float[] withoutKerning = Advances("AVA", new TextOptions(font) { KerningMode = KerningMode.None });
+
+        await Assert.That(AreClose(withRuns, withoutRuns)).IsTrue();
+        await Assert.That(AreClose(withRuns, withoutKerning)).IsFalse();
+    }
+
     // -kern in Features turns kerning off as KerningMode.None does, and +kern turns it back on.
     [Test]
     public async Task KernInFeaturesOverridesKerningMode()

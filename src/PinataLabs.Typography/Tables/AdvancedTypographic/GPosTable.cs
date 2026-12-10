@@ -173,7 +173,7 @@ internal class GPosTable : Table
                 features.AddRange(stage.Features);
             }
 
-            bool withRequiredFeature = ResolvedFeatures.Of(options).KerningMode != KerningMode.None
+            bool withRequiredFeature = options.ResolvedFeatures.KerningMode != KerningMode.None
                 || !this.RequiredFeatureIsKerning(current, options.Language);
 
             IReadOnlyList<PlannedFeature> enabledFeatures = LookupFeatures.WithoutDisabled(features, shaper.DisabledFeatureTags);

@@ -122,7 +122,7 @@ internal class DefaultShaper : BaseShaper
     {
         this.ScriptClass = script;
         this.MarkZeroingMode = markZeroingMode;
-        ResolvedFeatures features = ResolvedFeatures.Of(textOptions);
+        ResolvedFeatures features = textOptions.ResolvedFeatures;
         this.kerningMode = features.KerningMode;
         this.featureTags = features.Enabled;
         this.manualJoiners = manualJoiners;

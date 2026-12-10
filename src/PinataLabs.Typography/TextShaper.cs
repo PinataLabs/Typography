@@ -112,9 +112,11 @@ public static class TextShaper
         return false;
     }
 
-    // ResolvedFeatures reads -kern in the features as no kerning, the kern table too.
+    // ResolvedFeatures reads -kern in the features as no kerning, the kern table too. The shapers of each script run
+    // take the features that ForShaping resolves once.
     private static TextOptions CreateTextOptions(Font font, ShapingOptions options, ScriptClass? script)
-        => new(font)
+    {
+        TextOptions textOptions = new(font)
         {
             // Layers of a color glyph would each be a glyph of the run.
             ColorFontSupport = ColorFontSupport.None,
@@ -123,4 +125,7 @@ public static class TextShaper
             Script = script,
             Language = options.Language,
         };
+
+        return textOptions.ForShaping(textOptions.Features, textOptions.Language, ResolvedFeatures.Of(textOptions));
+    }
 }

@@ -19,6 +19,7 @@ public class TextOptions
     private float lineSpacing = 1F;
     private Font? font;
     private IReadOnlyList<ShapingFeature> features = [];
+    private ResolvedFeatures? resolvedFeatures;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TextOptions"/> class.
@@ -265,6 +266,30 @@ public class TextOptions
     /// their own join the script next to them.
     /// </summary>
     internal ScriptClass? Script { get; set; }
+
+    /// <summary>
+    /// Gets the features that the shaping turns on and off, and the kerning mode that follows from them. The options of
+    /// <see cref="ForShaping"/> keep them, and other options resolve them on each call.
+    /// </summary>
+    internal ResolvedFeatures ResolvedFeatures => this.resolvedFeatures ?? ResolvedFeatures.Of(this);
+
+    /// <summary>
+    /// Gets a copy of these options that shapes text with other features and language, and keeps the features resolved.
+    /// The copy shares the lists of these options, such as <see cref="TextRuns"/>, and nothing changes them while it
+    /// shapes.
+    /// </summary>
+    /// <param name="features">The features of the copy.</param>
+    /// <param name="language">The language of the copy.</param>
+    /// <param name="resolvedFeatures">The features of the copy, resolved.</param>
+    /// <returns>The copy.</returns>
+    internal TextOptions ForShaping(IReadOnlyList<ShapingFeature> features, Tag? language, ResolvedFeatures resolvedFeatures)
+    {
+        TextOptions copy = (TextOptions)this.MemberwiseClone();
+        copy.features = features;
+        copy.Language = language;
+        copy.resolvedFeatures = resolvedFeatures;
+        return copy;
+    }
 
     /// <summary>
     /// Gets the script of a character for the shapers: the script of the text when it has one, and otherwise the

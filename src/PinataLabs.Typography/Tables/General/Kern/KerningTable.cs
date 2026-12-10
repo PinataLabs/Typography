@@ -86,7 +86,7 @@ internal sealed class KerningTable : Table
             Tag substitutionScript = fontMetrics.GetGSubTable().GetScriptTag(script);
             TextOptions options = runs.Options;
             if (collection.ShouldProcess(fontMetrics, start)
-                && ResolvedFeatures.Of(options).KerningMode != KerningMode.None
+                && options.ResolvedFeatures.KerningMode != KerningMode.None
                 && ShaperFactory.HasFallbackPositioning(script, substitutionScript)
                 && !(gpos?.PositionsScript(script) == true && gpos.HasFeature(script, GPosTable.KernTag, options.Language, ShaperFactory.Create(script, substitutionScript, options).DisabledFeatureTags)))
             {
