@@ -31,6 +31,31 @@ that rule, so a reference that shapes text of several scripts must use it:
 When the library rule changes, change `script_runs` in the same way and write the references that use it again:
 `generate_normalization_reference.py` and `generate_script_run_context_reference.py`.
 
+## HarfBuzz shaping suites
+
+`fetch_harfbuzz_shaping_tests.py` fetches the shaping suites of HarfBuzz 15.0.0 into `tests/HarfBuzzShapingData`:
+HarfBuzz's own tests (`in-house`), Adobe's OpenType tests (`aots`) and Unicode's `text-rendering-tests`, with
+`test/shape/README.md`, which describes the format of the `.tests` files. `HarfBuzzShapingSuiteTests` shapes each line
+with `TextShaper.Shape` and compares the glyph IDs or names, clusters, advances and offsets with the line (issue #252).
+It needs no packages:
+
+```
+python tests/tools/fetch_harfbuzz_shaping_tests.py
+```
+
+The folder is not committed. HarfBuzz is under the Old MIT licence (`COPYING` in the folder), and `aots` and
+`text-rendering-tests` are under Apache-2.0 (the `COPYING` in each). The fonts in `in-house/fonts` come from many
+sources whose licences are not checked one by one, so none is vendored. Without the folder the tests skip, except on
+CI, where the workflow fetches it and a missing folder fails them.
+
+A case skips, with a reason, when it has an `hb-shape` option that the runner cannot map (the `Unsupported` table of
+`ShapingSuiteOptions` gives the reason for each), when its file runs only with another shaper of HarfBuzz, when
+HarfBuzz lists the file in `text-rendering-tests/DISABLED`, or when its font has AAT tables that HarfBuzz would shape
+with. `tests/PinataLabs.Typography.Tests/HarfBuzzShapingSuite/known-failures.txt` lists the cases that are known to
+fail, each with a reason. The tests fail for a case that fails and is not listed, and for a listed failure that passes,
+so the list stays true. Set `HARFBUZZ_SHAPING_RESULTS` to a folder to write the outcome and the reason of every case
+to a TSV file per suite.
+
 ## Font program fixtures
 
 `generate_font_program_fixtures.py` writes the reference data for the `FontProgram` tests into
