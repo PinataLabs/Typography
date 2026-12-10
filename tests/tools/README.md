@@ -25,6 +25,8 @@ that rule, so a reference that shapes text of several scripts must use it:
   script `Hani`, which gives the OpenType script `hani`. `script_runs` gives that script with the run, and a
   reference sets it on the buffer. A run of Hiragana and Katakana has the OpenType script `kana`, which HarfBuzz
   guesses.
+  `HanAndKana` in the Unicode package joins the scripts for the shaper and for `TextItemizer`, which itemizes each
+  paragraph on its own and so needs no paragraph scan.
 
 When the library rule changes, change `script_runs` in the same way and write the references that use it again:
 `generate_normalization_reference.py` and `generate_script_run_context_reference.py`.

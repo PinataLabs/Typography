@@ -33,6 +33,10 @@ namespace PinataLabs.Typography.Unicode;
 /// This reads the Script property and not Script_Extensions. A character that several scripts use, such as
 /// U+0640 ARABIC TATWEEL, takes the script it is named for.
 /// </para>
+/// <para>
+/// Han, Hiragana and Katakana are one run in Japanese text, as <see cref="HanAndKana"/> joins them, when the caller
+/// asks for it. A closing bracket that opened in one of them then continues the run too.
+/// </para>
 /// </remarks>
 internal static class ScriptItemizer
 {
@@ -83,6 +87,10 @@ internal static class ScriptItemizer
                 {
                     script = codePointScript;
                     ResolveOpenBrackets(brackets, script);
+                }
+                else if (joinsHanAndKana && HanAndKana.Contains(script) && HanAndKana.Contains(codePointScript))
+                {
+                    script = HanAndKana.Join(script, codePointScript);
                 }
                 else if (codePointScript != script)
                 {
