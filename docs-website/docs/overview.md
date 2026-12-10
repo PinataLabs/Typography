@@ -42,7 +42,7 @@ image library or a GPU renderer.
   [OpenType features](./text/opentype-features.md).
 - **Shape text** into glyph IDs, clusters, advances and offsets, for a PDF writer or your own
   layout. See [Shaping text](./text/shaping-text.md).
-- **Get glyph outlines** as lines and Bézier curves, including the layers of color emoji. See
+- **Get glyph outlines** as lines and Bézier curves, including the layers of COLR version 0 color emoji and the paints of COLR version 1 glyphs. See
   [Glyph renderers](./rendering/glyph-renderers.md) and [Color fonts](./rendering/color-fonts.md).
 - **Embed fonts in documents**: read TrueType, CFF and Type 1 font programs by glyph ID, subset them
   with their glyph IDs kept, and map glyph names and PDF standard encodings to Unicode. See

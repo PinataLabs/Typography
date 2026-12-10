@@ -32,7 +32,7 @@ The build fails if the public API differs from them, so they are always up to da
 | Measure text | [`TextMeasurer`, `GlyphBounds`](./text-measurer.md) |
 | Shape text into glyphs and clusters | [`TextShaper`, `ShapedGlyph`, `ShapingOptions`, `ShapingFeature`](./text-shaper.md) |
 | Read a font program for PDF, and subset it | [`FontProgram`, `FontProgramOptions`, `FontSubsetter`, `FontSubsetOptions`](./font-program.md) |
-| Get glyph outlines | [`TextRenderer`, `IGlyphRenderer`, `IColorGlyphRenderer`, `GlyphRendererParameters`](./text-renderer.md) |
+| Get glyph outlines | [`TextRenderer`, `IGlyphRenderer`, `IColorGlyphRenderer`, `IPaintGlyphRenderer`, `GlyphRendererParameters`](./text-renderer.md) |
 | Read metrics | [`FontMetrics`, `HorizontalMetrics`, `VerticalMetrics`, `Glyph`, `GlyphMetrics`, `FontDescriptorMetrics`, `FontEmbeddingPermissions`](./metrics.md) |
 | Rectangles and colors | [`FontRectangle`, `GlyphColor`](./geometry.md) |
 | Options | [Enumerations](./enumerations.md) |
