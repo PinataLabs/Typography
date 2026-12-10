@@ -40,7 +40,7 @@ internal class FeatureListTable
         FeatureTable[] featureTables = (FeatureTable[])this.FeatureTables.Clone();
         foreach ((ushort featureIndex, ushort[] lookupListIndices) in substitutions)
         {
-            featureTables[featureIndex] = new FeatureTable(featureTables[featureIndex].FeatureTag, lookupListIndices);
+            featureTables[featureIndex] = featureTables[featureIndex].WithLookups(lookupListIndices);
         }
 
         return new FeatureListTable(featureTables);
@@ -105,15 +105,24 @@ internal class FeatureListTable
 [DebuggerDisplay("Tag: {FeatureTag}")]
 internal sealed class FeatureTable
 {
-    public FeatureTable(Tag featureTag, ushort[] lookupListIndices)
+    public FeatureTable(Tag featureTag, ushort[] lookupListIndices, FeatureParameters? parameters = null)
     {
         this.FeatureTag = featureTag;
         this.LookupListIndices = lookupListIndices;
+        this.Parameters = parameters;
     }
 
     public Tag FeatureTag { get; }
 
     public ushort[] LookupListIndices { get; }
+
+    /// <summary>
+    /// Gets the FeatureParams of a <c>ssXX</c> or <c>cvXX</c> feature, or <see langword="null"/> when the feature has
+    /// none, has another kind, or has a table that is not within the font table.
+    /// </summary>
+    public FeatureParameters? Parameters { get; }
+
+    public FeatureTable WithLookups(ushort[] lookupListIndices) => new(this.FeatureTag, lookupListIndices, this.Parameters);
 
     public static FeatureTable Load(Tag featureTag, BigEndianBinaryReader reader, long offset)
     {
@@ -129,11 +138,115 @@ internal sealed class FeatureTable
         // +----------+-------------------------------------+--------------------------------------------------------------------------------------------------------------+
         reader.Seek(offset, SeekOrigin.Begin);
 
-        // TODO: How do we use this?
         ushort featureParamsOffset = reader.ReadOffset16();
         ushort lookupIndexCount = reader.ReadUInt16();
 
         ushort[] lookupListIndices = reader.ReadUInt16Array(lookupIndexCount);
-        return new FeatureTable(featureTag, lookupListIndices);
+
+        FeatureParameters? parameters = featureParamsOffset == 0
+            ? null
+            : FeatureParameters.Load(featureTag, reader, offset + featureParamsOffset);
+
+        return new FeatureTable(featureTag, lookupListIndices, parameters);
+    }
+}
+
+/// <summary>
+/// The name IDs of a FeatureParams table. A name ID of 0 means that the table has no such name.
+/// <see href="https://learn.microsoft.com/en-us/typography/opentype/spec/features_pt#ssxx"/>
+/// <see href="https://learn.microsoft.com/en-us/typography/opentype/spec/features_cd#cv01-cv99"/>
+/// </summary>
+internal sealed class FeatureParameters
+{
+    // Version 0 of the cvXX table, before its character array: version, three name IDs, labels count, first label ID,
+    // charCount.
+    private const int CharacterVariantsHeaderSize = 14;
+
+    private const int StylisticSetSize = 4;
+
+    // The name IDs below it are those of the name table, such as the copyright and the family name.
+    private const ushort FirstFeatureNameId = 256;
+
+    private FeatureParameters(ushort uiNameId, ushort tooltipNameId, ushort sampleTextNameId, ushort labelCount, ushort firstLabelNameId)
+    {
+        this.UiNameId = uiNameId;
+        this.TooltipNameId = tooltipNameId;
+        this.SampleTextNameId = sampleTextNameId;
+        this.LabelCount = labelCount;
+        this.FirstLabelNameId = firstLabelNameId;
+    }
+
+    public ushort UiNameId { get; }
+
+    public ushort TooltipNameId { get; }
+
+    public ushort SampleTextNameId { get; }
+
+    public ushort LabelCount { get; }
+
+    public ushort FirstLabelNameId { get; }
+
+    /// <summary>
+    /// Reads the FeatureParams of a feature.
+    /// </summary>
+    /// <param name="featureTag">The tag of the feature.</param>
+    /// <param name="reader">The reader of the table that holds the feature.</param>
+    /// <param name="offset">The offset of the FeatureParams table in that table.</param>
+    /// <returns>
+    /// The parameters, or <see langword="null"/> for a feature that is not <c>ssXX</c> or <c>cvXX</c>, for an unknown
+    /// version, or for a table that does not fit in the font table.
+    /// </returns>
+    public static FeatureParameters? Load(Tag featureTag, BigEndianBinaryReader reader, long offset)
+    {
+        bool isStylisticSet = IsNumbered(featureTag, 's', 's', 20);
+        if (!isStylisticSet && !IsNumbered(featureTag, 'c', 'v', 99))
+        {
+            return null;
+        }
+
+        long size = isStylisticSet ? StylisticSetSize : CharacterVariantsHeaderSize;
+        if (!reader.IsWithinTable(offset, size))
+        {
+            return null;
+        }
+
+        reader.Seek(offset, SeekOrigin.Begin);
+        if (reader.ReadUInt16() != 0)
+        {
+            return null;
+        }
+
+        if (isStylisticSet)
+        {
+            return new FeatureParameters(reader.ReadUInt16(), 0, 0, 0, 0);
+        }
+
+        ushort uiNameId = reader.ReadUInt16();
+        ushort tooltipNameId = reader.ReadUInt16();
+        ushort sampleTextNameId = reader.ReadUInt16();
+        ushort labelCount = reader.ReadUInt16();
+        ushort firstLabelNameId = reader.ReadUInt16();
+
+        // Name IDs below 256 are not feature names, and a first ID of 0 means that the feature has no labels. Name IDs are
+        // 16 bits, so the labels stop at the last ID.
+        labelCount = firstLabelNameId < FirstFeatureNameId
+            ? (ushort)0
+            : (ushort)Math.Min(labelCount, ushort.MaxValue - firstLabelNameId + 1);
+        return new FeatureParameters(uiNameId, tooltipNameId, sampleTextNameId, labelCount, firstLabelNameId);
+    }
+
+    // ssXX is 01 to 20 and cvXX is 01 to 99.
+    private static bool IsNumbered(Tag tag, char first, char second, int max)
+    {
+        uint value = tag.Value;
+        int tens = (int)(value >> 8 & 0xFF) - '0';
+        int ones = (int)(value & 0xFF) - '0';
+        if (value >> 24 != first || (value >> 16 & 0xFF) != second || tens is < 0 or > 9 || ones is < 0 or > 9)
+        {
+            return false;
+        }
+
+        int number = (tens * 10) + ones;
+        return number >= 1 && number <= max;
     }
 }

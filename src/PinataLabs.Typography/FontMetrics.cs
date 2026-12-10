@@ -305,6 +305,42 @@ public abstract class FontMetrics
         bool hasVerticalForm = false);
 
     /// <summary>
+    /// Lists the features of the font: the union of the features that its GSUB and GPOS tables list, one entry for
+    /// each tag, sorted by tag. When a table lists a tag more than once, the names come from the first feature of that tag
+    /// that has FeatureParams.
+    /// </summary>
+    /// <param name="culture">
+    /// The culture of the names of <c>ssXX</c> and <c>cvXX</c> features. The name is the record of the font
+    /// for the culture (its LCID), else the US English one, else the first Windows record, else the first record. <see langword="null"/> gives the names the same way as
+    /// <see cref="CultureInfo.InvariantCulture"/>.
+    /// </param>
+    /// <returns>The features.</returns>
+    public IReadOnlyList<OpenTypeFeature> GetFeatures(CultureInfo? culture)
+        => OpenTypeFeature.List(this, null, null, culture);
+
+    /// <summary>
+    /// Lists the features of the font, with names as <see cref="CultureInfo.InvariantCulture"/> gives them.
+    /// See <see cref="GetFeatures(CultureInfo?)"/>.
+    /// </summary>
+    /// <returns>The features.</returns>
+    public IReadOnlyList<OpenTypeFeature> GetFeatures() => this.GetFeatures(null);
+
+    /// <summary>
+    /// Lists the optional features of the language system that the shapers choose for text of a script, and optionally
+    /// a language. The script is chosen as the shapers choose it: its OpenType script tags, then <c>DFLT</c>, <c>dflt</c>
+    /// and <c>latn</c>. The language system is the one with the language tag, or the default one when the font has no
+    /// system for the language. The required feature of the system is always on, so the result leaves it out, as
+    /// HarfBuzz does. The result is empty when the font has no script that applies. The names are those of the
+    /// features that the language system refers to.
+    /// </summary>
+    /// <param name="script">The script of the text.</param>
+    /// <param name="language">The tag of the OpenType language system, such as <c>Tag.Parse("SRB ")</c>, or <see langword="null"/> for the default.</param>
+    /// <param name="culture">The culture of the names. See <see cref="GetFeatures(CultureInfo?)"/>.</param>
+    /// <returns>The features.</returns>
+    public IReadOnlyList<OpenTypeFeature> GetFeatures(ScriptClass script, Tag? language = null, CultureInfo? culture = null)
+        => OpenTypeFeature.List(this, script, language, culture);
+
+    /// <summary>
     /// Gets the GSUB table that the font is shaped with. A font without a GSUB table gives an empty one, so that
     /// a shaper does the same work for it.
     /// </summary>
