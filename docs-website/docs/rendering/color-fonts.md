@@ -357,8 +357,9 @@ instance as well. A clip box with deltas grows to whole font units: its minimums
 maximums round up, as HarfBuzz gives it. The default instance has no deltas. The renderer never sees
 a variation index or a delta.
 
-A COLR table whose `ItemVariationStore` or `DeltaSetIndexMap` is missing or malformed has no deltas,
-so its paints draw as the font gives them for the default instance.
+A COLR table whose `ItemVariationStore` is missing or malformed has no deltas, so its paints draw as
+the font gives them for the default instance. A `DeltaSetIndexMap` that is missing or malformed is
+ignored, and the variation indexes go to the store directly.
 
 ### Note for PDF writers
 
