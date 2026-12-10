@@ -5,8 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Text.Json;
 using System.Threading.Tasks;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.General.Colr;
 
 namespace PinataLabs.Typography.Tests.Tables.General;
@@ -33,12 +35,28 @@ public class ColrPaintBoundsTests
             .Where(glyph => !EmptyOutlineClips.Contains(glyph.Value.GetProperty("name").GetString()!))
             .Select<JsonProperty, Func<string>>(glyph => () => glyph.Name);
 
+    // Each glyph at each instance of the reference, which the generator measures with HarfBuzz at two sets of axis values.
+    public static IEnumerable<Func<(int Instance, string Glyph)>> InstanceGlyphs()
+        => Reference.RootElement.GetProperty("instances").EnumerateArray().SelectMany((instance, index) => instance.GetProperty("glyphs").EnumerateObject()
+            .Where(glyph => !EmptyOutlineClips.Contains(glyph.Value.GetProperty("name").GetString()!))
+            .Select<JsonProperty, Func<(int Instance, string Glyph)>>(glyph => () => (index, glyph.Name)));
+
     [Test]
     [MethodDataSource(nameof(Glyphs))]
     public async Task EachGlyphHasTheExtentsOfHarfBuzz(string glyphId)
+        => await CheckExtents(Reference.RootElement.GetProperty("glyphs").GetProperty(glyphId).GetProperty("extents"), glyphId, StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf")));
+
+    [Test]
+    [MethodDataSource(nameof(InstanceGlyphs))]
+    public async Task EachGlyphHasTheExtentsOfHarfBuzzAtAnInstance(int instance, string glyphId)
     {
-        JsonElement expected = Reference.RootElement.GetProperty("glyphs").GetProperty(glyphId).GetProperty("extents");
-        StreamFontMetrics font = StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf"));
+        JsonElement reference = Reference.RootElement.GetProperty("instances")[instance];
+
+        await CheckExtents(reference.GetProperty("glyphs").GetProperty(glyphId).GetProperty("extents"), glyphId, InstanceOf(instance));
+    }
+
+    private static async Task CheckExtents(JsonElement expected, string glyphId, StreamFontMetrics font)
+    {
         double[] box = [.. expected.EnumerateArray().Select(value => value.GetDouble())];
 
         bool found = font.TryGetColrPaintBounds(ushort.Parse(glyphId), out Bounds bounds);
@@ -55,6 +73,93 @@ public class ColrPaintBoundsTests
         await Assert.That(Math.Abs(bounds.Min.Y - box[1])).IsLessThanOrEqualTo(Tolerance);
         await Assert.That(Math.Abs(bounds.Max.X - box[2])).IsLessThanOrEqualTo(Tolerance);
         await Assert.That(Math.Abs(bounds.Max.Y - box[3])).IsLessThanOrEqualTo(Tolerance);
+    }
+
+    [Test]
+    public async Task TheBoundsOfAGlyphWithoutAClipBoxFollowTheVariedOutline()
+    {
+        // The outline of glyph 150 moves with the first region by (-50, -30), (-50, 70), (100, 60) and (100, -40), so at A = 1000 its
+        // points are (50, 70), (50, 970), (1000, 960) and (1000, 60). The glyph has no clip box, so its bounds are those of the outline.
+        ushort glyph = GlyphNamed("noclip_varied_outline");
+
+        bool atDefault = StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf")).TryGetColrPaintBounds(glyph, out Bounds defaultBounds);
+        bool atInstance = InstanceOf(0).TryGetColrPaintBounds(glyph, out Bounds instanceBounds);
+
+        await Assert.That(atDefault).IsTrue();
+        await AssertBounds(defaultBounds, 100, 100, 900, 900);
+        await Assert.That(atInstance).IsTrue();
+        await AssertBounds(instanceBounds, 50, 60, 1000, 970);
+    }
+
+    [Test]
+    public async Task TheBoundsOfAGlyphWithoutAClipBoxFollowTheVariedTransform()
+    {
+        // VarTranslate moves the clip of the box glyph from (120, -80) to (140, -110) at A = 1000, and the box is (100, 100) to (900, 900).
+        bool found = InstanceOf(0).TryGetColrPaintBounds(GlyphNamed("noclip_varied_translate"), out Bounds bounds);
+
+        await Assert.That(found).IsTrue();
+        await AssertBounds(bounds, 240, -10, 1040, 790);
+    }
+
+    [Test]
+    public async Task AClipBoxOfFormat2GrowsToWholeUnitsAtAnInstance()
+    {
+        // The box (-100, -100, 1100, 1100) has the deltas (40, 0, 11), (-20, 15, 0), (100, 0, 21) and (-60, 0, 31) for the three
+        // regions. At A = 500 and B = -250 the scalars are 0.5, 0.5 and 0.25, so the box is (-77.25, -102.5, 1155.25, 1077.75), and it
+        // grows to whole units, as HarfBuzz gives it.
+        ushort glyph = GlyphNamed("varied_clip");
+
+        bool atDefault = StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf")).TryGetColrPaintBounds(glyph, out Bounds defaultBounds);
+        bool atFirst = InstanceOf(0).TryGetColrPaintBounds(glyph, out Bounds first);
+        bool atSecond = InstanceOf(1).TryGetColrPaintBounds(glyph, out Bounds second);
+
+        await Assert.That(atDefault).IsTrue();
+        await AssertBounds(defaultBounds, -100, -100, 1100, 1100);
+        await Assert.That(atFirst).IsTrue();
+        await AssertBounds(first, -60, -120, 1200, 1040);
+        await Assert.That(atSecond).IsTrue();
+        await AssertBounds(second, -78, -103, 1156, 1078);
+    }
+
+    [Test]
+    public async Task TheBoundsOfAVariableInstanceAreWhatItsGlyphIsPaintedIn()
+    {
+        // The measured box, the box that the renderer is told and the clip that the paint draws through are one box at an instance.
+        Font font = InstanceFontOf(0);
+        TextOptions options = new(font);
+        string text = char.ConvertFromUtf32(0xE000 + GlyphNamed("noclip_varied_outline") - 4);
+        RecordingPaintGlyphRenderer renderer = new();
+
+        FontRectangle measured = TextMeasurer.MeasureBounds(text, options);
+        foreach (GlyphLayout glyph in TextLayout.GenerateLayout(text.AsSpan(), options))
+        {
+            glyph.Glyph.RenderTo(renderer, Vector2.Zero, Vector2.Zero, glyph.LayoutMode, options);
+        }
+
+        Vector2[] clip = ((List<Vector2[]>)renderer.Events.First(e => (string)e[0] == "clipPath")[1]).Single();
+        float width = clip.Max(p => p.X) - clip.Min(p => p.X);
+        float height = clip.Max(p => p.Y) - clip.Min(p => p.Y);
+
+        // At 100 points and 72 dpi a font unit is a tenth of a pixel, and the box is 950 by 910 units.
+        await Assert.That(width).IsEqualTo(95F).Within(0.01F);
+        await Assert.That(height).IsEqualTo(91F).Within(0.01F);
+        await Assert.That(measured.Width).IsEqualTo(width).Within(0.01F);
+        await Assert.That(measured.Height).IsEqualTo(height).Within(0.01F);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Glyphs))]
+    public async Task AnInstanceAtTheDefaultCoordinatesHasTheBoundsOfTheFace(string glyphId)
+    {
+        StreamFontMetrics face = StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf"));
+        Font font = new FontCollection().Add(TestFonts.GetPath("ColrPaint.ttf")).CreateFont(100, FontStyle.Regular, [new FontVariation(Tag.Parse("VARA"), 0), new FontVariation(Tag.Parse("VARB"), 0)]);
+        FontMetrics atDefault = font.FontMetrics;
+
+        bool faceFound = face.TryGetColrPaintBounds(ushort.Parse(glyphId), out Bounds expected);
+        bool found = atDefault.TryGetColrPaintBounds(ushort.Parse(glyphId), out Bounds actual);
+
+        await Assert.That(found).IsEqualTo(faceFound);
+        await AssertBounds(actual, expected.Min.X, expected.Min.Y, expected.Max.X, expected.Max.Y);
     }
 
     [Test]
@@ -183,6 +288,22 @@ public class ColrPaintBoundsTests
         await Assert.That(all.Width).IsEqualTo(120F).Within(0.5F);
         await Assert.That(all.Height).IsEqualTo(120F).Within(0.5F);
     }
+
+    private static async Task AssertBounds(Bounds actual, float xMin, float yMin, float xMax, float yMax)
+    {
+        await Assert.That(actual.Min.X).IsEqualTo(xMin).Within(0.01F);
+        await Assert.That(actual.Min.Y).IsEqualTo(yMin).Within(0.01F);
+        await Assert.That(actual.Max.X).IsEqualTo(xMax).Within(0.01F);
+        await Assert.That(actual.Max.Y).IsEqualTo(yMax).Within(0.01F);
+    }
+
+    private static Font InstanceFontOf(int instance)
+        => new FontCollection().Add(TestFonts.GetPath("ColrPaint.ttf")).CreateFont(
+            100,
+            FontStyle.Regular,
+            [.. Reference.RootElement.GetProperty("instances")[instance].GetProperty("variations").EnumerateObject().Select(axis => new FontVariation(Tag.Parse(axis.Name), (float)axis.Value.GetDouble()))]);
+
+    private static StreamFontMetrics InstanceOf(int instance) => (StreamFontMetrics)InstanceFontOf(instance).FontMetrics;
 
     private static ushort GlyphNamed(string name)
         => ushort.Parse(Reference.RootElement.GetProperty("glyphs").EnumerateObject().First(glyph => glyph.Value.GetProperty("name").GetString() == name).Name);

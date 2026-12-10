@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using PinataLabs.Typography.Tables.General.Colr;
 
@@ -15,7 +16,9 @@ namespace PinataLabs.Typography.Fuzz;
 /// has its pop, in the order of a stack, at the end and when the traversal stopped early. The traversal charges no more than
 /// the edge budget, reads no more stops of color lines than the stop budget, and makes a number of calls that follows from them.
 /// Each clip glyph is a glyph of the font, each gradient has
-/// at least two stops that run from 0 to 1, and each matrix is finite. The allocation of reading and of painting follows
+/// at least two stops that run from 0 to 1, and each matrix, clip box and gradient point is finite. A table with an
+/// <c>ItemVariationStore</c> is also painted at two instances, which take the deltas of the <c>Var</c> paints and of the
+/// clip boxes of format 2, and each of them meets the same rules. The allocation of reading and of painting follows
 /// from the size of the input. A broken rule throws <see cref="FuzzFindingException"/>.
 /// </summary>
 /// <remarks>
@@ -43,6 +46,10 @@ internal static class ColrPaintOracle
     private const int CallsPerEdge = 6;
 
     private static readonly ushort[] ExtraGlyphs = [0, 1, GlyphCount - 1, GlyphCount, ushort.MaxValue];
+
+    // The coordinates of the axes at the two instances: the axes alternate between the end of their range and the other end, and
+    // between, so each axis is up in one instance and down in the other, and regions of both signs have a scalar.
+    private static readonly short[][] InstanceCoordinates = [[16384, -16384], [-8192, 8192]];
 
     /// <summary>
     /// Runs the input.
@@ -99,36 +106,60 @@ internal static class ColrPaintOracle
             return "rejected";
         }
 
+        // The region scalars of an instance are one float for each region of the store, which the store bounds by its size. A table
+        // without a usable store has no deltas at any instance.
+        ColrVariation[] variations = table.HasVariations ? [default, .. InstanceCoordinates.Select(pattern => CreateVariation(table, pattern))] : [default];
         int painted = 0;
         int edges = 0;
         bool truncated = false;
         foreach (ushort glyph in GlyphsToPaint(table))
         {
-            // The stops of a color line, which the table bounds, and their sort are the allocation of a traversal.
-            long limit = (64L * bytes.Length) + 4096;
-            ColrTraversalResult result = default;
-            int firstHash = 0;
-            allocated = Allocated(() => result = Paint(table, glyph, out firstHash));
-            if (allocated > limit)
+            for (int i = 0; i < variations.Length; i++)
             {
-                throw new FuzzFindingException($"Painting glyph {glyph} of a table of {bytes.Length} bytes allocated {allocated} bytes.");
-            }
+                ColrVariation variation = variations[i];
 
-            if (Paint(table, glyph, out int secondHash) != result || firstHash != secondHash)
-            {
-                throw new FuzzFindingException($"Painting glyph {glyph} twice gave other calls.");
-            }
+                // The stops of a color line, which the table bounds, and their sort are the allocation of a traversal.
+                long limit = (64L * bytes.Length) + 4096;
+                ColrTraversalResult result = default;
+                int firstHash = 0;
+                allocated = Allocated(() => result = Paint(table, glyph, variation, out firstHash));
+                if (allocated > limit)
+                {
+                    throw new FuzzFindingException($"Painting glyph {glyph} of a table of {bytes.Length} bytes allocated {allocated} bytes.");
+                }
 
-            if (result.HasPaint)
-            {
-                painted++;
-            }
+                if (Paint(table, glyph, variation, out int secondHash) != result || firstHash != secondHash)
+                {
+                    throw new FuzzFindingException($"Painting glyph {glyph} twice gave other calls.");
+                }
 
-            edges += result.Edges;
-            truncated |= result.IsTruncated;
+                // The outcome is that of the default instance, and the others have to meet the rules.
+                if (i == 0)
+                {
+                    if (result.HasPaint)
+                    {
+                        painted++;
+                    }
+
+                    edges += result.Edges;
+                    truncated |= result.IsTruncated;
+                }
+            }
         }
 
-        return $"loaded {table.BaseGlyphPaintCount} paints, {painted} painted, {edges} edges{(truncated ? ", truncated" : string.Empty)}";
+        return $"loaded {table.BaseGlyphPaintCount} paints, {painted} painted, {edges} edges{(truncated ? ", truncated" : string.Empty)}{(table.HasVariations ? ", varied" : string.Empty)}";
+    }
+
+    // The coordinates of the axes of the store, from the pattern, which repeats.
+    private static ColrVariation CreateVariation(ColrTable table, short[] pattern)
+    {
+        short[] coordinates = new short[table.VariationAxisCount];
+        for (int i = 0; i < coordinates.Length; i++)
+        {
+            coordinates[i] = pattern[i % pattern.Length];
+        }
+
+        return table.CreateVariation(coordinates);
     }
 
     private static HashSet<ushort> GlyphsToPaint(ColrTable table)
@@ -144,10 +175,10 @@ internal static class ColrPaintOracle
         return glyphs;
     }
 
-    private static ColrTraversalResult Paint(ColrTable table, ushort glyph, out int hash)
+    private static ColrTraversalResult Paint(ColrTable table, ushort glyph, ColrVariation variation, out int hash)
     {
         var painter = new CheckingPainter();
-        ColrTraversalResult result = ColrPaintTraversal.Paint(table, glyph, GlyphCount, painter);
+        ColrTraversalResult result = ColrPaintTraversal.Paint(table, glyph, GlyphCount, painter, variation);
         painter.Finish(glyph, result);
         hash = painter.Hash.ToHashCode();
         return result;
@@ -178,6 +209,10 @@ internal static class ColrPaintOracle
         {
             this.Push('c', HashCode.Combine("clipBox", box, transform));
             CheckFinite(transform);
+            if (!float.IsFinite(box.XMin + box.YMin + box.XMax + box.YMax))
+            {
+                throw new FuzzFindingException($"A clip box is not finite: {box}.");
+            }
         }
 
         public void PopClip() => this.Pop('c', "PopClip", 0);
@@ -187,18 +222,21 @@ internal static class ColrPaintOracle
         public void FillLinearGradient(Vector2 p0, Vector2 p1, ReadOnlySpan<ColrColorStop> stops, GradientExtend extend, in Matrix3x2 transform)
         {
             this.CheckGradient(stops, extend, transform);
+            CheckFinite(p0.X + p0.Y + p1.X + p1.Y);
             this.Record(HashCode.Combine("linear", p0, p1, extend, transform, HashStops(stops)));
         }
 
         public void FillRadialGradient(Vector2 c0, float r0, Vector2 c1, float r1, ReadOnlySpan<ColrColorStop> stops, GradientExtend extend, in Matrix3x2 transform)
         {
             this.CheckGradient(stops, extend, transform);
+            CheckFinite(c0.X + c0.Y + r0 + c1.X + c1.Y + r1);
             this.Record(HashCode.Combine("radial", c0, r0, c1, r1, HashCode.Combine(extend, transform, HashStops(stops))));
         }
 
         public void FillSweepGradient(Vector2 center, float startAngle, float endAngle, ReadOnlySpan<ColrColorStop> stops, GradientExtend extend, in Matrix3x2 transform)
         {
             this.CheckGradient(stops, extend, transform);
+            CheckFinite(center.X + center.Y + startAngle + endAngle);
             this.Record(HashCode.Combine("sweep", center, startAngle, endAngle, extend, transform, HashStops(stops)));
         }
 
@@ -254,6 +292,14 @@ internal static class ColrPaintOracle
             if (!float.IsFinite(m.M11) || !float.IsFinite(m.M12) || !float.IsFinite(m.M21) || !float.IsFinite(m.M22) || !float.IsFinite(m.M31) || !float.IsFinite(m.M32))
             {
                 throw new FuzzFindingException($"A matrix is not finite: {m}.");
+            }
+        }
+
+        private static void CheckFinite(float sum)
+        {
+            if (!float.IsFinite(sum))
+            {
+                throw new FuzzFindingException("A gradient has a point, a radius or an angle that is not finite.");
             }
         }
 

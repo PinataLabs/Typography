@@ -89,7 +89,7 @@ internal static class ColrGlyphRenderer
                 // The outlines of the clips are unhinted: the graph can rotate or skew an outline after hinting would have fitted it.
                 Vector2 scale = new Vector2(scaledPPEM) / glyph.ScaleFactor;
                 DevicePainter painter = new(renderer, glyph.FontMetrics, cpal, palette, renderLocation, scale, glyph.Offset * scale, rotation);
-                ColrPaintTraversal.Paint(colr, glyph.GlyphId, glyph.FontMetrics.GlyphCount, painter);
+                ColrPaintTraversal.Paint(colr, glyph.GlyphId, glyph.FontMetrics.GlyphCount, painter, glyph.FontMetrics.ColrVariation);
             }
 
             glyph.RenderDecorationsTo(renderer, location, mode, rotation, scaledPPEM);

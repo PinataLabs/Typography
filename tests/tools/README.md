@@ -940,14 +940,22 @@ case: each of the 32 paint formats (the script fails when one is missing), each 
 of the 28 composite modes, a color line with stops out of order and outside 0 to 1, a color line of one stop, a linear
 gradient whose third point is not at right angles to the first two, glyphs that name each other with `PaintColrGlyph`,
 glyphs that share layers through a `PaintColrLayers` that starts inside the `LayerList`, clip boxes of format 1 and 2,
-and a glyph that has a version 0 and a version 1 record. The `Var` formats have the variation index base 0xFFFFFFFF, which
-is no deltas, so the default instance paints as the static formats do. Issue D adds a font with a variation store.
+and a glyph that has a version 0 and a version 1 record. The font has two axes (`VARA` 0 to 1000, `VARB` -500 to 500),
+`gvar` deltas for one glyph (`vbox`), and a COLR `ItemVariationStore` and `DeltaSetIndexMap` of three regions. The original
+`Var` glyphs keep the variation index base 0xFFFFFFFF (no deltas), and the glyphs after `hairline` (`varied_*` and
+`noclip_varied_*`) have real index bases for every `Var` format, a clip box of format 2 with deltas, and a varied outline
+that clips. The map is not the identity, so a reader that skips it reads other rows (issue #295).
 
 HarfBuzz 15.0.0 paints each glyph with `hb_font_paint_glyph`, and the script records what the library is meant to emit
 (decision 1 of ADR 0002) instead of the raw calls: it keeps the transform stack, projects the third point of a linear
 gradient, normalises the color line, and gives sweep angles in degrees. The docstring of the script has the list. HarfBuzz
 paints a glyph only when it knows the extent of its graph, so a glyph that fills with no `PaintGlyph` above the fill has
 a clip box.
+
+The reference holds each glyph at the default instance, and again at two instances that HarfBuzz paints with
+`set_variations` (`VARA` 1000, and `VARA` 500 with `VARB` -250), with the paint events and the extents of each. The script fails
+when a glyph that has deltas paints as it does at the default instance. `ColrPaintReferenceTests`,
+`ColrPaintRenderingTests` and `ColrPaintBoundsTests` check each glyph at each instance.
 
 `ColrPaintReferenceTests` runs `ColrPaintTraversal` on each glyph and compares the events with the reference, to 1/64 for
 coordinates and angles and 1.5 for an 8-bit color. A sweep gradient has its angles in units of 180 degrees from -1, so the

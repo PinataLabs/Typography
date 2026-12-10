@@ -493,6 +493,187 @@ public class ColrPaintTraversalTests
         await Assert.That(((object[])linear[6]).Cast<object[]>().Select(s => Convert.ToDouble(s[0])).ToArray()).IsEquivalentTo([0.0, 1.0]);
     }
 
+    // The calls of ColrHostileTables.Varied at the coordinate of its one axis: the box, the shift of the clip and the alpha.
+    private static async Task AssertVaried(byte[] bytes, short coordinate, (double XMin, double YMin, double XMax, double YMax) box, (double X, double Y) shift, double alpha)
+    {
+        ColrTable table = ColrTable.Parse(bytes)!;
+        RecordingColrPainter painter = new();
+
+        ColrTraversalResult result = ColrPaintTraversal.Paint(table, 1, GlyphCount, painter, table.CreateVariation([coordinate]));
+
+        double[] clipBox = [.. painter.Of("clipBox").Single().Skip(1).Take(4).Select(Convert.ToDouble)];
+        double[] clipGlyph = [.. ((object[])painter.Of("clipGlyph").Single()[2]).Select(Convert.ToDouble)];
+        double solidAlpha = Convert.ToDouble(((object[])painter.Of("solid").Single()[1])[4]);
+        await Assert.That(result.IsTruncated).IsFalse();
+        await Assert.That(painter.Open).IsEqualTo(0);
+        await Assert.That(clipBox[0]).IsEqualTo(box.XMin).Within(0.01);
+        await Assert.That(clipBox[1]).IsEqualTo(box.YMin).Within(0.01);
+        await Assert.That(clipBox[2]).IsEqualTo(box.XMax).Within(0.01);
+        await Assert.That(clipBox[3]).IsEqualTo(box.YMax).Within(0.01);
+        await Assert.That(clipGlyph[4]).IsEqualTo(shift.X).Within(0.01);
+        await Assert.That(clipGlyph[5]).IsEqualTo(shift.Y).Within(0.01);
+
+        // The reference gives the alpha of the palette entry and of the paint multiplied, in 8 bits.
+        await Assert.That(solidAlpha).IsEqualTo(Math.Round(alpha * 255)).Within(0.5);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task AVarPaintAndAClipBoxTakeTheDeltasOfTheInstance(bool withMap)
+    {
+        byte[] bytes = ColrHostileTables.Varied(withMap);
+
+        // The delta of each field is its row at the region scalar: at the peak, the whole row, and at half of it, half the row.
+        await AssertVaried(bytes, 16384, (10, 20, 970, 960), (120, 170), 0.5);
+        await AssertVaried(bytes, 8192, (5, 10, 985, 980), (110, 185), 0.75);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task TheDefaultInstanceHasNoDeltas(bool withMap)
+    {
+        byte[] bytes = ColrHostileTables.Varied(withMap);
+
+        await AssertVaried(bytes, 0, (0, 0, 1000, 1000), (100, 200), 1);
+
+        // The default variation is the one of a face, which a table without a store also gives.
+        ColrTable table = ColrTable.Parse(bytes)!;
+        RecordingColrPainter painter = new();
+        ColrPaintTraversal.Paint(table, 1, GlyphCount, painter);
+        await Assert.That(Convert.ToDouble(painter.Of("clipBox").Single()[3])).IsEqualTo(1000.0).Within(0.01);
+    }
+
+    [Test]
+    public async Task ADeltaIndexThatTheStoreLacksIsNoDelta()
+    {
+        // The outer index 5 and the index 0xFFFFFFFE with its field number added name no rows, so the paints are as the font gives them.
+        await AssertVaried(ColrHostileTables.VariedOutOfRange(), 16384, (0, 0, 1000, 1000), (100, 200), 1);
+    }
+
+    [Test]
+    public async Task AMapThatIsMalformedIsDroppedAndTheStoreStays()
+    {
+        // The map offset is at 26 in the header, and here it is past the end of the table. HarfBuzz neuters that offset alone, so
+        // the index of a paint goes to the store as the outer index in its high 16 bits and the inner index in its low 16 bits.
+        // The store holds the rows in reverse, so the paints read the rows 6 - i: the alpha -40, the shift (-30, 20), and the box
+        // from 10, -30, 20, -8192, whose maximum y is below its minimum.
+        byte[] bytes = ColrHostileTables.Varied(true);
+        bytes[26] = 0x7F;
+        ColrTable table = ColrTable.Parse(bytes)!;
+        RecordingColrPainter painter = new();
+
+        ColrPaintTraversal.Paint(table, 1, GlyphCount, painter, table.CreateVariation([16384]));
+
+        double[] clipGlyph = [.. ((object[])painter.Of("clipGlyph").Single()[2]).Select(Convert.ToDouble)];
+        await Assert.That(table.HasVariations).IsTrue();
+        await Assert.That(clipGlyph[4]).IsEqualTo(70.0).Within(0.01);
+        await Assert.That(clipGlyph[5]).IsEqualTo(220.0).Within(0.01);
+    }
+
+    [Test]
+    public async Task AClipBoxThatTheDeltasInvertPaintsNothing()
+    {
+        // The maximum x of the box (0, 0, 1000, 1000) has a delta of -1100, so at the peak the box runs from 0 to -100. HarfBuzz
+        // clips with it as an empty clip, and no box of the library is inverted.
+        ColrTableBytes bytes = new();
+        bytes.AddBaseGlyph(1, bytes.AddSolid(1));
+        bytes.AddVariableClip(1, 1, (0, 0, 1000, 1000), 0);
+        bytes.SetVariations(VariationBytes.Store(1, [[0, 16384, 16384]], new VariationBytes.ItemData([0], 1, [[0], [0], [-1100], [0]])));
+        ColrTable table = ColrTable.Parse(bytes.ToArray())!;
+
+        bool found = table.TryGetClipBox(1, out ColrClipBox box, table.CreateVariation([16384]));
+
+        await Assert.That(found).IsTrue();
+        await Assert.That(box.XMin).IsEqualTo(box.XMax);
+        await Assert.That(box.YMin).IsEqualTo(box.YMax);
+    }
+
+    [Test]
+    public async Task ADefaultColrVariationHasNoDeltas()
+    {
+        ColrVariation none = default;
+
+        await Assert.That(none.IsEmpty).IsTrue();
+        await Assert.That(none.GetDelta(0, 0)).IsEqualTo(0F);
+    }
+
+    [Test]
+    public async Task ALinearGradientWhoseThirdPointIsAlmostOnTheLineOfTheFirstTwoHasNoDirection()
+    {
+        // p0 = (0, 0), p1 = (0, 50), p2 = (0, 100) lie on a line, and a delta of 5 on the x of p1 at the coordinate 1/16384 moves
+        // p1 off it by 0.0003. The direction is then 0.0003 long and not 0, which is no gradient, as it is at the default instance.
+        ColrTableBytes bytes = new();
+        bytes.AddBaseGlyph(1, bytes.AddVarLinearGradient(0, [(0.0, 1, 0xFFFFFFFF), (1.0, 2, 0xFFFFFFFF)], 0, 0, 0, 50, 0, 100, 0));
+        bytes.SetVariations(VariationBytes.Store(1, [[0, 16384, 16384]], new VariationBytes.ItemData([0], 1, [[0], [0], [5], [0], [0], [0]])));
+        ColrTable table = ColrTable.Parse(bytes.ToArray())!;
+
+        foreach (short coordinate in new short[] { 0, 1, 16384 })
+        {
+            RecordingColrPainter painter = new();
+            ColrPaintTraversal.Paint(table, 1, GlyphCount, painter, table.CreateVariation([coordinate]));
+
+            // At the peak, p1 is 5 units off the line and the direction is 5 units long, which is a gradient.
+            await Assert.That(painter.Of("linear").Count()).IsEqualTo(coordinate == 16384 ? 1 : 0);
+        }
+    }
+
+    [Test]
+    public async Task AVariedRadiusThatGoesNegativeReachesThePainterAsItIs()
+    {
+        // HarfBuzz 15.0.0 gives the radial gradient radius0 + delta without a clamp. Here 10 - 30 is -20.
+        ColrTableBytes bytes = new();
+        bytes.AddBaseGlyph(1, bytes.AddVarRadialGradient(0, [(0.0, 1, 0xFFFFFFFF), (1.0, 2, 0xFFFFFFFF)], 0, 0, 10, 0, 0, 100, 0));
+        bytes.SetVariations(VariationBytes.Store(1, [[0, 16384, 16384]], new VariationBytes.ItemData([0], 1, [[0], [0], [-30], [0], [0], [0]])));
+        ColrTable table = ColrTable.Parse(bytes.ToArray())!;
+        RecordingColrPainter painter = new();
+
+        ColrPaintTraversal.Paint(table, 1, GlyphCount, painter, table.CreateVariation([16384]));
+
+        object[] radial = painter.Of("radial").Single();
+        await Assert.That(Convert.ToDouble(radial[3])).IsEqualTo(-20.0).Within(0.01);
+        await Assert.That(Convert.ToDouble(radial[6])).IsEqualTo(100.0).Within(0.01);
+    }
+
+    [Test]
+    public async Task ATableWithoutAStoreHasNoDeltas()
+    {
+        // A table that has the paints of a variable font and no store, and the store offset at 30 of the header is 0.
+        byte[] bytes = ColrHostileTables.Varied(false);
+        bytes[30] = bytes[31] = bytes[32] = bytes[33] = 0;
+        ColrTable table = ColrTable.Parse(bytes)!;
+
+        await Assert.That(table.HasVariations).IsFalse();
+        await AssertVaried(bytes, 16384, (0, 0, 1000, 1000), (100, 200), 1);
+    }
+
+    [Test]
+    public async Task AColorLineWhoseVariedOffsetsFallOutOfOrderIsSortedAtTheInstance()
+    {
+        // Three stops at 0, 0.5 and 1 where the middle stop has a delta of +0.75 (12288 in F2Dot14), so at the peak it is at 1.25,
+        // past the last stop. The stops that the painter gets run from 0 to 1 in the order of the varied offsets.
+        ColrTableBytes table = new();
+        table.AddBaseGlyph(1, table.AddVarLinearGradient(0, [(0.0, 1, 0xFFFFFFFF), (0.5, 2, 0u), (1.0, 3, 0xFFFFFFFF)], 0, 0, 100, 0, 0, 50, -1));
+        table.SetVariations(VariationBytes.Store(1, [[0, 16384, 16384]], new VariationBytes.ItemData([0], 1, [[12288], [0]])));
+        ColrTable parsed = ColrTable.Parse(table.ToArray())!;
+        RecordingColrPainter painter = new();
+
+        ColrPaintTraversal.Paint(parsed, 1, GlyphCount, painter, parsed.CreateVariation([16384]));
+
+        object[][] stops = [.. ((object[])painter.Events.Single()[6]).Cast<object[]>()];
+        await Assert.That(stops.Length).IsEqualTo(3);
+        double[] expectedOffsets = [0.0, 0.8, 1.0];
+        int[] expectedPalette = [1, 3, 2];
+        for (int i = 0; i < stops.Length; i++)
+        {
+            await Assert.That(Convert.ToDouble(stops[i][0])).IsEqualTo(expectedOffsets[i]).Within(0.001);
+
+            // The palette entry i is the color (i, 0, 0, 255) of a recording without a palette.
+            await Assert.That(Convert.ToDouble(((object[])stops[i][1])[1])).IsEqualTo(expectedPalette[i]);
+        }
+    }
+
     // Takes every call and keeps nothing, so that a measure of allocation sees the traversal and not the recording.
     private sealed class NullPainter : IColrPainter
     {

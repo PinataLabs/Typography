@@ -29,6 +29,8 @@ internal sealed class ColrTableBytes
     private readonly List<(ushort Glyph, int Paint)> baseGlyphs = [];
     private readonly List<int> layers = [];
     private readonly List<(ushort Start, ushort End, byte[] Box)> clips = [];
+    private byte[]? variationStore;
+    private byte[]? variationMap;
 
     /// <summary>
     /// Reserves room for a paint.
@@ -91,17 +93,67 @@ internal sealed class ColrTableBytes
     }
 
     /// <summary>
-    /// Adds a clip box of format 2, which has the variation index base of a box that does not vary.
+    /// Adds a clip box of format 2, which has the variation index base of a box that does not vary unless a base is given.
     /// </summary>
     /// <param name="start">The first glyph.</param>
     /// <param name="end">The last glyph.</param>
     /// <param name="box">The box as xMin, yMin, xMax, yMax.</param>
-    public void AddVariableClip(ushort start, ushort end, (short XMin, short YMin, short XMax, short YMax) box)
+    /// <param name="varIndexBase">The variation index base, which is 0xFFFFFFFF for no deltas.</param>
+    public void AddVariableClip(ushort start, ushort end, (short XMin, short YMin, short XMax, short YMax) box, uint varIndexBase = 0xFFFFFFFF)
     {
         this.AddClip(start, end, box);
         (ushort s, ushort e, byte[] bytes) = this.clips[^1];
         bytes[0] = 2;
-        this.clips[^1] = (s, e, [.. bytes, 0xFF, 0xFF, 0xFF, 0xFF]);
+        List<byte> all = [.. bytes];
+        UInt32(all, varIndexBase);
+        this.clips[^1] = (s, e, [.. all]);
+    }
+
+    /// <summary>
+    /// Gives the table an <c>ItemVariationStore</c>, and a <c>DeltaSetIndexMap</c> when one is given. They follow the paints.
+    /// </summary>
+    /// <param name="store">The bytes of the store.</param>
+    /// <param name="map">The bytes of the map, or <see langword="null"/> for a table without one.</param>
+    public void SetVariations(byte[] store, byte[]? map = null)
+    {
+        this.variationStore = store;
+        this.variationMap = map;
+    }
+
+    /// <summary>
+    /// Adds a PaintVarSolid.
+    /// </summary>
+    /// <param name="paletteIndex">The palette entry.</param>
+    /// <param name="alpha">The alpha.</param>
+    /// <param name="varIndexBase">The variation index base, which is 0xFFFFFFFF for no deltas.</param>
+    /// <returns>The position of the paint.</returns>
+    public int AddVarSolid(ushort paletteIndex, double alpha, uint varIndexBase)
+    {
+        int position = this.Reserve(9);
+        List<byte> bytes = [3];
+        UInt16(bytes, paletteIndex);
+        Int16(bytes, F2Dot14(alpha));
+        UInt32(bytes, varIndexBase);
+        this.Write(position, [.. bytes]);
+        return position;
+    }
+
+    /// <summary>
+    /// Writes a PaintVarTranslate.
+    /// </summary>
+    /// <param name="position">The position of the paint.</param>
+    /// <param name="child">The position of the child paint.</param>
+    /// <param name="dx">The shift in x.</param>
+    /// <param name="dy">The shift in y.</param>
+    /// <param name="varIndexBase">The variation index base, which is 0xFFFFFFFF for no deltas.</param>
+    public void WriteVarTranslate(int position, int child, short dx, short dy, uint varIndexBase)
+    {
+        List<byte> bytes = [15];
+        Offset24(bytes, child - position);
+        Int16(bytes, dx);
+        Int16(bytes, dy);
+        UInt32(bytes, varIndexBase);
+        this.Write(position, [.. bytes]);
     }
 
     /// <summary>
@@ -267,6 +319,54 @@ internal sealed class ColrTableBytes
     }
 
     /// <summary>
+    /// Adds a PaintVarLinearGradient and its VarColorLine, which follows it. Each stop has full alpha.
+    /// </summary>
+    /// <param name="extend">The extend mode.</param>
+    /// <param name="stops">The offset of each stop in the F2Dot14 range, its palette index and its variation index base.</param>
+    /// <param name="points">The three points as x0, y0, x1, y1, x2, y2, and then the variation index base of the paint.</param>
+    /// <returns>The position of the paint.</returns>
+    public int AddVarLinearGradient(byte extend, (double Offset, ushort PaletteIndex, uint VarIndexBase)[] stops, params int[] points)
+        => this.AddVarGradient(5, extend, stops, points);
+
+    /// <summary>
+    /// Adds a PaintVarRadialGradient and its VarColorLine, which follows it. Each stop has full alpha.
+    /// </summary>
+    /// <param name="extend">The extend mode.</param>
+    /// <param name="stops">The offset of each stop in the F2Dot14 range, its palette index and its variation index base.</param>
+    /// <param name="fields">The fields as x0, y0, r0, x1, y1, r1, and then the variation index base of the paint.</param>
+    /// <returns>The position of the paint.</returns>
+    public int AddVarRadialGradient(byte extend, (double Offset, ushort PaletteIndex, uint VarIndexBase)[] stops, params int[] fields)
+        => this.AddVarGradient(7, extend, stops, fields);
+
+    private int AddVarGradient(byte format, byte extend, (double Offset, ushort PaletteIndex, uint VarIndexBase)[] stops, int[] points)
+    {
+        int position = this.Reserve(20);
+        int colorLine = this.Reserve(3 + (10 * stops.Length));
+        List<byte> bytes = [format];
+        Offset24(bytes, colorLine - position);
+        foreach (int point in points.Take(6))
+        {
+            Int16(bytes, (short)point);
+        }
+
+        UInt32(bytes, (uint)points[6]);
+        this.Write(position, [.. bytes]);
+
+        bytes = [extend];
+        UInt16(bytes, (ushort)stops.Length);
+        foreach ((double offset, ushort paletteIndex, uint varIndexBase) in stops)
+        {
+            Int16(bytes, F2Dot14(offset));
+            UInt16(bytes, paletteIndex);
+            Int16(bytes, F2Dot14(1));
+            UInt32(bytes, varIndexBase);
+        }
+
+        this.Write(colorLine, [.. bytes]);
+        return position;
+    }
+
+    /// <summary>
     /// Writes the table.
     /// </summary>
     /// <returns>The bytes of the table.</returns>
@@ -290,8 +390,12 @@ internal sealed class ColrTableBytes
         UInt32(bytes, (uint)baseGlyphList);
         UInt32(bytes, (uint)layerList);
         UInt32(bytes, (uint)clipList);
-        UInt32(bytes, 0);
-        UInt32(bytes, 0);
+
+        // The store and the map follow the paints, and a table without them has the offset 0.
+        int variationsStart = paintsStart + this.paints.Count;
+        int mapSize = this.variationMap?.Length ?? 0;
+        UInt32(bytes, this.variationMap is null ? 0 : (uint)variationsStart);
+        UInt32(bytes, this.variationStore is null ? 0 : (uint)(variationsStart + mapSize));
 
         if (this.baseGlyphs.Count > 0)
         {
@@ -333,6 +437,16 @@ internal sealed class ColrTableBytes
         }
 
         bytes.AddRange(this.paints);
+        if (this.variationMap is not null)
+        {
+            bytes.AddRange(this.variationMap);
+        }
+
+        if (this.variationStore is not null)
+        {
+            bytes.AddRange(this.variationStore);
+        }
+
         return [.. bytes];
     }
 
