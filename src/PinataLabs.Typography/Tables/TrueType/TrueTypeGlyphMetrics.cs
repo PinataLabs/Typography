@@ -40,6 +40,7 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
         TextDecorations textDecorations,
         GlyphType glyphType = GlyphType.Standard,
         GlyphColor? glyphColor = null,
+        ushort? paletteEntry = null,
         GlyphVector varied = default,
         short? verticalOriginY = null)
         : base(
@@ -56,6 +57,7 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
               textDecorations,
               glyphType,
               glyphColor,
+              paletteEntry,
               verticalOriginY)
     {
         this.glyphs = glyphs;
@@ -113,15 +115,16 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
 
         Matrix3x2 rotation = GetRotationMatrix(mode);
         FontRectangle box = this.GetBoundingBox(mode, renderLocation, scaledPPEM);
-        GlyphRendererParameters parameters = new(this, this.TextRun, pointSize, dpi, mode);
+        GlyphColor? color = this.GetGlyphColor(options.ColorPalette);
+        GlyphRendererParameters parameters = new(this, color, this.TextRun, pointSize, dpi, mode);
 
         if (renderer.BeginGlyph(in box, in parameters))
         {
             if (!ShouldRenderWhiteSpaceOnly(this.CodePoint))
             {
-                if (this.GlyphColor.HasValue && renderer is IColorGlyphRenderer colorSurface)
+                if (color.HasValue && renderer is IColorGlyphRenderer colorSurface)
                 {
-                    colorSurface.SetColor(this.GlyphColor.Value);
+                    colorSurface.SetColor(color.Value);
                 }
 
                 Vector2 scale = new Vector2(scaledPPEM) / this.ScaleFactor;

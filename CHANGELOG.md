@@ -41,6 +41,32 @@ Unicode conformance suites to that version.
   can skip what is not a word. The rules are those of Unicode 18.0.0, and `WordBreakTest.txt` and
   `SentenceBreakTest.txt` pass in full. The data is two new tries, which add 11.6 KB to each assembly of the package
   after compression. `UnicodeInfo.Version` does not change (#257).
+- **`TextOptions.ColorPalette`.** It chooses the CPAL palette that colors the layers of a COLR version 0 glyph:
+  `ColorPalette.Default` (palette 0), `Light` and `Dark` (the first palette that the CPAL version 1 type flags mark
+  for that background), or `ColorPalette.FromIndex(n)`. An index past the last palette, and a `Light` or `Dark` that
+  no palette satisfies, give palette 0. The color is chosen when the glyph is rendered, so the cached glyph metrics
+  do not depend on the palette. `GlyphMetrics.GlyphColor` still holds the color of palette 0. COLR version 1 is not
+  part of this change (#259, #261).
+- **`FontMetrics.GetColorPalettes(culture)` and `GetColorPaletteEntryNames(culture)`.** They list the palettes of a
+  font with their index, name, `ColorPaletteTypes` flags and colors, and the name of each palette entry, from the
+  CPAL version 1 name IDs. Names resolve as the name table does for any culture. A font with no CPAL table gives
+  empty lists. The palette count, flags and name IDs match HarfBuzz `hb_ot_color_palette_*`.
+- **`FontMetrics.GetFeatures` and `OpenTypeFeature`.** `GetFeatures()` and `GetFeatures(CultureInfo?)` list the features
+  of the GSUB and GPOS tables of a font, one entry for each tag, sorted by tag. `GetFeatures(ScriptClass script,
+  Tag? language = null, CultureInfo? culture = null)` lists the optional features of the language system that the
+  shapers choose for a script and a language, as `hb_ot_layout_language_get_feature_tags` does; the required feature is
+  left out. Each `OpenTypeFeature` has `Tag`, `InGsub` and `InGpos`, and for the `ssXX` and `cvXX` features the names
+  of their FeatureParams: `UiName`, and for `cvXX` `Tooltip`, `SampleText` and `ParameterLabels`. Names come from the
+  `name` table: the record for the culture, else US English, else the first Windows record, else the first record. A
+  FeatureParams table that is not within the font table, a name ID below 256, or a first label ID of 0 gives no names.
+  The loader reads FeatureParams, which it dropped before (#256).
+
+### Changed
+
+- **The CPAL type, palette label and entry label arrays are read, and checked against the table.** An array whose
+  offset leaves the table is treated as absent. Color records that leave the table give every palette no color. An
+  entry whose record a palette does not have takes the color of the same entry in palette 0, in `GetColorPalettes`
+  and when rendering, so a hostile font cannot make the loader read or index past its data.
 
 ## [1.0.1] - 2026-12-10
 

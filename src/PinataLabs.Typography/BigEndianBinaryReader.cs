@@ -68,6 +68,16 @@ internal class BigEndianBinaryReader : IDisposable
     public Stream BaseStream { get; }
 
     /// <summary>
+    /// Gets a value indicating whether a range of the table is within the table. An offset that a font gives for a
+    /// table can point past its end, and a caller checks it with this before it seeks.
+    /// </summary>
+    /// <param name="offset">The offset of the range from the start of the table.</param>
+    /// <param name="size">The size of the range in bytes.</param>
+    /// <returns><see langword="true"/> if the whole range is within the table.</returns>
+    public bool IsWithinTable(long offset, long size)
+        => offset >= 0 && size >= 0 && this.StartOfStream + offset + size <= this.EndOfTable;
+
+    /// <summary>
     /// Seeks within the stream.
     /// </summary>
     /// <param name="offset">Offset to seek to.</param>

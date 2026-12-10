@@ -179,6 +179,11 @@ internal partial class StreamFontMetrics : FontMetrics
         (this.horizontalMetrics, this.verticalMetrics) = this.Initialize(tables, mvar);
     }
 
+    /// <summary>
+    /// Gets the CPAL table, which an instance shares with its face.
+    /// </summary>
+    internal CpalTable? Cpal => this.FontTables.Cpal;
+
     private IFontTables FontTables => this.outlineType == OutlineType.TrueType ? this.trueTypeFontTables! : this.compactFontTables!;
 
     /// <summary>

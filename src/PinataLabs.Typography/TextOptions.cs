@@ -49,6 +49,7 @@ public class TextOptions
         this.LayoutMode = options.LayoutMode;
         this.KerningMode = options.KerningMode;
         this.ColorFontSupport = options.ColorFontSupport;
+        this.ColorPalette = options.ColorPalette;
         this.FeatureTags = new List<Tag>(options.FeatureTags);
         this.TextRuns = new List<TextRun>(options.TextRuns);
         this.Script = options.Script;
@@ -193,6 +194,13 @@ public class TextOptions
     /// Gets or sets a value indicating whether to enable various color font formats.
     /// </summary>
     public ColorFontSupport ColorFontSupport { get; set; } = ColorFontSupport.MicrosoftColrFormat;
+
+    /// <summary>
+    /// Gets or sets the CPAL palette that colors the layers of color glyphs. The default is palette 0.
+    /// A font that has no palette of the choice uses palette 0, and the choice has no effect when
+    /// <see cref="ColorFontSupport"/> is <see cref="ColorFontSupport.None"/>.
+    /// </summary>
+    public ColorPalette ColorPalette { get; set; }
 
     /// <summary>
     /// Gets or sets the collection of additional feature tags to apply during glyph shaping.
