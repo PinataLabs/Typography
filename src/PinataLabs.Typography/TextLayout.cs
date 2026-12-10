@@ -1073,7 +1073,7 @@ internal static class TextLayout
                             // Exact length match. Check for CJK
                             if (keepAll)
                             {
-                                TextLine split = textLine.SplitAt(lineBreaks[FindFittingBreak(lineBreaks, lastLineBreakIndex, textLine, softHyphens, wrappingLength)], keepAll);
+                                TextLine split = SplitAtFittingBreak(lastLineBreakIndex);
                                 if (split != textLine)
                                 {
                                     textLines.Add(textLine);
@@ -1083,11 +1083,13 @@ internal static class TextLayout
                             }
                             else
                             {
-                                // A line that does not fit with the hyphen of a break after a soft hyphen breaks at an
-                                // earlier opportunity, if it has one.
-                                EndLine(softHyphens?.Fits(textLine, codePointIndex, wrappingLength) == false && lineBreakIndex > 0
-                                    ? textLine.SplitAt(lineBreaks[FindFittingBreak(lineBreaks, lineBreakIndex - 1, textLine, softHyphens, wrappingLength)], keepAll)
-                                    : textLine);
+                                // The line ends at the break, as the other breaks do, or at an earlier one when it does
+                                // not fit with the hyphen of this one. A line that breaks anywhere and fits at none gives
+                                // up the word before the hyphen.
+                                TextLine split = SplitAtFittingBreak(lineBreakIndex);
+                                EndLine(split == textLine && breakWord
+                                    ? SplitBeforeUnfittingHyphen(textLine, currentLineBreak.PositionWrap, softHyphens, wrappingLength, keepAll)
+                                    : split);
                             }
                         }
                         else if (currentLineBreak.PositionWrap <= codePointIndex)
@@ -1101,7 +1103,7 @@ internal static class TextLayout
                             // Split the current text line into two at the last wrapping point if the current glyph
                             // does not represent whitespace. Whitespace characters will be correctly trimmed at the
                             // next iteration.
-                            TextLine split = textLine.SplitAt(lineBreaks[FindFittingBreak(lineBreaks, lastLineBreakIndex, textLine, softHyphens, wrappingLength)], keepAll);
+                            TextLine split = SplitAtFittingBreak(lastLineBreakIndex);
                             if (split != textLine)
                             {
                                 textLines.Add(textLine);
@@ -1221,7 +1223,7 @@ internal static class TextLayout
 
                 if (wrapAfterGlyph is int wrap)
                 {
-                    TextLine split = textLine.SplitAt(lineBreaks[FindFittingBreak(lineBreaks, wrap, textLine, softHyphens, wrappingLength)], keepAll);
+                    TextLine split = SplitAtFittingBreak(wrap);
                     if (split != textLine)
                     {
                         textLines.Add(textLine);
@@ -1267,24 +1269,22 @@ internal static class TextLayout
             lineAdvance = textLine.ScaledLineAdvance;
         }
 
-        // The index of the latest break at or before the one at the index where the line can end: one that adds no hyphen,
-        // or one after a soft hyphen where the line fits with its hyphen. With none, the index itself.
-        static int FindFittingBreak(List<LineBreak> lineBreaks, int index, TextLine line, SoftHyphens? softHyphens, float wrappingLength)
+        // Splits the line at the latest break, up to the one at the index, where it can end: one that adds no hyphen, or
+        // one after a soft hyphen where the line fits with its hyphen. When it fits at none, it splits at the break at the
+        // index, as without hyphens. Returns the glyphs that the line gives up, or the line when it gives up none.
+        TextLine SplitAtFittingBreak(int index)
         {
-            if (softHyphens is null || line.Count == 0)
+            int fitting = index;
+            for (int i = index; softHyphens is not null && i >= 0 && lineBreaks[i].PositionWrap > textLine[0].Offset; i--)
             {
-                return index;
-            }
-
-            for (int i = index; i >= 0 && lineBreaks[i].PositionWrap > line[0].Offset; i--)
-            {
-                if (softHyphens.Fits(line, lineBreaks[i].PositionWrap, wrappingLength))
+                if (softHyphens.Fits(textLine, lineBreaks[i].PositionWrap, wrappingLength))
                 {
-                    return i;
+                    fitting = i;
+                    break;
                 }
             }
 
-            return index;
+            return textLine.SplitAt(lineBreaks[fitting], keepAll);
         }
 
         // A line that breaks anywhere, as WordBreaking.BreakAll and BreakWord allow, and ends after a soft hyphen whose
