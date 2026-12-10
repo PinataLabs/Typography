@@ -1,0 +1,13 @@
+{
+  "harfbuzz": "15.0.0",
+  "rows": [
+    {"name":"LigaturesControl","font":"TextShaper.ttf","text":"fi fi fi","glyphs":[19,1,19,1,19]},
+    {"name":"LigatureOffInSpan","font":"TextShaper.ttf","text":"fi fi fi","runs":[{"start":3,"end":5,"features":["-liga"]}],"glyphs":[19,1,9,10,1,19]},
+    {"name":"LigatureOffInPartOfLigature","font":"TextShaper.ttf","text":"fi fi fi","runs":[{"start":1,"end":2,"features":["-liga"]}],"glyphs":[9,10,1,19,1,19]},
+    {"name":"LigatureOffOnOptions","font":"TextShaper.ttf","text":"fi fi fi","options":{"features":["-liga"]},"glyphs":[9,10,1,9,10,1,9,10]},
+    {"name":"LigatureOnInSpanOverOptions","font":"TextShaper.ttf","text":"fi fi fi","options":{"features":["-liga"]},"runs":[{"start":3,"end":5,"features":["+liga"]}],"glyphs":[9,10,1,19,1,9,10]},
+    {"name":"LanguageControl","font":"TextShaper.ttf","text":"ii fi","glyphs":[10,10,1,19]},
+    {"name":"LanguageTurkish","font":"TextShaper.ttf","text":"ii fi","options":{"language":"TRK "},"glyphs":[23,23,1,19]},
+    {"name":"LanguageTurkishInSpan","font":"TextShaper.ttf","text":"ii fi ii","runs":[{"start":6,"end":8,"language":"TRK "}],"glyphs":[10,10,1,19,1,23,23]}
+  ]
+}
