@@ -4,6 +4,7 @@
 
 using System;
 using System.Numerics;
+using PinataLabs.Typography.Tables.General.Colr;
 using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography.Tables.Cff;
@@ -60,8 +61,18 @@ internal class CffGlyphMetrics : GlyphMetrics
         => new CffGlyphMetrics(this, textRun, codePoint);
 
     /// <inheritdoc/>
+    internal override void WriteOutline<TSink>(ref TSink sink)
+        => this.glyphData.TryWriteOutline(ref sink);
+
+    /// <inheritdoc/>
     internal override void RenderTo(IGlyphRenderer renderer, Vector2 location, Vector2 offset, GlyphLayoutMode mode, TextOptions options)
     {
+        if (this.GlyphType == GlyphType.ColrPaint)
+        {
+            ColrGlyphRenderer.Render(this, renderer, location, offset, mode, options);
+            return;
+        }
+
         // https://www.unicode.org/faq/unsup_char.html
         if (ShouldSkipGlyphRendering(this.CodePoint))
         {

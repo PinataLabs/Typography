@@ -6,6 +6,7 @@ using System.Collections.Concurrent;
 using System.Numerics;
 using PinataLabs.Typography.FontPrograms;
 using PinataLabs.Typography.Tables.Cff;
+using PinataLabs.Typography.Tables.General.Colr;
 using PinataLabs.Typography.Tables.TrueType.Glyphs;
 using PinataLabs.Typography.Unicode;
 
@@ -94,8 +95,27 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
     }
 
     /// <inheritdoc/>
+    internal override void WriteOutline<TSink>(ref TSink sink)
+    {
+        if (this.varied.ControlPoints is not null)
+        {
+            TrueTypeGlyphDecoder.WriteOutline(this.varied.ControlPoints, this.varied.EndPoints, ref sink);
+        }
+        else
+        {
+            this.glyphs.TryWriteOutline(this.GlyphId, ref sink);
+        }
+    }
+
+    /// <inheritdoc/>
     internal override void RenderTo(IGlyphRenderer renderer, Vector2 location, Vector2 offset, GlyphLayoutMode mode, TextOptions options)
     {
+        if (this.GlyphType == GlyphType.ColrPaint)
+        {
+            ColrGlyphRenderer.Render(this, renderer, location, offset, mode, options);
+            return;
+        }
+
         // https://www.unicode.org/faq/unsup_char.html
         if (ShouldSkipGlyphRendering(this.CodePoint))
         {

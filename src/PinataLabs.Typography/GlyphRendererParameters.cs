@@ -22,7 +22,8 @@ public readonly struct GlyphRendererParameters : IEquatable<GlyphRendererParamet
         TextRun textRun,
         float pointSize,
         float dpi,
-        GlyphLayoutMode layoutMode)
+        GlyphLayoutMode layoutMode,
+        int colorPaletteIndex = 0)
     {
         this.FontMetrics = metrics.FontMetrics.Owner;
         this.GlyphId = metrics.GlyphId;
@@ -33,6 +34,7 @@ public readonly struct GlyphRendererParameters : IEquatable<GlyphRendererParamet
         this.TextRun = textRun;
         this.CodePoint = metrics.CodePoint;
         this.LayoutMode = layoutMode;
+        this.ColorPaletteIndex = colorPaletteIndex;
     }
 
     /// <summary>
@@ -47,6 +49,14 @@ public readonly struct GlyphRendererParameters : IEquatable<GlyphRendererParamet
     /// Gets the color details of this glyph.
     /// </summary>
     public GlyphColor GlyphColor { get; }
+
+    /// <summary>
+    /// Gets the index of the CPAL palette that colors this glyph, as <see cref="TextOptions.ColorPalette"/> resolves it for
+    /// the font. A renderer that caches a painted glyph keys it by this index, as the colors of the paint depend on the palette.
+    /// It is 0 for a glyph whose <see cref="GlyphType"/> is not <see cref="GlyphType.ColrPaint"/>, as the color of such a glyph
+    /// is in <see cref="GlyphColor"/>.
+    /// </summary>
+    public int ColorPaletteIndex { get; }
 
     /// <summary>
     /// Gets the type of this glyph.
@@ -122,6 +132,7 @@ public readonly struct GlyphRendererParameters : IEquatable<GlyphRendererParamet
         && other.TextRun.TextAttributes == this.TextRun.TextAttributes
         && other.TextRun.TextDecorations == this.TextRun.TextDecorations
         && other.LayoutMode == this.LayoutMode
+        && other.ColorPaletteIndex == this.ColorPaletteIndex
         && other.GlyphColor.Equals(this.GlyphColor)
         && ReferenceEquals(other.FontMetrics, this.FontMetrics);
 
@@ -143,7 +154,8 @@ public readonly struct GlyphRendererParameters : IEquatable<GlyphRendererParamet
             this.Dpi,
             this.TextRun.TextAttributes,
             this.TextRun.TextDecorations,
-            this.LayoutMode);
+            this.LayoutMode,
+            this.ColorPaletteIndex);
 
         return HashCode.Combine(a, b);
     }

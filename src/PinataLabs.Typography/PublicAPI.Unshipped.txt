@@ -105,3 +105,67 @@ override PinataLabs.Typography.CaretPosition.GetHashCode() -> int
 override PinataLabs.Typography.CaretPosition.ToString() -> string!
 static PinataLabs.Typography.CaretPosition.operator !=(PinataLabs.Typography.CaretPosition left, PinataLabs.Typography.CaretPosition right) -> bool
 static PinataLabs.Typography.CaretPosition.operator ==(PinataLabs.Typography.CaretPosition left, PinataLabs.Typography.CaretPosition right) -> bool
+PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Clear = 0 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Color = 26 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.ColorBurn = 18 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.ColorDodge = 17 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Darken = 15 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Destination = 2 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.DestinationAtop = 10 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.DestinationIn = 6 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.DestinationOut = 8 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.DestinationOver = 4 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Difference = 21 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Exclusion = 22 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.HardLight = 19 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Hue = 24 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Lighten = 16 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Luminosity = 27 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Multiply = 23 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Overlay = 14 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Plus = 12 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Saturation = 25 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Screen = 13 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.SoftLight = 20 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Source = 1 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.SourceAtop = 9 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.SourceIn = 5 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.SourceOut = 7 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.SourceOver = 3 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorCompositeMode.Xor = 11 -> PinataLabs.Typography.ColorCompositeMode
+PinataLabs.Typography.ColorFontSupport.ColrV1 = 2 -> PinataLabs.Typography.ColorFontSupport
+PinataLabs.Typography.ColorStop
+PinataLabs.Typography.ColorStop.Color.get -> PinataLabs.Typography.PaintColor
+PinataLabs.Typography.ColorStop.ColorStop() -> void
+PinataLabs.Typography.ColorStop.Equals(PinataLabs.Typography.ColorStop other) -> bool
+PinataLabs.Typography.ColorStop.Offset.get -> float
+PinataLabs.Typography.GlyphRendererParameters.ColorPaletteIndex.get -> int
+PinataLabs.Typography.GlyphType.ColrPaint = 4 -> PinataLabs.Typography.GlyphType
+PinataLabs.Typography.GradientExtend
+PinataLabs.Typography.GradientExtend.Pad = 0 -> PinataLabs.Typography.GradientExtend
+PinataLabs.Typography.GradientExtend.Reflect = 2 -> PinataLabs.Typography.GradientExtend
+PinataLabs.Typography.GradientExtend.Repeat = 1 -> PinataLabs.Typography.GradientExtend
+PinataLabs.Typography.IPaintGlyphRenderer
+PinataLabs.Typography.IPaintGlyphRenderer.BeginClipPath() -> void
+PinataLabs.Typography.IPaintGlyphRenderer.EndClipPath() -> void
+PinataLabs.Typography.IPaintGlyphRenderer.FillLinearGradient(System.Numerics.Vector2 p0, System.Numerics.Vector2 p1, System.ReadOnlySpan<PinataLabs.Typography.ColorStop> stops, PinataLabs.Typography.GradientExtend extend, System.Numerics.Matrix3x2 transform) -> void
+PinataLabs.Typography.IPaintGlyphRenderer.FillRadialGradient(System.Numerics.Vector2 c0, float r0, System.Numerics.Vector2 c1, float r1, System.ReadOnlySpan<PinataLabs.Typography.ColorStop> stops, PinataLabs.Typography.GradientExtend extend, System.Numerics.Matrix3x2 transform) -> void
+PinataLabs.Typography.IPaintGlyphRenderer.FillSolid(PinataLabs.Typography.PaintColor color) -> void
+PinataLabs.Typography.IPaintGlyphRenderer.FillSweepGradient(System.Numerics.Vector2 center, float startAngle, float endAngle, System.ReadOnlySpan<PinataLabs.Typography.ColorStop> stops, PinataLabs.Typography.GradientExtend extend, System.Numerics.Matrix3x2 transform) -> void
+PinataLabs.Typography.IPaintGlyphRenderer.PopClip() -> void
+PinataLabs.Typography.IPaintGlyphRenderer.PopGroup(PinataLabs.Typography.ColorCompositeMode mode) -> void
+PinataLabs.Typography.IPaintGlyphRenderer.PushGroup() -> void
+PinataLabs.Typography.PaintColor
+PinataLabs.Typography.PaintColor.Color.get -> PinataLabs.Typography.GlyphColor
+PinataLabs.Typography.PaintColor.Equals(PinataLabs.Typography.PaintColor other) -> bool
+PinataLabs.Typography.PaintColor.IsForeground.get -> bool
+PinataLabs.Typography.PaintColor.PaintColor() -> void
+override PinataLabs.Typography.ColorStop.Equals(object? obj) -> bool
+override PinataLabs.Typography.ColorStop.GetHashCode() -> int
+override PinataLabs.Typography.PaintColor.Equals(object? obj) -> bool
+override PinataLabs.Typography.PaintColor.GetHashCode() -> int
+static PinataLabs.Typography.ColorStop.operator !=(PinataLabs.Typography.ColorStop left, PinataLabs.Typography.ColorStop right) -> bool
+static PinataLabs.Typography.ColorStop.operator ==(PinataLabs.Typography.ColorStop left, PinataLabs.Typography.ColorStop right) -> bool
+static PinataLabs.Typography.PaintColor.operator !=(PinataLabs.Typography.PaintColor left, PinataLabs.Typography.PaintColor right) -> bool
+static PinataLabs.Typography.PaintColor.operator ==(PinataLabs.Typography.PaintColor left, PinataLabs.Typography.PaintColor right) -> bool

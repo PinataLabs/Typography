@@ -30,5 +30,13 @@ public enum GlyphType
     /// the text: its text index is that of the soft hyphen, or, where there is none, that of the last letter of the word
     /// before it, so a caller that extracts the text can skip it and join the word again.
     /// </summary>
-    Hyphen
+    Hyphen,
+
+    /// <summary>
+    /// This is a glyph that the font paints with a COLR version 1 paint graph, so that one glyph stands for all its layers.
+    /// A renderer that implements <see cref="IPaintGlyphRenderer"/> gets the paint calls. Another renderer gets the COLR
+    /// version 0 layers of the glyph, as <see cref="ColrLayer"/> glyphs, when the font has them, and the outline of the glyph
+    /// otherwise.
+    /// </summary>
+    ColrPaint
 }
