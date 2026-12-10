@@ -184,8 +184,8 @@ Unicode conformance suites to that version.
   colors, gradient geometry, transforms and clip boxes, and the bounds that `TextMeasurer` and `BeginGlyph` give use the
   instance too: the clip box with its deltas, and for a glyph without one the varied outlines of its `PaintGlyph` clips with
   the varied transforms, so the fills, the clips and the bounds agree. A clip box with deltas grows to whole font units (the
-  minimums round down and the maximums up), as HarfBuzz 15.0.0 gives it. A store or map that is missing or malformed leaves a
-  table with no deltas. Before, these paints drew at the default instance, and the clip boxes were not varied. Output changes
+  minimums round down and the maximums up), as HarfBuzz 15.0.0 gives it. A store that is missing or malformed leaves a table
+  with no deltas. A map that is missing or malformed is ignored, and the variation indexes go to the store directly. Before, these paints drew at the default instance, and the clip boxes were not varied. Output changes
   only for a variable font with COLR version 1 deltas (#295).
 - **`GlyphRendererParameters.Equals` and `GetHashCode` include `ColorPaletteIndex`.** Two keys that differ only in the
   palette are now unequal, which is the key of a cache of painted glyphs (#293).
