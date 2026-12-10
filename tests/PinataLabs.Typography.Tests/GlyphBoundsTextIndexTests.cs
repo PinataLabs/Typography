@@ -24,6 +24,8 @@ public class GlyphBoundsTextIndexTests
 
     private static readonly FontFamily Emoji = Fonts.Add(TestFonts.TwemojiMozillaFile);
 
+    private static readonly Font Devanagari = Fonts.Add(TestFonts.NotoSansDevanagariRegular).CreateFont(12);
+
     private static readonly Font TextShaperFont = Fonts.Add(TestFonts.GetPath("TextShaper.ttf")).CreateFont(12);
 
     // Mapping by code point fails when a character repeats. The index tells the two l and the two o apart.
@@ -157,6 +159,47 @@ public class GlyphBoundsTextIndexTests
         await Assert.That(glyphs.Select(g => g.StringIndex)).IsEquivalentTo([0, 1, 2, 3], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await AssertEachGlyphIsItsCharacter(text, glyphs);
         await Assert.That(glyphs[2].Bounds.Top).IsGreaterThan(glyphs[0].Bounds.Top);
+    }
+
+    // A reordering moves the vowel sign i before its consonant, and a sign with no base gets a dotted circle before it.
+    // TextShaper gives the cluster of each glyph in drawing order, and the layout gives the same one to the same glyph, so
+    // a glyph that shares an offset with another still has its own cluster.
+    [Test]
+    [Arguments("कि")]
+    [Arguments("किकि")]
+    [Arguments("निख")]
+    [Arguments("ि")]
+    [Arguments("aि")]
+    [Arguments("क्षि")]
+    [Arguments("र्कि")]
+    [Arguments("कें")]
+    [Arguments("ंका")]
+    public async Task IndicGlyphs_HaveTheClusterOfTextShaper(string text)
+    {
+        GlyphBounds[] glyphs = Bounds(text, new TextOptions(Devanagari));
+        int[] expected = TextShaper.Shape(Devanagari, text).Select(g => g.Cluster).ToArray();
+
+        await Assert.That(glyphs.Select(g => g.StringIndex)).IsEquivalentTo(expected, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    // A shaper can put glyphs of two clusters at one offset: Thai sara am splits into a nikhahit that moves before the tone
+    // mark, which keeps the cluster of the tone mark, and a sara aa, which keeps its own. Each glyph gives the cluster of
+    // TextShaper for that glyph, not the one of the last glyph at the offset.
+    [Test]
+    [Arguments("NormalizationThai.ttf", "ก่ำ")]
+    [Arguments("NormalizationThai.ttf", "กิ่ำ")]
+    [Arguments("NormalizationThai.ttf", "กำำ")]
+    [Arguments("NormalizationThai.ttf", "ก ้ำ")]
+    [Arguments("NormalizationThai.ttf", "ກ່ຳ")]
+    [Arguments("NormalizationThai.ttf", "ำ")]
+    [Arguments("TextShaperHangul.ttf", "ᄀ〮")]
+    public async Task GlyphsThatShareAnOffset_HaveTheirOwnCluster(string fontFile, string text)
+    {
+        Font font = Fonts.Add(TestFonts.GetPath(fontFile)).CreateFont(12);
+        GlyphBounds[] glyphs = Bounds(text, new TextOptions(font));
+        int[] expected = TextShaper.Shape(font, text).Select(g => g.Cluster).ToArray();
+
+        await Assert.That(glyphs.Select(g => g.StringIndex)).IsEquivalentTo(expected, TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     // A value made with the shipped constructor has no index into the text, and the index takes part in equality.

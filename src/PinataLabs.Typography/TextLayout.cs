@@ -463,8 +463,9 @@ internal static class TextLayout
 
             laidOutAdvance += data.ScaledAdvance;
             Vector2 baselinePenLocation = penLocation + new Vector2(0, textLine.ScaledMaxAscender);
-            foreach (GlyphMetrics metric in data.Metrics)
+            for (int m = 0; m < data.Metrics.Count; m++)
             {
+                GlyphMetrics metric = data.Metrics[m];
                 glyphs.Add(new GlyphLayout(
                     new Glyph(metric, data.PointSize),
                     boxLocation,
@@ -476,7 +477,7 @@ internal static class TextLayout
                     GlyphLayoutMode.Horizontal,
                     i == 0,
                     data.GraphemeIndex,
-                    data.Cluster));
+                    data.MetricClusters[m]));
             }
 
             boxLocation.X += data.ScaledAdvance;
@@ -601,8 +602,9 @@ internal static class TextLayout
 
             laidOutAdvance += data.ScaledAdvance;
             Vector2 uprightPenLocation = penLocation + new Vector2((scaledMaxLineHeight - data.ScaledLineHeight) * .5F, 0);
-            foreach (GlyphMetrics metric in data.Metrics)
+            for (int m = 0; m < data.Metrics.Count; m++)
             {
+                GlyphMetrics metric = data.Metrics[m];
                 glyphs.Add(new GlyphLayout(
                     new Glyph(metric, data.PointSize),
                     boxLocation,
@@ -614,7 +616,7 @@ internal static class TextLayout
                     GlyphLayoutMode.Vertical,
                     i == 0,
                     data.GraphemeIndex,
-                    data.Cluster));
+                    data.MetricClusters[m]));
             }
 
             penLocation.Y += data.ScaledAdvance;
@@ -742,8 +744,10 @@ internal static class TextLayout
             Vector2 uprightPenLocation = penLocation + new Vector2((scaledMaxLineHeight - data.ScaledLineHeight) * .5F, 0);
             if (data.IsRotated)
             {
-                foreach (GlyphMetrics metric in data.Metrics)
+                for (int m = 0; m < data.Metrics.Count; m++)
                 {
+                    GlyphMetrics metric = data.Metrics[m];
+
                     // CSS Writing Modes 3 §4.2: rotated text sits on the central baseline, halfway between the
                     // used ascent and descent (hhea, or OS/2 typo with USE_TYPO_METRICS). Browsers centre it in
                     // the column whatever the line gap; see tests/tools/central_baseline.
@@ -763,13 +767,14 @@ internal static class TextLayout
                         GlyphLayoutMode.VerticalRotated,
                         i == 0,
                         data.GraphemeIndex,
-                        data.Cluster));
+                        data.MetricClusters[m]));
                 }
             }
             else
             {
-                foreach (GlyphMetrics metric in data.Metrics)
+                for (int m = 0; m < data.Metrics.Count; m++)
                 {
+                    GlyphMetrics metric = data.Metrics[m];
                     glyphs.Add(new GlyphLayout(
                         new Glyph(metric, data.PointSize),
                         boxLocation,
@@ -781,7 +786,7 @@ internal static class TextLayout
                         GlyphLayoutMode.Vertical,
                         i == 0,
                         data.GraphemeIndex,
-                        data.Cluster));
+                        data.MetricClusters[m]));
                 }
             }
 
@@ -886,12 +891,16 @@ internal static class TextLayout
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
-                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out int cluster, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
+                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<int> clusters, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
                 {
                     // Codepoint was skipped during original enumeration.
                     codePointIndex++;
                     continue;
                 }
+
+                // The glyphs at an offset can have different clusters. A decomposed glyph keeps its own on its own entry,
+                // and the entry of the others has the cluster that its last glyph has.
+                int cluster = clusters[^1];
 
                 // Determine whether the glyph advance should be calculated using vertical or horizontal metrics.
                 // Vertical mixed layout rotates the glyphs that were shaped in a rotated run, so a mark has the
@@ -1202,6 +1211,7 @@ internal static class TextLayout
                     lineAdvance += decomposedAdvance;
                     textLine.Add(
                         isDecomposed ? new GlyphMetrics[] { metric } : metrics,
+                        isDecomposed ? new int[] { clusters[i] } : clusters,
                         pointSize,
                         decomposedAdvance,
                         lineHeight,
@@ -1339,6 +1349,7 @@ internal static class TextLayout
 
         public void Add(
             IReadOnlyList<GlyphMetrics> metrics,
+            IReadOnlyList<int> metricClusters,
             float pointSize,
             float scaledAdvance,
             float scaledLineHeight,
@@ -1360,6 +1371,7 @@ internal static class TextLayout
 
             this.data.Add(new(
                 metrics,
+                metricClusters,
                 pointSize,
                 scaledAdvance,
                 scaledLineHeight,
@@ -1817,6 +1829,7 @@ internal static class TextLayout
         {
             public GlyphLayoutData(
                 IReadOnlyList<GlyphMetrics> metrics,
+                IReadOnlyList<int> metricClusters,
                 float pointSize,
                 float scaledAdvance,
                 float scaledLineHeight,
@@ -1830,6 +1843,7 @@ internal static class TextLayout
                 bool joinsNext)
             {
                 this.Metrics = metrics;
+                this.MetricClusters = metricClusters;
                 this.PointSize = pointSize;
                 this.ScaledAdvance = scaledAdvance;
                 this.ScaledLineHeight = scaledLineHeight;
@@ -1846,6 +1860,11 @@ internal static class TextLayout
             public readonly CodePoint CodePoint => this.Metrics[0].CodePoint;
 
             public IReadOnlyList<GlyphMetrics> Metrics { get; }
+
+            /// <summary>
+            /// Gets the cluster of the glyph of each of <see cref="Metrics"/>, which differs among glyphs that share an offset.
+            /// </summary>
+            public IReadOnlyList<int> MetricClusters { get; }
 
             public float PointSize { get; }
 
