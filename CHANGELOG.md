@@ -38,6 +38,17 @@ Unicode conformance suites to that version.
   `Hyphens.None` shows none, as 1.0.x did. The hyphen is a glyph of the font of the word: U+2010, or U+002D when the
   font lacks U+2010. A font with neither shows no hyphen. Its glyph has the `GlyphType` `Hyphen`, so a renderer or a
   caller that extracts the text can tell it from the characters of the text (#255).
+- **`Hyphens.Auto`, `HyphenationPatterns` and `TextOptions.HyphenationPatterns`.** `Auto` is CSS `hyphens: auto`: a
+  line can also break inside a word, with a hyphen at its end, where the hyphenation patterns of the language of the
+  word allow. `HyphenationPatterns.Load` reads TeX patterns that the caller supplies, such as the files of the
+  hyph-utf8 project, with `LeftMin` and `RightMin` as language data (default 2 and 3), and `Hyphenate` returns the
+  places where a word may break, by Liang's algorithm. `TextOptions.HyphenationPatterns` maps the tag of an OpenType
+  language system to its patterns, and the language of a word is that of its text run or else `TextOptions.Language`.
+  Text with a language that has no patterns breaks at its soft hyphens only. A word with a soft hyphen breaks only at
+  its soft hyphens. The hyphen of an `Auto` break has the text index of the last letter of the word before it, and
+  no break is taken inside a ligature or at no glyph. A letter with its combining marks counts once toward `LeftMin`
+  and `RightMin`, and a decomposed word breaks where the composed one does. No patterns ship with the package, because
+  their licences differ (#255).
 
 - **`GlyphBounds.StringIndex` and `GlyphBounds.GraphemeIndex`.** Each entry that `TryMeasureCharacterAdvances`,
   `TryMeasureCharacterSizes` and `TryMeasureCharacterBounds` give now says where its glyph is in the text, so a caller
@@ -128,8 +139,18 @@ Unicode conformance suites to that version.
   indices of 0 too, so a value made without an index cannot be told from the first glyph. The struct grows from 20 to 28 bytes. Existing callers compile and run unchanged (#254).
 - A font with more than one `cmap` subtable reads them in the order that HarfBuzz picks its one subtable: (3,0), (3,10),
   (0,6), (0,4), (3,1), the other Unicode encodings, then Macintosh. A subtable at (3,10) or (0,6) is no longer behind a
-  (3,1) subtable of the same font, so the format 13 subtable of a last resort font wins as it does in HarfBuzz. The library still goes on to the next
-  subtable for a character that the first lacks, which HarfBuzz does not (#252).
+  (3,1) subtable of the same font, so the format 13 subtable of a last resort font wins as it does in HarfBuzz. #284
+  changes the library to read only that one subtable (#252).
+- **A font reads one `cmap` subtable, as HarfBuzz does, with one difference.** The library picks the first subtable the
+  font has in the order (3,0), (3,10), (0,6), (0,4), (3,1), (0,3), (0,2), (0,1), (0,0), (1,0), and reads no other. A
+  character that subtable lacks gives `.notdef`, even when another subtable maps it, so font fallback goes on to the
+  next font. For a (3,0) symbol subtable, a code point of U+0000 to U+00FF that the subtable lacks is looked up again at
+  U+F000 plus the code point, so a symbol font that maps its characters in the Private Use Area shows ASCII text. For a
+  Macintosh (1,0) subtable, the code point is converted to Mac Roman first, so é and € find their glyphs. Before, a
+  character the first subtable lacked was looked up in the next one. The list of characters a font supports now holds
+  only characters that map to a glyph. The difference from HarfBuzz: the library does not read subtable formats 2, 6,
+  8 and 10, so a font whose preferred subtable has one of those formats gets a lower-ranked subtable where HarfBuzz
+  reads the preferred one. Reading formats 6 and 10 is tracked in #279 (#284).
 - **The CPAL type, palette label and entry label arrays are read, and checked against the table.** An array whose
   offset leaves the table is treated as absent. Color records that leave the table give every palette no color. An
   entry whose record a palette does not have takes the color of the same entry in palette 0, in `GetColorPalettes`

@@ -84,3 +84,11 @@ static PinataLabs.Typography.IGlyphRendererExtensions.Render(this PinataLabs.Typ
 static PinataLabs.Typography.TextMeasurer.Layout(System.ReadOnlySpan<char> text, PinataLabs.Typography.TextOptions! options) -> PinataLabs.Typography.LaidOutText!
 static PinataLabs.Typography.TextMeasurer.Layout(string! text, PinataLabs.Typography.TextOptions! options) -> PinataLabs.Typography.LaidOutText!
 static PinataLabs.Typography.TextRenderer.RenderTextTo(PinataLabs.Typography.IGlyphRenderer! renderer, PinataLabs.Typography.LaidOutText! text) -> void
+PinataLabs.Typography.Hyphens.Auto = 2 -> PinataLabs.Typography.Hyphens
+PinataLabs.Typography.HyphenationPatterns
+PinataLabs.Typography.HyphenationPatterns.Hyphenate(System.ReadOnlySpan<char> word) -> int[]!
+PinataLabs.Typography.HyphenationPatterns.LeftMin.get -> int
+PinataLabs.Typography.HyphenationPatterns.RightMin.get -> int
+PinataLabs.Typography.TextOptions.HyphenationPatterns.get -> System.Collections.Generic.IReadOnlyDictionary<PinataLabs.Typography.Tables.AdvancedTypographic.Tag, PinataLabs.Typography.HyphenationPatterns!>!
+PinataLabs.Typography.TextOptions.HyphenationPatterns.set -> void
+static PinataLabs.Typography.HyphenationPatterns.Load(System.IO.TextReader! reader, int leftMin = 2, int rightMin = 3) -> PinataLabs.Typography.HyphenationPatterns!

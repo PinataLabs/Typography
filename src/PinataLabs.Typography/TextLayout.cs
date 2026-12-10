@@ -238,7 +238,7 @@ internal static class TextLayout
             FallbackMarkPositioner.PlaceMarksAcrossFonts(positionings);
         }
 
-        SoftHyphens? softHyphens = SoftHyphens.Create(text, options, textRuns.Select(run => run.Font!).Concat(fallbackFonts), bidiLevels.Levels);
+        SoftHyphens? softHyphens = SoftHyphens.Create(text, options, textRuns, textRuns.Select(run => run.Font!).Concat(fallbackFonts), bidiLevels.Levels, positionings);
         return BreakLines(text, options, bidiLevels, positionings, layoutMode, softHyphens);
     }
 
@@ -808,6 +808,8 @@ internal static class TextLayout
 
             AddLineBreak(lineBreaks, lineBreak);
         }
+
+        softHyphens?.AddAutoBreaks(lineBreaks);
 
         int lineBreakIndex = 0;
         int lastLineBreakIndex = 0;
@@ -1380,13 +1382,13 @@ internal static class TextLayout
         }
 
         /// <summary>
-        /// Ends the line with the glyphs of the hyphen that a break after its soft hyphen adds. They take the place of the
-        /// glyph of that soft hyphen, which has no advance, if the line has one.
+        /// Ends the line with the glyphs of the hyphen that a break adds. They take the place of the glyph of the soft
+        /// hyphen that the break follows, which has no advance, if the line has one.
         /// </summary>
-        /// <param name="hyphen">The glyphs of the hyphen, at the offset of the soft hyphen.</param>
+        /// <param name="hyphen">The glyphs of the hyphen, at the offset of the soft hyphen or of the last character of the word.</param>
         public void EndWithHyphen(GlyphLayoutData[] hyphen)
         {
-            while (this.data.Count > 0 && this.data[^1].Offset == hyphen[0].Offset)
+            while (this.data.Count > 0 && this.data[^1].Offset == hyphen[0].Offset && this.data[^1].CodePoint.Value == 0x00AD)
             {
                 this.data.RemoveAt(this.data.Count - 1);
             }
@@ -1696,7 +1698,10 @@ internal static class TextLayout
             // Rule L1 gives the soft hyphen at the end of the line the paragraph level. The hyphen that replaces it ends
             // its word, so it takes the level of the word, as a browser draws it.
             GlyphLayoutData last = this.data[^1];
-            if (last.Metrics[0].GlyphType == GlyphType.Hyphen)
+
+            // A hyphen after a word that is not a soft hyphen is no replacement: it has the offset of the last letter,
+            // which has the level of its word already.
+            if (last.Metrics[0].GlyphType == GlyphType.Hyphen && !this.data.Any(x => x.Offset == last.Offset && x.Metrics[0].GlyphType != GlyphType.Hyphen))
             {
                 for (int i = this.data.Count - 1; i >= 0; i--)
                 {
