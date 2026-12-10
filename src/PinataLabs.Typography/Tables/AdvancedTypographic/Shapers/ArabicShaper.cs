@@ -119,7 +119,7 @@ internal sealed class ArabicShaper : DefaultShaper
     protected override void AssignFeatures(IGlyphShapingCollection collection, int index, int count)
     {
         base.AssignFeatures(collection, index, count);
-        AssignJoiningForms(collection, index, count);
+        AssignJoiningForms(collection, index, count, this.DisabledFeatureTags);
     }
 
     /// <summary>
@@ -129,7 +129,8 @@ internal sealed class ArabicShaper : DefaultShaper
     /// <param name="collection">The glyph shaping collection.</param>
     /// <param name="index">The zero-based index of the first glyph.</param>
     /// <param name="count">The number of glyphs.</param>
-    internal static void AssignJoiningForms(IGlyphShapingCollection collection, int index, int count)
+    /// <param name="disabledFeatures">The tags of the features that the caller turned off.</param>
+    internal static void AssignJoiningForms(IGlyphShapingCollection collection, int index, int count, IReadOnlyList<Tag> disabledFeatures)
     {
         int prev = -1;
         int state = 0;
@@ -217,23 +218,32 @@ internal sealed class ArabicShaper : DefaultShaper
             }
         }
 
-        // The forms chosen before substitution say which letters join the letter after them. Positioning sees the
-        // ligatures that substitution made, so it keeps what substitution recorded.
+        // The forms chosen before substitution say which letters join the letter after them, unless the caller turned
+        // the form off. Positioning sees the ligatures that substitution made, so it keeps what substitution recorded.
         if (collection is GlyphSubstitutionCollection)
         {
-            bool joinsNext = false;
+            bool initJoins = !LookupFeatures.IsDisabled(disabledFeatures, InitTag);
+            bool mediJoins = !LookupFeatures.IsDisabled(disabledFeatures, MediTag);
             for (int i = 0; i < actions.Length; i++)
             {
-                GlyphShapingData data = collection[i + index];
-                if (CodePoint.GetArabicJoiningClass(data.CodePoint).JoiningType != ArabicJoiningType.Transparent)
+                collection[i + index].JoinsNext = actions[i] switch
                 {
-                    joinsNext = actions[i] is Init or Medi;
-                }
-
-                data.JoinsNext = joinsNext;
+                    Init => initJoins,
+                    Medi => mediJoins,
+                    _ => false,
+                };
             }
         }
     }
+
+    /// <summary>
+    /// Gets a value indicating whether the joining of the letters around a character passes through it, as through a
+    /// mark.
+    /// </summary>
+    /// <param name="codePoint">The codepoint.</param>
+    /// <returns><see langword="true"/> if the joining type of the character is transparent.</returns>
+    internal static bool IsTransparent(CodePoint codePoint)
+        => CodePoint.GetArabicJoiningClass(codePoint).JoiningType == ArabicJoiningType.Transparent;
 
     /// <summary>
     /// Gets the joining type of the first character that is not transparent, in the given direction from a glyph,

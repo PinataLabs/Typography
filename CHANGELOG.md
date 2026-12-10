@@ -33,12 +33,14 @@ Unicode conformance suites to that version.
 
 ### Changed
 
-- **`TextJustification.InterCharacter` keeps the joined letters of a cursive script together.** The padding goes only
-  into the gaps where letters do not join, as CSS Text 3 `text-justify` requires, and the line still fills its width.
-  The joining forms that the shaper chooses decide which gaps those are, in each script that the Arabic shaper or the
-  Universal shaper joins. A ligature joins the letter after it only if its last letter does, so a lam-alef ligature
-  takes a gap after it, and a mark stays inside the join of the letters around it. Before, every gap took padding, so
-  justified Arabic broke apart into separate letters. Text that does not join is unchanged (#258).
+- **`TextJustification.InterCharacter` opens gaps only between grapheme clusters, and not between joined letters.**
+  CSS Text 3 `text-justify` puts justification gaps there. A mark stays on its base, the glyphs of one grapheme cluster
+  stay together, and the joined letters of a cursive script stay joined. The joining forms that the Arabic shaper or the
+  Universal shaper chooses decide which letters join, unless the caller turns the form off. A letter joins only the next
+  letter, so a bracket or a Latin letter beside it in visual order still takes a gap. A lam-alef ligature takes a gap
+  after it, and so does a mark that the ligature skips. Before, every glyph but ZWJ and ZWNJ took padding, so justified
+  Arabic broke apart into separate letters and marks moved off their bases. A line whose letters all join has no gap to
+  pad, so it stays shorter than `WrappingLength`; the layout does not insert kashida (#258, #263).
 
 ## [1.0.1] - 2026-12-10
 

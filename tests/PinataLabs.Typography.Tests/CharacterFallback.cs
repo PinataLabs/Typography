@@ -41,7 +41,7 @@ internal static class CharacterFallback
         List<GlyphMetrics> glyphs = [];
         for (int i = 0; i < codePoints; i++)
         {
-            if (positionings.TryGetGlyphMetricsAtOffset(i, out _, out _, out _, out _, out IReadOnlyList<GlyphMetrics>? metrics))
+            if (positionings.TryGetGlyphMetricsAtOffset(i, out _, out _, out _, out _, out _, out IReadOnlyList<GlyphMetrics>? metrics))
             {
                 glyphs.AddRange(metrics);
             }

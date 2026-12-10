@@ -840,7 +840,7 @@ internal static class TextLayout
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
-                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
+                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out int cluster, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
                 {
                     // Codepoint was skipped during original enumeration.
                     codePointIndex++;
@@ -1165,6 +1165,7 @@ internal static class TextLayout
                         codePointIndex,
                         isRotated,
                         isDecomposed,
+                        cluster,
                         joinsNext);
                 }
 
@@ -1287,6 +1288,7 @@ internal static class TextLayout
             int offset,
             bool isRotated,
             bool isDecomposed,
+            int cluster,
             bool joinsNext)
         {
             // Reset metrics.
@@ -1307,6 +1309,7 @@ internal static class TextLayout
                 offset,
                 isRotated,
                 isDecomposed,
+                cluster,
                 joinsNext));
         }
 
@@ -1457,11 +1460,11 @@ internal static class TextLayout
                 last--;
             }
 
-            bool interWord = options.TextJustification == TextJustification.InterWord;
+            bool[]? gaps = options.TextJustification == TextJustification.InterWord ? null : this.GetInterCharacterGaps();
             int count = 0;
             for (int i = 0; i < last; i++)
             {
-                if (this.TakesPadding(i, contentEnd, interWord))
+                if (this.TakesPadding(i, contentEnd, gaps))
                 {
                     count++;
                 }
@@ -1475,7 +1478,7 @@ internal static class TextLayout
             float padding = delta / count;
             for (int i = 0; i < last; i++)
             {
-                if (this.TakesPadding(i, contentEnd, interWord))
+                if (this.TakesPadding(i, contentEnd, gaps))
                 {
                     GlyphLayoutData glyph = this.data[i];
                     glyph.ScaledAdvance += padding;
@@ -1486,31 +1489,84 @@ internal static class TextLayout
 
         /// <summary>
         /// Gets a value indicating whether justification pads the glyph: whitespace before the end of the content of the
-        /// line, or with <see cref="TextJustification.InterCharacter"/> any glyph but a ZWJ or ZWNJ that the glyph after it
-        /// does not join. The padding goes between the two, and CSS Text 3 forbids a gap between the joined letters of a
-        /// cursive script.
+        /// line, or with <see cref="TextJustification.InterCharacter"/> a glyph that may have a gap after it.
         /// </summary>
         /// <param name="index">The index of the glyph, which is not the last glyph of the line.</param>
         /// <param name="contentEnd">The offset of the last codepoint of the line that is not whitespace.</param>
-        /// <param name="interWord">Whether only whitespace takes padding.</param>
+        /// <param name="gaps">The gaps that <see cref="GetInterCharacterGaps"/> gives, or <see langword="null"/> when only whitespace takes padding.</param>
         /// <returns><see langword="true"/> if the glyph takes padding.</returns>
-        private bool TakesPadding(int index, int contentEnd, bool interWord)
+        private bool TakesPadding(int index, int contentEnd, bool[]? gaps)
         {
             GlyphLayoutData glyph = this.data[index];
-            CodePoint codePoint = glyph.CodePoint;
-            if (CodePoint.IsWhiteSpace(codePoint))
+            if (CodePoint.IsWhiteSpace(glyph.CodePoint))
             {
                 return glyph.Offset < contentEnd;
             }
 
-            if (interWord || CodePoint.IsZeroWidthJoiner(codePoint) || CodePoint.IsZeroWidthNonJoiner(codePoint))
+            return gaps?[index] == true;
+        }
+
+        /// <summary>
+        /// Gets, for each glyph of the line but the last, whether a gap may open between it and the glyph after it. CSS
+        /// Text 3 <c>text-justify</c> opens gaps only between grapheme clusters, and not between the joined letters of a
+        /// cursive script.
+        /// <para>
+        /// The glyphs of one grapheme cluster, or of one cluster of the shaper, which a ligature widens over the marks
+        /// that it skips, are one unit. The letter of a unit is the last unit, in logical order, up to it that holds a
+        /// character that is not transparent, so a unit of marks alone takes the letter before it. Two units are joined
+        /// when the letter of the first joins the letter after it, and the second has that letter or the one after it.
+        /// The glyphs are in visual order, so the first of two neighbours in logical order can be either.
+        /// </para>
+        /// </summary>
+        /// <returns>The gap after each glyph.</returns>
+        private bool[] GetInterCharacterGaps()
+        {
+            int count = this.data.Count;
+            int[] logical = Enumerable.Range(0, count).OrderBy(i => this.data[i].Offset).ToArray();
+            int[] unitOf = new int[count];
+            List<(bool HasLetter, bool JoinsNext)> units = [];
+            for (int k = 0; k < count; k++)
             {
-                return false;
+                GlyphLayoutData glyph = this.data[logical[k]];
+                if (k == 0
+                    || (glyph.GraphemeIndex != this.data[logical[k - 1]].GraphemeIndex
+                        && glyph.Cluster != this.data[logical[k - 1]].Cluster))
+                {
+                    units.Add((false, false));
+                }
+
+                (bool hasLetter, bool joinsNext) = units[^1];
+                units[^1] = (hasLetter || !ArabicShaper.IsTransparent(glyph.CodePoint), joinsNext || glyph.JoinsNext);
+                unitOf[logical[k]] = units.Count - 1;
             }
 
-            // The glyphs are in visual order. The first of the two in logical order is the one that joins the other.
-            GlyphLayoutData next = this.data[index + 1];
-            return !(glyph.Offset <= next.Offset ? glyph : next).JoinsNext;
+            int[] letterOf = new int[units.Count];
+            int letter = -1;
+            for (int u = 0; u < units.Count; u++)
+            {
+                if (units[u].HasLetter)
+                {
+                    letter = u;
+                }
+
+                letterOf[u] = letter;
+            }
+
+            bool[] gaps = new bool[count];
+            for (int i = 0; i < count - 1; i++)
+            {
+                int first = Math.Min(unitOf[i], unitOf[i + 1]);
+                int second = Math.Max(unitOf[i], unitOf[i + 1]);
+                int firstLetter = letterOf[first];
+                int secondLetter = letterOf[second];
+                bool joined = firstLetter >= 0
+                    && units[firstLetter].JoinsNext
+                    && (secondLetter == firstLetter || letterOf[secondLetter - 1] == firstLetter);
+
+                gaps[i] = first != second && !joined;
+            }
+
+            return gaps;
         }
 
         /// <summary>
@@ -1705,6 +1761,7 @@ internal static class TextLayout
                 int offset,
                 bool isRotated,
                 bool isDecomposed,
+                int cluster,
                 bool joinsNext)
             {
                 this.Metrics = metrics;
@@ -1717,6 +1774,7 @@ internal static class TextLayout
                 this.Offset = offset;
                 this.IsRotated = isRotated;
                 this.IsDecomposed = isDecomposed;
+                this.Cluster = cluster;
                 this.JoinsNext = joinsNext;
             }
 
@@ -1741,6 +1799,8 @@ internal static class TextLayout
             public bool IsRotated { get; }
 
             public bool IsDecomposed { get; }
+
+            public int Cluster { get; }
 
             public bool JoinsNext { get; }
 

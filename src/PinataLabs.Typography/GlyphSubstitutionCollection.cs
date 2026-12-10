@@ -576,11 +576,16 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             this.MergeClusters(index, removalIndices[^1] + 1);
         }
 
-        // The ligature joins the letter after it if its last letter does.
+        // The ligature joins the letter after it if its last letter does. A mark that it holds joins nothing.
         GlyphShapingData current = this.glyphs[index].Data;
-        if (removalIndices.Length > 0)
+        for (int i = removalIndices.Length - 1; i >= 0; i--)
         {
-            current.JoinsNext = this.glyphs[removalIndices[^1]].Data.JoinsNext;
+            GlyphShapingData component = this.glyphs[removalIndices[i]].Data;
+            if (!ArabicShaper.IsTransparent(component.CodePoint))
+            {
+                current.JoinsNext = component.JoinsNext;
+                break;
+            }
         }
 
         // Remove the glyphs at each index.
