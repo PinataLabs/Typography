@@ -33,6 +33,11 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- **`TextItemizer.Itemize(..., string? language)`.** Two overloads take the BCP 47 language of the text. Han, Hiragana
+  and Katakana form one run in Japanese text, as the shaper has done since #204: when the primary subtag is `ja`, or
+  when no language is given and the paragraph has kana. A run that contains Han reports the script `Han`, so a caller
+  that shapes each run with its script gets a Japanese font's `kern` or `calt` between a kanji and a kana. Chinese text
+  and other languages itemize as before. The shaper and the itemizer share the rule (#248).
 - **`BidiParagraph.IsRemovedByX9(index)`.** It says whether rule X9 of UAX #9 removes the character at an index from the
   ordering: the embedding and override controls LRE, RLE, LRO, RLO and PDF, and every character of class BN, U+200C
   and U+200D included. `Levels` gives a level for each of these characters, as before. A caller that checks the
@@ -77,6 +82,10 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A COLR v0 color glyph advances by its own advance, and stands on its own vertical origin, as in HarfBuzz. It took the
+  widest advance of its layers, and each layer had its own vertical origin, so a color glyph whose layers are wider
+  than it moved the text after it and its marks. The `RightSideBearing` and `BottomSideBearing` of a layer's
+  `GlyphMetrics` are now measured against the advance of the glyph (#247).
 - A font whose context lookups name each other many times shapes in bounded time. Each nested lookup takes one
   operation from the budget of the run, `max(4096 × length, 65536)` as in HarfBuzz 15.0.0. When the budget is spent,
   the run fails as it does past the nesting limit, and no later GSUB or GPOS lookup applies to it. Before, a chain of
