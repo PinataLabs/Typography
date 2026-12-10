@@ -31,6 +31,7 @@ const sidebars: SidebarsConfig = {
       collapsed: false,
       items: [
         'text/measuring-text',
+        'text/hit-testing-and-selection',
         'text/wrapping-and-alignment',
         'text/rich-text',
         'text/international-text',

@@ -96,7 +96,10 @@ if (TextMeasurer.TryMeasureCharacterBounds("Hi!", options, out ReadOnlySpan<Glyp
 | `TryMeasureCharacterSizes` | The size from the glyph's own origin to the edge of its ink. | `(0, 0)` |
 | `TryMeasureCharacterBounds` | The ink box, at its position in the layout. | The real position. |
 
-Use `TryMeasureCharacterBounds` for hit testing, caret placement and selection highlights.
+For hit testing, caret placement and selection highlights, do not use these glyph boxes. A ligature is
+one glyph for several graphemes, and a mark overlaps its base. Use the queries of `LaidOutText`
+instead, which work on graphemes. [Hit testing, carets and selection](./hit-testing-and-selection.md)
+shows them.
 
 The methods return `false`, and an empty span, when the text has no glyphs.
 
@@ -156,3 +159,7 @@ TextRenderer.RenderTextTo(renderer, laidOut);
 
 A `LaidOutText` does not change when you change `options` or its `TextRun` objects afterward, and many threads
 can read it at once. It keeps the fonts of the text loaded.
+
+A `LaidOutText` also answers the questions of a text editor: `HitTest` finds the grapheme under a pointer,
+`GetCaretPosition` places the caret and `GetSelectionRectangles` gives the selection highlight.
+[Hit testing, carets and selection](./hit-testing-and-selection.md) shows the editor loop.

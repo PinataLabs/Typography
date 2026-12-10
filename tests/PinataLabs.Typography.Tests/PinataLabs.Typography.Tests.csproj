@@ -33,6 +33,12 @@
     <None Include="Docs\PaintRecorder.cs" Link="Docs\PaintRecorder.cs.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The hit testing page and its samples, which EditorLoopTests compares. -->
+  <ItemGroup>
+    <None Include="..\..\docs-website\docs\text\hit-testing-and-selection.md" Link="Docs\hit-testing-and-selection.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Docs\EditorLoop.cs" Link="Docs\EditorLoop.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The oracle and the mutator of the fuzz harness, and its corpus, for the deterministic mutation tests. -->
   <ItemGroup>
     <Compile Include="..\PinataLabs.Typography.Fuzz\FontProgramOracle.cs" Link="FontPrograms\Fuzz\FontProgramOracle.cs" />
