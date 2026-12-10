@@ -156,7 +156,7 @@ internal sealed class ColrColorLine
         float first = this.stops[0].Offset;
         float last = this.stops[this.count - 1].Offset;
         this.Start = first;
-        if (first == last)
+        if (last <= first)
         {
             // All stops at one offset: the color jumps from the first stop to the last. Giving the line a width that the
             // F2Dot14 offsets cannot have keeps the jump where it is.

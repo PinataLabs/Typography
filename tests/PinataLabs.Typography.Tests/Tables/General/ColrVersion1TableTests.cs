@@ -75,7 +75,7 @@ public class ColrVersion1TableTests
     {
         byte[] bytes = Version0(baseGlyphs: [(7, 0, 1)], layers: 1);
 
-        ColrTable table = ColrTable.Parse(bytes[..^1])!;
+        ColrTable table = ColrTable.Parse(bytes.AsMemory(..^1))!;
 
         await Assert.That(table.GetLayers(7).Length).IsEqualTo(0);
     }

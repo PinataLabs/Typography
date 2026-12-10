@@ -131,7 +131,7 @@ internal static class ColrPaintOracle
         return $"loaded {table.BaseGlyphPaintCount} paints, {painted} painted, {edges} edges{(truncated ? ", truncated" : string.Empty)}";
     }
 
-    private static IEnumerable<ushort> GlyphsToPaint(ColrTable table)
+    private static HashSet<ushort> GlyphsToPaint(ColrTable table)
     {
         HashSet<ushort> glyphs = [.. ExtraGlyphs];
         int count = table.BaseGlyphPaintCount;
@@ -277,7 +277,7 @@ internal static class ColrPaintOracle
                 throw new FuzzFindingException($"A gradient has the undefined extend mode {(int)extend}.");
             }
 
-            if (stops.Length < 2 || stops[0].Offset != 0 || stops[^1].Offset != 1)
+            if (stops.Length < 2 || stops[0].Offset is not 0f || stops[^1].Offset is not 1f)
             {
                 throw new FuzzFindingException($"A gradient has {stops.Length} stops that do not run from 0 to 1.");
             }
