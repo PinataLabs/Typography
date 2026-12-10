@@ -36,7 +36,29 @@ public class LayoutFeaturesTests
     {
         Row row = HarfBuzz.Rows.Single(r => r.Name == name);
         Font font = GetFont(row.Font);
-        TextOptions options = new(font)
+
+        await AssertGlyphsOfHarfBuzz(row, font, CreateOptions(row, font));
+    }
+
+    // A fallback font shapes the text of several text runs in one collection of glyphs, where the features and the
+    // language of each text run still cut the script runs, so its glyphs are those of the font alone. TextShaper.ttf
+    // lacks the characters of these rows.
+    [Test]
+    [MethodDataSource(nameof(FallbackCases))]
+    public async Task FallbackFontGivesTheGlyphsOfHarfBuzz(string name)
+    {
+        Row row = HarfBuzz.Rows.Single(r => r.Name == name);
+        Font font = GetFont(row.Font);
+        TextOptions options = CreateOptions(row, GetFont("TextShaper.ttf"));
+        options.FallbackFontFamilies = [font.Family];
+
+        await AssertGlyphsOfHarfBuzz(row, font, options);
+    }
+
+    public static IEnumerable<string> FallbackCases => HarfBuzz.Rows.Where(r => r.Font != "TextShaper.ttf").Select(r => r.Name);
+
+    private static TextOptions CreateOptions(Row row, Font font)
+        => new(font)
         {
             Features = ParseFeatures(row.Options?.Features) ?? [],
             Language = ParseLanguage(row.Options?.Language),
@@ -49,9 +71,15 @@ public class LayoutFeaturesTests
             }).ToArray() ?? [],
         };
 
-        int[] glyphs = TextLayout.GenerateLayout(row.Text.AsSpan(), options).Select(g => (int)g.Glyph.GlyphMetrics.GlyphId).ToArray();
+    private static async Task AssertGlyphsOfHarfBuzz(Row row, Font font, TextOptions options)
+    {
+        GlyphLayout[] layout = [.. TextLayout.GenerateLayout(row.Text.AsSpan(), options)];
+        int[] glyphs = layout.Select(g => (int)g.Glyph.GlyphMetrics.GlyphId).ToArray();
+        float scale = font.FontMetrics.UnitsPerEm * options.Dpi / font.Size;
+        int[] advances = layout.Select(g => (int)MathF.Round(g.AdvanceX * scale)).ToArray();
 
         await Assert.That(glyphs).IsEquivalentTo(row.Glyphs, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(advances).IsEquivalentTo(row.Advances, TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     // A text run that changes only the features cuts the text into pieces that are shaped on their own, so the glyphs
@@ -167,6 +195,8 @@ public class LayoutFeaturesTests
         public RunSettings[]? Runs { get; set; }
 
         public int[] Glyphs { get; set; } = [];
+
+        public int[] Advances { get; set; } = [];
     }
 
     private class Settings

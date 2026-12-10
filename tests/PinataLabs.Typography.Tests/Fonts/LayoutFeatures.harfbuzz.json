@@ -1,13 +1,20 @@
 {
   "harfbuzz": "15.0.0",
   "rows": [
-    {"name":"LigaturesControl","font":"TextShaper.ttf","text":"fi fi fi","glyphs":[19,1,19,1,19]},
-    {"name":"LigatureOffInSpan","font":"TextShaper.ttf","text":"fi fi fi","runs":[{"start":3,"end":5,"features":["-liga"]}],"glyphs":[19,1,9,10,1,19]},
-    {"name":"LigatureOffInPartOfLigature","font":"TextShaper.ttf","text":"fi fi fi","runs":[{"start":1,"end":2,"features":["-liga"]}],"glyphs":[9,10,1,19,1,19]},
-    {"name":"LigatureOffOnOptions","font":"TextShaper.ttf","text":"fi fi fi","options":{"features":["-liga"]},"glyphs":[9,10,1,9,10,1,9,10]},
-    {"name":"LigatureOnInSpanOverOptions","font":"TextShaper.ttf","text":"fi fi fi","options":{"features":["-liga"]},"runs":[{"start":3,"end":5,"features":["+liga"]}],"glyphs":[9,10,1,19,1,9,10]},
-    {"name":"LanguageControl","font":"TextShaper.ttf","text":"ii fi","glyphs":[10,10,1,19]},
-    {"name":"LanguageTurkish","font":"TextShaper.ttf","text":"ii fi","options":{"language":"TRK "},"glyphs":[23,23,1,19]},
-    {"name":"LanguageTurkishInSpan","font":"TextShaper.ttf","text":"ii fi ii","runs":[{"start":6,"end":8,"language":"TRK "}],"glyphs":[10,10,1,19,1,23,23]}
+    {"name":"LigaturesControl","font":"TextShaper.ttf","text":"fi fi fi","glyphs":[19,1,19,1,19],"advances":[600,600,600,600,600]},
+    {"name":"LigatureOffInSpan","font":"TextShaper.ttf","text":"fi fi fi","runs":[{"start":3,"end":5,"features":["-liga"]}],"glyphs":[19,1,9,10,1,19],"advances":[600,600,600,600,600,600]},
+    {"name":"LigatureOffInPartOfLigature","font":"TextShaper.ttf","text":"fi fi fi","runs":[{"start":1,"end":2,"features":["-liga"]}],"glyphs":[9,10,1,19,1,19],"advances":[600,600,600,600,600,600]},
+    {"name":"LigatureOffOnOptions","font":"TextShaper.ttf","text":"fi fi fi","options":{"features":["-liga"]},"glyphs":[9,10,1,9,10,1,9,10],"advances":[600,600,600,600,600,600,600,600]},
+    {"name":"LigatureOnInSpanOverOptions","font":"TextShaper.ttf","text":"fi fi fi","options":{"features":["-liga"]},"runs":[{"start":3,"end":5,"features":["+liga"]}],"glyphs":[9,10,1,19,1,9,10],"advances":[600,600,600,600,600,600,600]},
+    {"name":"LanguageControl","font":"TextShaper.ttf","text":"ii fi","glyphs":[10,10,1,19],"advances":[600,600,600,600]},
+    {"name":"LanguageTurkish","font":"TextShaper.ttf","text":"ii fi","options":{"language":"TRK "},"glyphs":[23,23,1,19],"advances":[600,600,600,600]},
+    {"name":"LanguageTurkishInSpan","font":"TextShaper.ttf","text":"ii fi ii","runs":[{"start":6,"end":8,"language":"TRK "}],"glyphs":[10,10,1,19,1,23,23],"advances":[600,600,600,600,600,600,600]},
+    {"name":"HanKanaControl","font":"LayoutFeaturesHanKana.ttf","text":"\u6f22\u304b\u306a","glyphs":[3,1,2],"advances":[600,600,600]},
+    {"name":"HanChineseBeforeKanaJapanese","font":"LayoutFeaturesHanKana.ttf","text":"\u6f22\u304b\u306a","runs":[{"start":0,"end":1,"language":"ZHS "},{"start":1,"end":3,"language":"JAN "}],"glyphs":[5,4,2],"advances":[600,700,600]},
+    {"name":"KanaChineseBeforeHanJapanese","font":"LayoutFeaturesHanKana.ttf","text":"\u304b\u306a\u6f22","runs":[{"start":0,"end":2,"language":"ZHS "},{"start":2,"end":3,"language":"JAN "}],"glyphs":[4,2,3],"advances":[700,600,600]},
+    {"name":"HebrewMarksControl","font":"NormalizationHebrewMark.ttf","text":"\u05d1\u05bc\u05d1\u05bc","glyphs":[42,2,42,2],"advances":[0,600,0,600]},
+    {"name":"HebrewMarkOffOnOptions","font":"NormalizationHebrewMark.ttf","text":"\u05d1\u05bc\u05d1\u05bc","options":{"features":["-mark"]},"glyphs":[74,74],"advances":[600,600]},
+    {"name":"HebrewMarkOffInFirstSpan","font":"NormalizationHebrewMark.ttf","text":"\u05d1\u05bc\u05d1\u05bc","runs":[{"start":0,"end":1,"features":["-mark"]}],"glyphs":[42,2,74],"advances":[0,600,600]},
+    {"name":"HebrewMarkOffInSecondSpan","font":"NormalizationHebrewMark.ttf","text":"\u05d1\u05bc\u05d1\u05bc","runs":[{"start":1,"end":2,"features":["-mark"]}],"glyphs":[74,42,2],"advances":[600,0,600]}
   ]
 }

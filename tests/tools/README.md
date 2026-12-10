@@ -27,6 +27,9 @@ that rule, so a reference that shapes text of several scripts must use it:
   guesses.
   `HanAndKana` in the Unicode package joins the scripts for the shaper and for `TextItemizer`, which itemizes each
   paragraph on its own and so needs no paragraph scan.
+- Text of other features or another language, which `TextRun.Features` and `TextRun.Language` set, ends a script run
+  (issue #253). A caller of HarfBuzz shapes it in a buffer of its own. `generate_layout_features_reference.py` cuts the
+  text where they change first and calls `script_runs` for each piece, with the language of the piece.
 
 When the library rule changes, change `script_runs` in the same way and write the references that use it again:
 `generate_normalization_reference.py` and `generate_script_run_context_reference.py`.
@@ -1347,6 +1350,14 @@ python tests/tools/verify_font_subsets.py <directory> --selftest
 
 The font programs are the CFF and TrueType test fonts. PDF/A validation of a PDF that embeds a subset, such as veraPDF in the PdfPinata corpus,
 is not part of this repository.
+
+## Layout features reference
+
+`generate_layout_features_reference.py` writes `tests/PinataLabs.Typography.Tests/Fonts/LayoutFeatures.harfbuzz.json`,
+the glyph IDs and advances that HarfBuzz gives for a line whose options and text runs turn features on or off or set
+the language system (issue #253). It builds `LayoutFeaturesHanKana.ttf`, whose features differ by script and language
+for Han and kana, and also uses `TextShaper.ttf` and `NormalizationHebrewMark.ttf`. `LayoutFeaturesTests` reads it, with
+each font as the main font and as the fallback font of a font that lacks the characters.
 
 ## Text shaper reference
 
