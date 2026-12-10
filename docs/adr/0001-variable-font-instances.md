@@ -1,8 +1,13 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Variable font instances and font matching
+
+> **Status.** Accepted and implemented. The follow-up issues #123 to #131 landed on 2026-11-26 and shipped in v1.0.0. Two
+> parts that this ADR deferred shipped with them: `cvar` hinting for variation instances (#130), which replaces decision 9,
+> and GSUB and GPOS `FeatureVariations` (#131), which decision 7 left out. Decision 10 still holds: `FontProgram` stays at
+> the default instance and rejects CFF2. The text below is the decision as it was made.
 
 Issue #46 asks how a caller picks a variation instance of a variable font, and how the instance changes outlines, metrics and positioning. Breaking the public API is allowed, so this ADR records the design we would build if variable fonts had been a requirement from the start. It does not record the smallest change to today's API.
 
@@ -30,6 +35,7 @@ Spec 001 requires an approved proposal for every public API change. Accepting th
 - `GlyphRendererParameters` identifies the font by the instance object, not by the font name and style.
 - The first release varies outlines, advances, global metrics and GPOS. One Item Variation Store reader and one tuple variation store reader serve every table.
 - A non-default instance renders unhinted until `cvar` support lands. `FontProgram` stays at the default instance.
+  *Superseded by #130: an instance hints with its `cvar` deltas.*
 
 ## Decisions
 
@@ -276,8 +282,8 @@ Rejected alternatives:
 | `MVAR` | Yes | It varies the ascender, descender, line gap, underline, strikeout, subscript and superscript. Both test fonts have it. |
 | GDEF Item Variation Store and GPOS `VariationIndex` device tables | Yes | Kerning and mark positions in both test fonts depend on them. Without them, kerning stays at the default weight while outlines change. |
 | `opsz` from the point size | Yes | It is part of decision 3. No test font has `opsz`, so the tests build one with fontTools. |
-| `cvar` | No, follow-up | See decision 8. |
-| GSUB and GPOS `FeatureVariations` | No, follow-up | Neither test font has them. They select alternate lookups, which is a separate concern from deltas. |
+| `cvar` | No, follow-up (shipped in #130) | See decision 8. |
+| GSUB and GPOS `FeatureVariations` | No, follow-up (shipped in #131) | Neither test font has them. They select alternate lookups, which is a separate concern from deltas. |
 | `avar` version 2 | No | The library reads a version 2 table for its version 1 segment maps only, and it ignores the extra data. |
 | `STAT` | No | Decision 1 takes face ranges from `fvar`, which is enough for font matching. |
 | COLR version 1 variations, `BASE`, `JSTF` | No | The library has no consumer for them today. |
@@ -305,6 +311,9 @@ Rejected alternatives:
 - **Decode every delta row at load.** Indexing is simpler, but every font pays memory in proportion to its delta data, including fonts drawn only at the default instance.
 
 ### 9. A non-default instance renders unhinted until `cvar` support lands
+
+> **Superseded by #130.** Each instance now hints with the `cvt ` values plus its `cvar` deltas, as the follow-up below
+> describes. It uses the plain `cvt ` values when the font has no `cvar` table.
 
 `StreamFontMetrics.ApplyTrueTypeHinting` runs the `prep` program over the `cvt ` values of the default instance. A varied outline under default control values snaps stems to the default widths and distorts the glyph. So in the first release, a variation instance treats `HintingMode.Standard` as `HintingMode.None`. The default instance is the face itself and stays hinted.
 
