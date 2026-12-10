@@ -237,10 +237,10 @@ internal sealed class SoftHyphens
             return null;
         }
 
-        // A color glyph is drawn plain, as one glyph.
+        // A color glyph is drawn plain, as one glyph. A script that the options name holds for the hyphen as for its word.
         TextOptions runOptions = run.ShapingOptions ?? this.options;
         TextOptions shaping = runOptions.ForShaping(runOptions.Features, runOptions.Language, runOptions.ResolvedFeatures);
-        shaping.Script = script;
+        shaping.Script = runOptions.Script ?? script;
         shaping.ColorFontSupport = ColorFontSupport.None;
 
         foreach (char hyphen in HyphenCharacters)
