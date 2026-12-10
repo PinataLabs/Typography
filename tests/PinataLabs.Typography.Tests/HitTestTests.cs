@@ -454,16 +454,42 @@ public class HitTestTests
         await AssertHit(text.HitTest(new Vector2(before.Start.X + (width * 0.75F), MiddleOf(text, 0))), 1, true, true, 0);
     }
 
-    // The layout gives the white space that a soft break drops no advance, so it has no box to hit, and a point past the end
-    // of the line hits the last grapheme of the line that has one.
+    // White space that ends a soft-wrapped line keeps its advance after the line's content, so a point over it hits the space
+    // (ADR 0003, decision 6), and the extent of the line still counts the content alone.
     [Test]
-    public async Task TheSpaceThatASoftBreakDrops_HasNoBox()
+    public async Task TheSpaceThatASoftBreakKeeps_IsHit()
     {
         LaidOutText text = Lay("abc abc", new TextOptions(WithCarets) { WrappingLength = 200 });
+        float width = SpaceWidth();
+        float y = MiddleOf(text, 0);
 
         await Assert.That(text.Lines.Length).IsEqualTo(2);
-        await AssertHit(text.HitTest(new Vector2(500, MiddleOf(text, 0))), 2, true, false, 0);
+        await Assert.That(text.Lines[0].Extent).IsEqualTo(180F).Within(Tolerance);
+        await Assert.That(width).IsGreaterThan(1F);
+
+        await AssertHit(text.HitTest(new Vector2(180 + (width * 0.25F), y)), 3, false, true, 0);
+        await AssertHit(text.HitTest(new Vector2(180 + (width * 0.75F), y)), 3, true, true, 0);
+
+        // Past the end of the line is the last grapheme with a box, which is the space.
+        await AssertHit(text.HitTest(new Vector2(500, y)), 3, true, false, 0);
+        await AssertHit(text.HitTest(new Vector2(170, y)), 2, true, true, 0);
         await AssertHit(text.HitTest(new Vector2(5, MiddleOf(text, 1))), 4, false, true, 1);
+    }
+
+    [Test]
+    public async Task TheSpaceThatASoftBreakKeepsInARightToLeftLine_IsHitPastTheLeftEnd()
+    {
+        LaidOutText text = Lay(Alef + Bet + " " + Gimel + Alef + " " + Bet + Gimel, new TextOptions(WithCarets) { WrappingLength = 200 });
+        float width = SpaceWidth();
+        float left = text.Lines[0].Start.X;
+        float y = MiddleOf(text, 0);
+
+        // The first line is the two letters and their space, which is the last grapheme of the line and at its left end.
+        await Assert.That(text.GetCaretPosition(2, trailing: false).Start.X).IsEqualTo(left).Within(Tolerance);
+        await Assert.That(text.GetCaretPosition(2, trailing: true).Start.X).IsEqualTo(left - width).Within(Tolerance);
+        await AssertHit(text.HitTest(new Vector2(left - (width * 0.25F), y)), 2, false, true, 0);
+        await AssertHit(text.HitTest(new Vector2(left - (width * 0.75F), y)), 2, true, true, 0);
+        await AssertHit(text.HitTest(new Vector2(-500, y)), 2, true, false, 0);
     }
 
     [Test]
@@ -484,6 +510,148 @@ public class HitTestTests
 
         await AssertHit(text.HitTest(new Vector2(500, 500)), 0, false, false, 0);
         await AssertHit(text.HitTest(new Vector2(-500, -500)), 0, false, false, 0);
+    }
+
+    [Test]
+    public async Task APointAtInfinityAcrossTheLines_PicksTheNearestEnd()
+    {
+        LaidOutText text = Lay("abc\nabc\nabc", new TextOptions(WithCarets));
+
+        await AssertHit(text.HitTest(new Vector2(70, float.PositiveInfinity)), 9, false, false, 2);
+        await AssertHit(text.HitTest(new Vector2(70, float.NegativeInfinity)), 1, false, false, 0);
+        await AssertHit(text.HitTest(new Vector2(70, 1e30F)), 9, false, false, 2);
+        await AssertHit(text.HitTest(new Vector2(70, -1e30F)), 1, false, false, 0);
+    }
+
+    [Test]
+    public async Task APointAtInfinityBelowTextThatEndsInABreak_IsOnTheEmptyLine()
+    {
+        LaidOutText text = Lay("ab\n", new TextOptions(WithCarets));
+
+        await AssertHit(text.HitTest(new Vector2(30, float.PositiveInfinity)), 3, false, false, 1);
+        await AssertHit(text.HitTest(new Vector2(30, float.NegativeInfinity)), 0, false, false, 0);
+    }
+
+    [Test]
+    public async Task APointAtInfinityAcrossABottomToTopLayout_PicksTheNearestEnd()
+    {
+        LaidOutText text = Lay("abc\ncab", new TextOptions(WithCarets) { LayoutMode = LayoutMode.HorizontalBottomTop });
+
+        // The first line is at the bottom.
+        await AssertHit(text.HitTest(new Vector2(70, float.PositiveInfinity)), 1, false, false, 0);
+        await AssertHit(text.HitTest(new Vector2(70, float.NegativeInfinity)), 5, false, false, 1);
+    }
+
+    [Test]
+    public async Task APointAtInfinityAcrossAVerticalLayout_PicksTheNearestEnd()
+    {
+        LaidOutText text = Lay("abc\nabc", new TextOptions(WithCarets) { LayoutMode = LayoutMode.VerticalLeftRight });
+
+        await Assert.That(text.HitTest(new Vector2(float.PositiveInfinity, 40)).LineIndex).IsEqualTo(1);
+        await Assert.That(text.HitTest(new Vector2(float.NegativeInfinity, 40)).LineIndex).IsEqualTo(0);
+    }
+
+    // A line of mixed directions that ends in a hard break reads to the end of its paragraph, wherever the break is on the
+    // screen, so a point past that end hits the break and a point past the other end hits the letter that is there.
+    [Test]
+    public async Task ABreakAtTheEndOfAMixedLineInARightToLeftParagraph_IsHitPastItsReadingEnd()
+    {
+        LaidOutText text = Lay(Alef + Bet + " abc\n", new TextOptions(WithCarets) { TextDirection = TextDirection.RightToLeft });
+        float y = MiddleOf(text, 0);
+
+        // The paragraph reads to the left, past "abc".
+        await AssertHit(text.HitTest(new Vector2(-500, y)), 6, false, false, 0);
+
+        // The right end is where the line starts, and its letter is the alef.
+        await AssertHit(text.HitTest(new Vector2(500, y)), 0, false, false, 0);
+    }
+
+    [Test]
+    public async Task ABreakAtTheEndOfAMixedLineInALeftToRightParagraph_IsHitPastItsReadingEnd()
+    {
+        LaidOutText text = Lay("abc" + Alef + Bet + "\n", new TextOptions(WithCarets) { TextDirection = TextDirection.LeftToRight });
+        float y = MiddleOf(text, 0);
+
+        // The paragraph reads to the right, past the Hebrew letters, whose last one is on the left of them.
+        await AssertHit(text.HitTest(new Vector2(500, y)), 5, false, false, 0);
+        await AssertHit(text.HitTest(new Vector2(-500, y)), 0, false, false, 0);
+    }
+
+    [Test]
+    [Arguments(LayoutMode.HorizontalTopBottom)]
+    [Arguments(LayoutMode.VerticalLeftRight)]
+    public async Task ThePointOnTheEdgeBetweenTheLastLineAndTheEmptyLineAfterABreak_IsOnTheEmptyLine(LayoutMode mode)
+    {
+        LaidOutText text = Lay("ab\n", new TextOptions(WithCarets) { LayoutMode = mode });
+        LineMetrics line = text.Lines[0];
+        bool isHorizontal = mode == LayoutMode.HorizontalTopBottom;
+        float edge = (isHorizontal ? line.Start.Y : line.Start.X) + line.LineHeight;
+
+        // The boxes are half open, so the edge is the first point of the second line, as for two lines of text.
+        await AssertHit(text.HitTest(isHorizontal ? new Vector2(30, edge) : new Vector2(edge, 30)), 3, false, false, 1);
+        await Assert.That(text.HitTest(isHorizontal ? new Vector2(30, edge - 0.5F) : new Vector2(edge - 0.5F, 30)).LineIndex).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task APointOnTheTopEdgeOfTheLastLine_IsInThatLineWhenTheLinesStackUpward()
+    {
+        LaidOutText text = Lay("ab\n", new TextOptions(WithCarets) { LayoutMode = LayoutMode.HorizontalBottomTop });
+        LineMetrics line = text.Lines[0];
+
+        // The empty line is above the first one, and its lower edge is the top edge of the line, which the line owns.
+        await Assert.That(text.HitTest(new Vector2(30, line.Start.Y)).LineIndex).IsEqualTo(0);
+        await AssertHit(text.HitTest(new Vector2(30, line.Start.Y - 0.5F)), 3, false, false, 1);
+    }
+
+    [Test]
+    public async Task APointOverTheHyphenOfABreak_IsInsideTheLineAndHitsTheLetterBeforeIt()
+    {
+        LaidOutText text = Lay(
+            "hyphenation",
+            new TextOptions(DejaVu)
+            {
+                Hyphens = Hyphens.Auto,
+                Language = English,
+                HyphenationPatterns = new Dictionary<Tag, HyphenationPatterns> { [English] = Liang },
+                WrappingLength = TextMeasurer.MeasureAdvance("hyphen\u2010", new TextOptions(DejaVu)).Width + 1,
+            });
+        LineMetrics line = text.Lines[0];
+        int last = line.StringIndex + line.StringLength - 1;
+        float letterEnd = text.GetCaretPosition(last, trailing: true).Start.X;
+        float lineEnd = line.Start.X + line.Extent;
+
+        // The hyphen takes the end of the line, after the last letter, and no grapheme has its box.
+        await Assert.That(lineEnd - letterEnd).IsGreaterThan(1F);
+        await AssertHit(text.HitTest(new Vector2((letterEnd + lineEnd) / 2, MiddleOf(text, 0))), last, true, true, 0);
+        await AssertHit(text.HitTest(new Vector2(lineEnd + 5, MiddleOf(text, 0))), last, true, false, 0);
+    }
+
+    [Test]
+    public async Task APointThatIsNotANumberAcross_PicksTheFirstLine()
+    {
+        // The first line of a bottom-to-top layout is at the bottom, and 0 is nearer to the last line.
+        LaidOutText text = Lay("abc\ncab", new TextOptions(WithCarets) { LayoutMode = LayoutMode.HorizontalBottomTop });
+
+        TextHit hit = text.HitTest(new Vector2(70, float.NaN));
+
+        await AssertHit(hit, 1, false, false, 0);
+    }
+
+    [Test]
+    public async Task APointThatIsNotANumberAlong_PicksTheStartOfTheLineItReads()
+    {
+        // A right-to-left line starts at its right end, which is the alef.
+        LaidOutText text = Lay(Alef + Bet + Gimel, new TextOptions(WithCarets));
+
+        await AssertHit(text.HitTest(new Vector2(float.NaN, MiddleOf(text, 0))), 0, false, false, 0);
+    }
+
+    [Test]
+    public async Task APointThatIsNotANumberOnBothAxes_PicksTheStartOfTheFirstLine()
+    {
+        LaidOutText text = Lay(Alef + Bet + "\n" + Gimel, new TextOptions(WithCarets) { LayoutMode = LayoutMode.HorizontalBottomTop });
+
+        await AssertHit(text.HitTest(new Vector2(float.NaN, float.NaN)), 0, false, false, 0);
     }
 
     [Test]
@@ -515,6 +683,13 @@ public class HitTestTests
     }
 
     private static LaidOutText Lay(string text, TextOptions options) => TextMeasurer.Layout(text, options);
+
+    // The advance of a space of the font that most of the tests use.
+    private static float SpaceWidth()
+    {
+        LaidOutText text = Lay("a b", new TextOptions(WithCarets));
+        return text.GetCaretPosition(1, trailing: true).Start.X - text.GetCaretPosition(1, trailing: false).Start.X;
+    }
 
     private static bool IsHorizontal(LaidOutText text) => text.Options.LayoutMode.IsHorizontal();
 
@@ -554,8 +729,16 @@ public class HitTestTests
                     CaretPosition leading = text.GetCaretPosition(hit.StringIndex, trailing: false);
                     CaretPosition trailing = text.GetCaretPosition(hit.StringIndex, trailing: true);
                     float caretAlong = isHorizontal ? caret.Start.X : caret.Start.Y;
-                    float halfWidth = Math.Abs(isHorizontal ? trailing.Start.X - leading.Start.X : trailing.Start.Y - leading.Start.Y) / 2;
-                    if (Math.Abs(caretAlong - along) > halfWidth + Tolerance || caret.LineIndex != hit.LineIndex || hit.LineIndex != i)
+                    float leadingAlong = isHorizontal ? leading.Start.X : leading.Start.Y;
+                    float trailingAlong = isHorizontal ? trailing.Start.X : trailing.Start.Y;
+                    float halfWidth = Math.Abs(trailingAlong - leadingAlong) / 2;
+
+                    // A point over the hyphen that a break adds, or in a gap between two boxes of the line, is inside the line and
+                    // outside the box of the grapheme that it hits, so the caret is the nearer edge of that box and not within
+                    // half of it.
+                    bool isInBox = along >= Math.Min(leadingAlong, trailingAlong) && along < Math.Max(leadingAlong, trailingAlong);
+                    float allowed = isInBox ? halfWidth : Math.Min(Math.Abs(leadingAlong - along), Math.Abs(trailingAlong - along));
+                    if (Math.Abs(caretAlong - along) > allowed + Tolerance || caret.LineIndex != hit.LineIndex || hit.LineIndex != i)
                     {
                         failures.Add($"line {i} point {point}: {hit}, caret {caret}, half width {halfWidth}");
                     }

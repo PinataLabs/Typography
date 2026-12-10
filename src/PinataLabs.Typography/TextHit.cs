@@ -33,9 +33,11 @@ public readonly struct TextHit : IEquatable<TextHit>
     public bool IsTrailing { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the point is inside a line box and inside the box of the grapheme that was hit. It is
-    /// <see langword="false"/> when the point had to be moved to the nearest line or to the nearest grapheme of its line,
-    /// and for a point on a line that holds no grapheme with a width, such as an empty line.
+    /// Gets a value indicating whether the point is inside a line box, and inside the extent of the line along it or the box
+    /// of the grapheme that was hit, which is past that extent for white space that a soft break keeps. A point in a gap
+    /// between two boxes of the line is inside, and hits the nearest one. It is <see langword="false"/> when the point had
+    /// to be moved to the nearest line, or past either end of the line, and for a point on a line that holds no grapheme
+    /// with a width, such as an empty line.
     /// </summary>
     public bool IsInside { get; }
 

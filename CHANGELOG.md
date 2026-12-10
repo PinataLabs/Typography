@@ -144,8 +144,12 @@ Unicode conformance suites to that version.
   own, with the caret positions of `GetCaretPosition` as its edges. `IsInside` is false when the point had to move to a
   line or a grapheme. A point past the end of a line that ends in a hard line break hits the break, before it. A point
   below the last line of text that ends in a hard line break is on the empty line after it, as `GetCaretPosition` places
-  the caret there, and hits `TextLength` with a `LineIndex` equal to the length of `Lines`. It works along columns in the
-  vertical layout modes (#300, part D of #262; ADR 0003).
+  the caret there, and hits `TextLength` with a `LineIndex` equal to the length of `Lines`. A point past the end of a mixed
+  direction line that ends in a hard break hits the break when it is past the end that the paragraph reads to, an infinite
+  coordinate picks the nearest end of the text, and a coordinate that is not a number picks the start of the first line.
+  White space that a soft line break leaves at the end of a line keeps its advance after the content of the line, so a
+  point over it hits the space, the caret after it is past it, and a selection highlights it, while `LineMetrics.Extent`
+  still counts the content alone. It works along columns in the vertical layout modes (#300, part D of #262; ADR 0003).
 - **`LaidOutText.GetSelectionRectangles`.** `GetSelectionRectangles(stringIndex, length)` gives the rectangles that
   highlight a range of the text, as DirectWrite's `HitTestTextRange` does. Each rectangle spans the line box across a
   horizontal line, and the column across a vertical one, and covers the selected graphemes along the line. The selection

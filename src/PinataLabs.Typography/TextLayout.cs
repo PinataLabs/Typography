@@ -1085,6 +1085,8 @@ internal static class TextLayout
                     && !CodePoint.IsTabulation(codePoint)
                     && !CodePoint.IsNewLine(codePoint))
                 {
+                    // The whitespace is no part of the line that it ends, but it keeps its advance there.
+                    textLines[^1].AddTrimmedWhitespace(graphemeIndex, glyphAdvance);
                     codePointIndex++;
                     continue;
                 }
@@ -1331,8 +1333,15 @@ internal static class TextLayout
     internal sealed class TextLine
     {
         private readonly List<GlyphLayoutData> data = [];
+        private readonly List<(int GraphemeIndex, float ScaledAdvance)> trimmedWhitespace = [];
 
         public int Count => this.data.Count;
+
+        /// <summary>
+        /// Gets the whitespace that a soft break took from the end of the line, in the order of the text, with the grapheme
+        /// and the advance in inches of each. It is no part of the glyphs or of <see cref="ScaledLineAdvance"/>.
+        /// </summary>
+        public IReadOnlyList<(int GraphemeIndex, float ScaledAdvance)> TrimmedWhitespace => this.trimmedWhitespace;
 
         /// <summary>
         /// Gets or sets the direction of the paragraph that the line is in, which sets the edge that
@@ -1360,6 +1369,15 @@ internal static class TextLayout
         public int FirstGraphemeIndex => this.data.Min(x => x.GraphemeIndex);
 
         public GlyphLayoutData this[int index] => this.data[index];
+
+        /// <summary>
+        /// Adds whitespace that the line ends with and that no glyph of the line holds, because the layout skipped it when
+        /// the next line began.
+        /// </summary>
+        /// <param name="graphemeIndex">The index of the grapheme of the whitespace.</param>
+        /// <param name="scaledAdvance">The advance of the whitespace in inches.</param>
+        public void AddTrimmedWhitespace(int graphemeIndex, float scaledAdvance)
+            => this.trimmedWhitespace.Add((graphemeIndex, scaledAdvance));
 
         public void Add(
             IReadOnlyList<GlyphMetrics> metrics,
@@ -1513,6 +1531,13 @@ internal static class TextLayout
                 }
 
                 index--;
+            }
+
+            // The whitespace that the line gives up has no glyph and no part of the extent of the line, but it keeps its
+            // advance, which a caret and a hit test over it need.
+            for (int i = index; i < this.data.Count; i++)
+            {
+                this.trimmedWhitespace.Add((this.data[i].GraphemeIndex, this.data[i].ScaledAdvance));
             }
 
             if (index < this.data.Count)

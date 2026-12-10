@@ -47,6 +47,7 @@ public sealed class LaidOutText
     private LineMetrics[]? lines;
     private int[]? graphemeStarts;
     private GraphemeEdges? graphemeEdges;
+    private Cell<CaretPosition>? caretOnLineAfterLineBreak;
     private CharacterMeasure? characterAdvances;
     private CharacterMeasure? characterSizes;
     private CharacterMeasure? characterBounds;
@@ -150,8 +151,13 @@ public sealed class LaidOutText
     /// </para>
     /// <para>
     /// A hard line break has no box. A point past the end of a line that ends in one hits the break, on its leading side, so
-    /// the caret goes before the break. A line break of the middle of the text that is not at an end of the line, as in a
-    /// line of mixed directions, is not hit that way, and the point picks the grapheme at the end of the line.
+    /// the caret goes before the break. That end is the one that the paragraph of the line reads to, which in a line of mixed
+    /// directions is not always where the break is on the screen. A point past the other end hits the grapheme there.
+    /// </para>
+    /// <para>
+    /// White space that a soft line break leaves at the end of a line keeps its advance, after the last grapheme in the
+    /// direction that the line reads, so a point over it hits the space. A coordinate that is infinite is as far past the
+    /// text as it can be, and one that is not a number picks the first line and the grapheme where the line starts to read.
     /// </para>
     /// <para>
     /// The empty line after a hard line break at the end of the text is a line for this method, as it is for
@@ -360,6 +366,9 @@ public sealed class LaidOutText
     // left to right unless the options say otherwise. The line starts where the options align a line of that direction,
     // and the box that they align it in is found from the last line.
     private CaretPosition GetCaretOnLineAfterLineBreak()
+        => this.Cache(ref this.caretOnLineAfterLineBreak, static self => new Cell<CaretPosition>(self.CreateCaretOnLineAfterLineBreak())).Value;
+
+    private CaretPosition CreateCaretOnLineAfterLineBreak()
     {
         LineMetrics[] lines = this.GetLines();
         LineMetrics last = lines[^1];

@@ -33,46 +33,60 @@ internal static class TextHitTester
         bool isHorizontal,
         CaretPosition? lineAfterBreak)
     {
-        // A point that is not a number is on neither axis, so it goes to the start of the first line.
-        float across = GetOrZero(isHorizontal ? point.Y : point.X);
-        float along = GetOrZero(isHorizontal ? point.X : point.Y);
+        float across = isHorizontal ? point.Y : point.X;
+        float along = isHorizontal ? point.X : point.Y;
+
+        // A coordinate that is not a number is nowhere on its axis, so it picks the start: the first line across, and the
+        // grapheme where the line begins to read along.
+        bool acrossIsKnown = !float.IsNaN(across);
+        bool alongIsKnown = !float.IsNaN(along);
 
         // Step 1: the line whose box holds the point on the cross axis, or else the nearest one. A box is half open, so a
         // point on the edge between two lines is in the second. Lines are not always in the order of their position, as
-        // the lines of a bottom-to-top layout are not, so each is measured by its own box.
+        // the lines of a bottom-to-top layout are not, so each is measured by its own box. The empty line after a hard
+        // line break at the end of the text is the last of them. It holds no grapheme, so a point in it, or nearest to it,
+        // is at the caret that GetCaretPosition gives for the end of the text.
+        int count = lines.Length + (lineAfterBreak.HasValue ? 1 : 0);
         int lineIndex = 0;
         bool inLine = false;
-        float nearest = float.PositiveInfinity;
-        for (int i = 0; i < lines.Length; i++)
+        if (acrossIsKnown)
         {
-            float low = isHorizontal ? lines[i].Start.Y : lines[i].Start.X;
-            float high = low + lines[i].LineHeight;
-            if (across >= low && across < high)
+            // A point is moved to just outside the lines, so that its distance to each of them is exact, whatever its
+            // size. Infinity is as far as any other point past the first or the last line, and is no farther from one of
+            // them than from the rest.
+            float lowest = float.PositiveInfinity;
+            float highest = float.NegativeInfinity;
+            for (int i = 0; i < count; i++)
             {
-                lineIndex = i;
-                inLine = true;
-                break;
+                (float low, float high) = GetBox(i, lines, lineAfterBreak, isHorizontal);
+                lowest = Math.Min(lowest, low);
+                highest = Math.Max(highest, high);
             }
 
-            float distance = across < low ? low - across : across - high;
-            if (distance < nearest)
+            across = Math.Clamp(across, lowest - 1, highest + 1);
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
             {
-                nearest = distance;
-                lineIndex = i;
+                (float low, float high) = GetBox(i, lines, lineAfterBreak, isHorizontal);
+                if (across >= low && across < high)
+                {
+                    lineIndex = i;
+                    inLine = true;
+                    break;
+                }
+
+                float distance = across < low ? low - across : across - high;
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    lineIndex = i;
+                }
             }
         }
 
-        // The empty line after a hard line break is a line like the others for this step. It holds no grapheme, so a point
-        // that is nearest to it is at the caret that GetCaretPosition gives for the end of the text.
-        if (!inLine && lineAfterBreak is { } virtualCaret)
+        if (lineIndex == lines.Length)
         {
-            float low = isHorizontal ? Math.Min(virtualCaret.Start.Y, virtualCaret.End.Y) : Math.Min(virtualCaret.Start.X, virtualCaret.End.X);
-            float high = isHorizontal ? Math.Max(virtualCaret.Start.Y, virtualCaret.End.Y) : Math.Max(virtualCaret.Start.X, virtualCaret.End.X);
-            float distance = across < low ? low - across : across >= high ? across - high : 0;
-            if (distance < nearest)
-            {
-                return new TextHit(graphemeStarts[^1], false, false, lines.Length);
-            }
+            return new TextHit(graphemeStarts[^1], false, false, lines.Length);
         }
 
         // Step 2 and 3: the grapheme of the line whose box holds the point along it, or else the first or last of the line
@@ -91,6 +105,7 @@ internal static class TextHitTester
         float nearestDistance = float.PositiveInfinity;
         int first = -1;
         int last = -1;
+        int readingStart = -1;
         float minimum = float.PositiveInfinity;
         float maximum = float.NegativeInfinity;
         for (int g = firstGrapheme; g <= lastGrapheme; g++)
@@ -101,6 +116,11 @@ internal static class TextHitTester
             if (!(high > low))
             {
                 continue;
+            }
+
+            if (readingStart < 0)
+            {
+                readingStart = g;
             }
 
             if (low < minimum)
@@ -128,18 +148,19 @@ internal static class TextHitTester
             }
         }
 
-        // A hard line break at the end of the line has no box, and both its edges are at the end of the line. A point past
-        // that end hits the break, before its edge, so a caret goes before the break and not on the next line. Its edge is
-        // at one end of the line, which is the end it reads to, except in a line of mixed directions where it can be inside
-        // the line, and there the visual ends of the line keep to their graphemes.
-        GraphemeEdges.Edge lastEdge = edges[lastGrapheme];
-        if (lastEdge.Leading == lastEdge.Trailing && CodePoint.IsNewLine(new CodePoint(text[graphemeStarts[lastGrapheme]])))
+        if (first >= 0 && !alongIsKnown)
         {
-            float at = lastEdge.Leading;
-            if (first < 0 || (at >= maximum && along > maximum) || (at <= minimum && along < minimum))
-            {
-                return new TextHit(graphemeStarts[lastGrapheme], false, false, lineIndex);
-            }
+            return new TextHit(graphemeStarts[readingStart], false, false, lineIndex);
+        }
+
+        // A hard line break at the end of the line has no box, and both its edges are at the end of the line. A point past
+        // the end that the paragraph reads to hits the break, before its edge, so a caret goes before the break and not on
+        // the next line. The edge of the break is not that end of the line when the line has runs of both directions, and the
+        // break is hit past the end that the line reads to all the same. A point past the other end hits the grapheme there.
+        bool lastIsBreak = CodePoint.IsNewLine(new CodePoint(text[graphemeStarts[lastGrapheme]]));
+        if (lastIsBreak && (first < 0 || (edges.IsLineRightToLeft(lineIndex) ? along < minimum : along >= maximum)))
+        {
+            return new TextHit(graphemeStarts[lastGrapheme], false, false, lineIndex);
         }
 
         if (first < 0)
@@ -148,12 +169,19 @@ internal static class TextHitTester
             return new TextHit(graphemeStarts[firstGrapheme], false, false, lineIndex);
         }
 
-        // The boxes of a line do not always meet, as the boxes of two runs of different directions do not, so a point between
-        // them hits the nearest box and is not inside it.
-        bool isInside = inLine && containing >= 0;
+        // The boxes of a line do not always meet, as the boxes of two runs of different directions do not, and the hyphen that
+        // a break adds is no grapheme's. A point between them is inside the line, and hits the nearest box. A box that is past
+        // the extent of the line, as the white space that a soft break keeps is, is inside the line too.
+        float lineStart = isHorizontal ? line.Start.X : line.Start.Y;
+        bool isInside = inLine && (containing >= 0 || (along >= lineStart && along < lineStart + line.Extent));
         int hit = containing >= 0 ? containing : nearestGrapheme;
         float clamped = along;
-        if (along < minimum)
+        if (!alongIsKnown)
+        {
+            hit = readingStart;
+            clamped = edges[hit].Leading;
+        }
+        else if (along < minimum)
         {
             hit = first;
             clamped = minimum;
@@ -170,5 +198,19 @@ internal static class TextHitTester
         return new TextHit(graphemeStarts[hit], isTrailing, isInside, lineIndex);
     }
 
-    private static float GetOrZero(float value) => float.IsNaN(value) ? 0 : value;
+    // The part of the cross axis that a line takes, which is its box. The line after the last one is the empty line after a
+    // hard line break, whose box the caret on it spans.
+    private static (float Low, float High) GetBox(int lineIndex, ReadOnlySpan<LineMetrics> lines, CaretPosition? lineAfterBreak, bool isHorizontal)
+    {
+        if (lineIndex < lines.Length)
+        {
+            float low = isHorizontal ? lines[lineIndex].Start.Y : lines[lineIndex].Start.X;
+            return (low, low + lines[lineIndex].LineHeight);
+        }
+
+        CaretPosition caret = lineAfterBreak!.Value;
+        return isHorizontal
+            ? (Math.Min(caret.Start.Y, caret.End.Y), Math.Max(caret.Start.Y, caret.End.Y))
+            : (Math.Min(caret.Start.X, caret.End.X), Math.Max(caret.Start.X, caret.End.X));
+    }
 }

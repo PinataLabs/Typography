@@ -200,6 +200,21 @@ public class SelectionRectanglesTests
         await Assert.That(rectangles[1].Width).IsEqualTo(120F).Within(Tolerance);
     }
 
+    // White space that ends a soft-wrapped line keeps its advance, so selecting it highlights it (ADR 0003, decision 6).
+    [Test]
+    public async Task TheSpaceThatASoftBreakKeeps_IsHighlighted()
+    {
+        LaidOutText text = TextMeasurer.Layout("abc abc", new TextOptions(WithCarets) { WrappingLength = 200 });
+        float spaceEnd = text.GetCaretPosition(3, trailing: true).Start.X;
+
+        await Assert.That(spaceEnd).IsGreaterThan(181F);
+        await AssertRectangles(text.GetSelectionRectangles(3, 1), text.Lines[0], (180, spaceEnd));
+        await AssertRectangles(text.GetSelectionRectangles(0, 4), text.Lines[0], (0, spaceEnd));
+
+        // The extent of the line, which centers and aligns it, counts the letters alone.
+        await Assert.That(text.Lines[0].Extent).IsEqualTo(180F).Within(Tolerance);
+    }
+
     [Test]
     public async Task AHalfSelectedLigatureWithCarets_CoversTheCaretsOfTheFont()
     {
@@ -342,8 +357,11 @@ public class SelectionRectanglesTests
         await Assert.That(rectangles.Length).IsEqualTo(3);
         await AssertRectangles([rectangles[0]], text.Lines[0], (3, 123));
 
-        // The rectangle of a whole line is as wide as the extent of the line, which counts the white space that it keeps.
-        await AssertRectangles([rectangles[1]], text.Lines[2], (3, 3 + text.Lines[2].Extent));
+        // The rectangle of a whole line covers the white space that a soft break keeps, which has its advance after the content
+        // of the line and no part of its extent. This test pinned the space at no width, until it was given its advance.
+        float spaceEnd = text.GetCaretPosition(7, trailing: true).Start.X;
+        await Assert.That(spaceEnd).IsEqualTo(3 + text.Lines[2].Extent + 30).Within(Tolerance);
+        await AssertRectangles([rectangles[1]], text.Lines[2], (3, spaceEnd));
         await AssertRectangles([rectangles[2]], text.Lines[3], (3, 38));
     }
 
