@@ -101,9 +101,27 @@ Unicode conformance suites to that version.
   `name` table: the record for the culture, else US English, else the first Windows record, else the first record. A
   FeatureParams table that is not within the font table, a name ID below 256, or a first label ID of 0 gives no names.
   The loader reads FeatureParams, which it dropped before (#256).
+- **`TextMeasurer.Layout` and `LaidOutText`.** `Layout(text, options)` lays the text out once and returns a
+  `LaidOutText`, the immutable result. Its properties give the measurements that the static methods of `TextMeasurer`
+  give: `Advance`, `Size`, `Bounds`, `Lines` (as `GetLineMetrics`), `CharacterAdvances`, `CharacterSizes` and
+  `CharacterBounds`, and `TextLength` gives the length of the text. Each is worked out on first use, so a caller pays
+  only for what it reads. The result keeps its own copy of the text and of the options, so it does not change when the
+  caller changes the `TextOptions` or `TextRun` objects afterward, and many threads can read it at once. It keeps the
+  fonts of its text loaded. The static methods of `TextMeasurer` now call `Layout` and read one property. They run in the
+  time they ran in before, within the noise of the benchmark, and allocate under 1% more (the copy of the options)
+  (#262, #297; ADR 0003).
+- **`TextRenderer.RenderText(LaidOutText)`, `TextRenderer.RenderTextTo(IGlyphRenderer, LaidOutText)` and
+  `IGlyphRendererExtensions.Render(IGlyphRenderer, LaidOutText)`.** They draw a laid-out text without laying it out
+  again, with the options that it was laid out with: its `Origin`, `Dpi`, `HintingMode` and `ColorFontSupport`. A caller
+  that draws what it has measured pays for one layout instead of two (#297).
 
 ### Changed
 
+- **`TextMeasurer.CountLines` counts blank lines.** It returns the number of lines of the layout, so it equals
+  `GetLineMetrics(text, options).Length`. Before, it counted only the lines that hold a glyph, so `"a\n\nb"` gave 2 where
+  the layout has 3 lines, and a text of only line breaks, such as `"\n\n"`, gave 0 where the layout has 2. A text whose
+  characters lay out as nothing, such as a lone variation selector, now has 1 line, as `GetLineMetrics` gives it, and
+  an empty text still has none (#287, #297).
 - **A line that breaks after a soft hyphen (U+00AD) now ends with a hyphen.** Before, the soft hyphen was never drawn,
   as `faq.md` said. The hyphen is shaped with the script, direction, features and language of its word, so a
   right-to-left word takes it at its left end, and vertical text takes the vertical glyph. It counts toward the length

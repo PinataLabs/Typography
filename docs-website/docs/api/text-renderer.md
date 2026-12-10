@@ -19,12 +19,15 @@ Lays out text and sends the glyph outlines to an `IGlyphRenderer`.
 | `RenderText(ReadOnlySpan<char> text, TextOptions options)` | Lays out and renders `text`. |
 | `static RenderTextTo(IGlyphRenderer renderer, string text, TextOptions options)` | Lays out and renders `text` to `renderer`. |
 | `static RenderTextTo(IGlyphRenderer renderer, ReadOnlySpan<char> text, TextOptions options)` | Lays out and renders `text` to `renderer`. |
+| `RenderText(LaidOutText text)` | Renders a text that is already laid out, without laying it out again. It draws with the options of the layout, including `Origin`, `Dpi` and `HintingMode`. |
+| `static RenderTextTo(IGlyphRenderer renderer, LaidOutText text)` | Renders a laid-out text to `renderer`. |
 
 ### IGlyphRendererExtensions
 
 | Member | Description |
 | --- | --- |
 | `Render(this IGlyphRenderer renderer, ReadOnlySpan<char> text, TextOptions options)` | Renders `text` to `renderer`. Returns `renderer`. |
+| `Render(this IGlyphRenderer renderer, LaidOutText text)` | Renders a laid-out text to `renderer`. Returns `renderer`. |
 
 ## IGlyphRenderer
 
