@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Numerics;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
@@ -227,6 +228,26 @@ public abstract class FontMetrics
     /// <param name="glyphId">The glyph identifier.</param>
     /// <returns><see langword="true"/> if the set has the glyph.</returns>
     internal abstract bool IsInMarkGlyphSet(ushort markGlyphSet, ushort glyphId);
+
+    /// <summary>
+    /// Gets the palettes of the CPAL table, which <see cref="TextOptions.ColorPalette"/> chooses from.
+    /// </summary>
+    /// <param name="culture">
+    /// The culture of the palette names. A name in another language falls back to US English, then to the first name
+    /// of the font. <see langword="null"/> is the invariant culture, which gives US English.
+    /// </param>
+    /// <returns>The palettes in index order. The list is empty when the font has no CPAL table.</returns>
+    public abstract IReadOnlyList<FontColorPalette> GetColorPalettes(CultureInfo? culture = null);
+
+    /// <summary>
+    /// Gets the names of the palette entries. CPAL gives one label to each entry, and every palette shares it.
+    /// </summary>
+    /// <param name="culture">The culture of the names, as for <see cref="GetColorPalettes"/>.</param>
+    /// <returns>
+    /// One name for each entry, which is <see langword="null"/> for an entry with no label. The list is empty when the
+    /// font has no CPAL table.
+    /// </returns>
+    public abstract IReadOnlyList<string?> GetColorPaletteEntryNames(CultureInfo? culture = null);
 
     /// <summary>
     /// Gets the glyph metrics for a given code point.
