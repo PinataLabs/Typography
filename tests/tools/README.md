@@ -932,6 +932,38 @@ python tests/tools/generate_colr_positioning_reference.py
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 
+## COLR paint reference
+
+`generate_colr_paint_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/ColrPaint.ttf` and writes
+`ColrPaint.harfbuzz.json` next to it, for issue #292. The font has a COLR version 1 table with a base glyph for each
+case: each of the 32 paint formats (the script fails when one is missing), each extend mode of the three gradients, each
+of the 28 composite modes, a color line with stops out of order and outside 0 to 1, a color line of one stop, a linear
+gradient whose third point is not at right angles to the first two, glyphs that name each other with `PaintColrGlyph`,
+glyphs that share layers through a `PaintColrLayers` that starts inside the `LayerList`, clip boxes of format 1 and 2,
+and a glyph that has a version 0 and a version 1 record. The `Var` formats have the variation index base 0xFFFFFFFF, which
+is no deltas, so the default instance paints as the static formats do. Issue D adds a font with a variation store.
+
+HarfBuzz 15.0.0 paints each glyph with `hb_font_paint_glyph`, and the script records what the library is meant to emit
+(decision 1 of ADR 0002) instead of the raw calls: it keeps the transform stack, projects the third point of a linear
+gradient, normalises the color line, and gives sweep angles in degrees. The docstring of the script has the list. HarfBuzz
+paints a glyph only when it knows the extent of its graph, so a glyph that fills with no `PaintGlyph` above the fill has
+a clip box.
+
+`ColrPaintReferenceTests` runs `ColrPaintTraversal` on each glyph and compares the events with the reference, to 1/64 for
+coordinates and angles and 1.5 for an 8-bit color. A sweep gradient has its angles in units of 180 degrees from -1, so the
+value 0 is 180 degrees, which is where HarfBuzz and the library agree.
+
+To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz 0.57.0, and run this from the
+repository root:
+
+```
+python tests/tools/generate_colr_paint_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it. The `colr-paint`
+fuzz target seeds with the COLR table of the font, and `dotnet run --project tests/PinataLabs.Typography.Fuzz -- seeds
+tests/PinataLabs.Typography.Tests/Fonts tests/PinataLabs.Typography.Fuzz/corpus` writes the seeds again.
+
 ## Font fallback parts fonts
 
 `generate_font_fallback_parts_fonts.py` builds `FontFallbackParts.ttf`, `FontFallbackPartsWhole.ttf`,
