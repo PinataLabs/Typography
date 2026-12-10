@@ -54,6 +54,31 @@ internal static class ColrPaintTraversal
     private const int PathCapacity = (2 * MaxDepth) + 2;
 
     /// <summary>
+    /// Gets whether a glyph has a root paint that a traversal can start from: it is a glyph of the font, the BaseGlyphList has
+    /// it, and its root paint has a defined format that fits in the table. Otherwise a traversal paints nothing.
+    /// </summary>
+    /// <param name="table">The table.</param>
+    /// <param name="glyphId">The base glyph.</param>
+    /// <param name="glyphCount">The number of glyphs of the font.</param>
+    /// <returns><see langword="true"/> when the glyph has a root paint to read.</returns>
+    public static bool CanPaint(ColrTable table, ushort glyphId, int glyphCount)
+    {
+        if (glyphId >= glyphCount || !table.TryGetBasePaint(glyphId, out int paint))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> data = table.Data.Span;
+        if ((uint)paint >= (uint)data.Length)
+        {
+            return false;
+        }
+
+        int size = Walker.PaintSize((ColrPaintFormat)data[paint]);
+        return size != 0 && ColrBytes.Fits(data, paint, 1, size);
+    }
+
+    /// <summary>
     /// Paints a glyph.
     /// </summary>
     /// <param name="table">The table.</param>
@@ -136,7 +161,7 @@ internal static class ColrPaintTraversal
             => float.IsFinite(m.M11) && float.IsFinite(m.M12) && float.IsFinite(m.M21) && float.IsFinite(m.M22) && float.IsFinite(m.M31) && float.IsFinite(m.M32);
 
         // The size of the fields of a paint, with its format byte, which the paint must have in the table.
-        private static int PaintSize(ColrPaintFormat format)
+        internal static int PaintSize(ColrPaintFormat format)
             => format switch
             {
                 ColrPaintFormat.ColrLayers => 6,

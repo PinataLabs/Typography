@@ -50,6 +50,10 @@ internal partial class StreamFontMetrics : FontMetrics
     // GlyphMetrics.CloneForRendering.
     private readonly ConcurrentDictionary<(ushort Id, TextAttributes Attributes, bool IsVerticalLayout), GlyphMetrics[]> glyphCache;
     private readonly ConcurrentDictionary<(ushort Id, TextAttributes Attributes, bool IsVerticalLayout), GlyphMetrics[]>? colorGlyphCache;
+
+    // The glyphs of the COLR version 1 records, and the outlines that the clips of their paint graphs use, which the glyph IDs key.
+    private readonly ConcurrentDictionary<(ushort Id, TextAttributes Attributes, bool IsVerticalLayout), GlyphMetrics[]>? paintGlyphCache;
+    private readonly ConcurrentDictionary<ushort, GlyphMetrics?>? paintOutlineCache;
     private ConcurrentDictionary<ushort, Bounds?>? colrPaintBounds;
     private readonly FontDescription description;
     private readonly HorizontalMetrics horizontalMetrics;
@@ -108,6 +112,8 @@ internal partial class StreamFontMetrics : FontMetrics
         if (tables.Colr is not null)
         {
             this.colorGlyphCache = new();
+            this.paintGlyphCache = new();
+            this.paintOutlineCache = new();
         }
 
         (HorizontalMetrics HorizontalMetrics, VerticalMetrics VerticalMetrics) metrics = this.Initialize(tables);
@@ -134,6 +140,8 @@ internal partial class StreamFontMetrics : FontMetrics
         if (tables.Colr is not null)
         {
             this.colorGlyphCache = new();
+            this.paintGlyphCache = new();
+            this.paintOutlineCache = new();
         }
 
         (HorizontalMetrics HorizontalMetrics, VerticalMetrics VerticalMetrics) metrics = this.Initialize(tables);
@@ -168,6 +176,8 @@ internal partial class StreamFontMetrics : FontMetrics
         if (face.colorGlyphCache is not null)
         {
             this.colorGlyphCache = new();
+            this.paintGlyphCache = new();
+            this.paintOutlineCache = new();
         }
 
         IFontTables tables = (IFontTables?)face.trueTypeFontTables ?? face.compactFontTables!;
@@ -184,6 +194,16 @@ internal partial class StreamFontMetrics : FontMetrics
     /// Gets the CPAL table, which an instance shares with its face.
     /// </summary>
     internal CpalTable? Cpal => this.FontTables.Cpal;
+
+    /// <summary>
+    /// Gets the COLR table, which an instance shares with its face.
+    /// </summary>
+    internal ColrTable? Colr => this.FontTables.Colr;
+
+    /// <summary>
+    /// Gets the number of glyphs in the font.
+    /// </summary>
+    internal int GlyphCount => this.FontTables.Maxp.GlyphCount;
 
     private IFontTables FontTables => this.outlineType == OutlineType.TrueType ? this.trueTypeFontTables! : this.compactFontTables!;
 
@@ -866,7 +886,19 @@ internal partial class StreamFontMetrics : FontMetrics
         bool hasVerticalForm)
     {
         (ushort Id, TextAttributes Attributes, bool IsVerticalLayout) key = CreateCacheKey(codePoint, glyphId, textAttributes, layoutMode, hasVerticalForm);
-        if (support == ColorFontSupport.MicrosoftColrFormat
+
+        // A glyph with a COLR version 1 record is one glyph, which has the paint graph. Without ColrV1 the library ignores
+        // the version 1 records.
+        // Glyph 0 is .notdef, which means that the face has no glyph for the code point, so font fallback can still look for one.
+        if (glyphId != 0
+            && support.HasFlag(ColorFontSupport.ColrV1)
+            && this.TryGetPaintMetrics(codePoint, key, textDecorations, out GlyphMetrics[]? painted))
+        {
+            return painted;
+        }
+
+        if (glyphId != 0
+            && support.HasFlag(ColorFontSupport.MicrosoftColrFormat)
             && this.TryGetColoredMetrics(codePoint, key, textDecorations, out GlyphMetrics[]? colored))
         {
             return colored;
@@ -954,12 +986,10 @@ internal partial class StreamFontMetrics : FontMetrics
             if (layers.Length > 0)
             {
                 GlyphMetrics glyph = this.CreateGlyphMetrics(codePoint, key.Id, GlyphType.Standard, key.Attributes, textDecorations, key.IsVerticalLayout);
-                created = new GlyphMetrics[layers.Length];
-                for (int i = 0; i < layers.Length; i++)
+                created = this.CreateLayerMetrics(codePoint, key, textDecorations, layers);
+                foreach (GlyphMetrics layer in created)
                 {
-                    LayerRecord layer = layers[i];
-                    created[i] = this.CreateGlyphMetrics(codePoint, layer.GlyphId, GlyphType.ColrLayer, key.Attributes, textDecorations, key.IsVerticalLayout, layer.PaletteIndex);
-                    created[i].TakePlacementOf(glyph);
+                    layer.TakePlacementOf(glyph);
                 }
             }
 
@@ -967,6 +997,83 @@ internal partial class StreamFontMetrics : FontMetrics
         }
 
         return metrics.Length > 0;
+    }
+
+    private bool TryGetPaintMetrics(
+        CodePoint codePoint,
+        (ushort Id, TextAttributes Attributes, bool IsVerticalLayout) key,
+        TextDecorations textDecorations,
+        [NotNullWhen(true)] out GlyphMetrics[]? metrics)
+    {
+        ColrTable? colr = this.Colr;
+        if (colr == null || this.paintGlyphCache == null)
+        {
+            metrics = null;
+            return false;
+        }
+
+        if (!this.paintGlyphCache.TryGetValue(key, out metrics))
+        {
+            GlyphMetrics[] created = [];
+            if (ColrPaintTraversal.CanPaint(colr, key.Id, this.GlyphCount))
+            {
+                // The glyph has the advance of the base glyph. A renderer without paint support draws the version 0 layers
+                // of the glyph, which the glyph keeps, or else its outline.
+                GlyphMetrics glyph = this.CreateGlyphMetrics(codePoint, key.Id, GlyphType.ColrPaint, key.Attributes, textDecorations, key.IsVerticalLayout);
+                glyph.ColrLayers = this.CreateLayerMetrics(codePoint, key, textDecorations, colr.GetLayers(key.Id));
+                created = [glyph];
+            }
+
+            metrics = this.paintGlyphCache.GetOrAdd(key, created);
+        }
+
+        return metrics.Length > 0;
+    }
+
+    private GlyphMetrics[] CreateLayerMetrics(
+        CodePoint codePoint,
+        (ushort Id, TextAttributes Attributes, bool IsVerticalLayout) key,
+        TextDecorations textDecorations,
+        ReadOnlySpan<LayerRecord> layers)
+    {
+        GlyphMetrics[] created = new GlyphMetrics[layers.Length];
+        for (int i = 0; i < layers.Length; i++)
+        {
+            LayerRecord layer = layers[i];
+            created[i] = this.CreateGlyphMetrics(codePoint, layer.GlyphId, GlyphType.ColrLayer, key.Attributes, textDecorations, key.IsVerticalLayout, layer.PaletteIndex);
+        }
+
+        return created;
+    }
+
+    /// <summary>
+    /// Gets the unhinted outline of a glyph for a clip of a COLR version 1 paint graph.
+    /// </summary>
+    /// <param name="glyphId">The glyph.</param>
+    /// <returns>The glyph, or <see langword="null"/> when the font has no such glyph or it is malformed.</returns>
+    internal GlyphMetrics? GetPaintOutline(ushort glyphId)
+    {
+        if (this.paintOutlineCache is null)
+        {
+            return null;
+        }
+
+        if (!this.paintOutlineCache.TryGetValue(glyphId, out GlyphMetrics? outline))
+        {
+            try
+            {
+                outline = this.CreateGlyphMetrics(default, glyphId, GlyphType.Standard, TextAttributes.None, TextDecorations.None, false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // A malformed glyph is an empty clip.
+                outline = null;
+            }
+
+            outline = this.paintOutlineCache.GetOrAdd(glyphId, outline);
+        }
+
+        return outline;
     }
 
     private GlyphMetrics CreateGlyphMetrics(

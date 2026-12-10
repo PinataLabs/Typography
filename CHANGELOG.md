@@ -33,6 +33,14 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- **`IPaintGlyphRenderer`, `PaintColor`, `ColorStop`, `GradientExtend`, `ColorCompositeMode`, `GlyphType.ColrPaint`,
+  `ColorFontSupport.ColrV1` and `GlyphRendererParameters.ColorPaletteIndex`.** They draw the COLR version 1 paint graphs
+  of color fonts (ADR 0002). A renderer that implements `IPaintGlyphRenderer` gets, for a glyph of the type `ColrPaint`,
+  device-space clip paths, solid, linear, radial and sweep fills, and groups with a composite mode. The library owns the
+  transform stack and resolves the palette of `TextOptions.ColorPalette`, the third point of a linear gradient and the
+  color line, so the renderer sees no palette index. `ColorPaletteIndex` is the resolved palette of a painted glyph, so a
+  renderer can key a cache of painted glyphs by it. The values of `ColorCompositeMode` and `GradientExtend` are those of
+  the COLR table. `GlyphType.ColrPaint` follows `Hyphen` and has the value 4 (#293, part of #261).
 - **`TextOptions.Hyphens`, the `Hyphens` enum and `GlyphType.Hyphen`.** They follow CSS Text 3 `hyphens`.
   `Hyphens.Manual`, the default, shows a hyphen at the end of a line that breaks after a soft hyphen (U+00AD), and
   `Hyphens.None` shows none, as 1.0.x did. The hyphen is a glyph of the font of the word: U+2010, or U+002D when the
@@ -117,6 +125,23 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- **A COLR version 1 glyph is one glyph of the type `GlyphType.ColrPaint`, and `TextOptions.ColorFontSupport` defaults to
+  `MicrosoftColrFormat | ColrV1`.** A glyph that has a record in the `BaseGlyphList` of a COLR version 1 table had the
+  outline of its base glyph, or its version 0 layers when it had them. It now has one `ColrPaint` glyph with the advance of
+  the base glyph, so `TextMeasurer.TryMeasureCharacterBounds` gives one entry where it gave one entry for each version 0
+  layer, and a `switch` over `GlyphType` in caller code gets a value to handle. A renderer that implements
+  `IPaintGlyphRenderer` gets the paint graph. Any other renderer gets the version 0 layers of the glyph when the font gives
+  it a version 0 record, as `ColrLayer` glyphs, and the outline of the glyph otherwise, as a `Standard` glyph. Set
+  `ColorFontSupport` to `MicrosoftColrFormat` alone to ignore the version 1 records, as 1.0.x did. The bounds of a
+  `ColrPaint` glyph are its clip box, or the box of what its paint graph draws when it has no clip box, so
+  `TextMeasurer.MeasureBounds` and `TryMeasureCharacterBounds` give that box and not the box of the base glyph outline;
+  the outline gives the bounds when the font gives none (#293, #294). The fallback draws the version 0 layers only when
+  `ColorFontSupport` has `MicrosoftColrFormat`. Glyph 0 stays a `Fallback` glyph, so font fallback still looks for a
+  character that the font lacks. A paint graph with no root paint that the library can read draws as the fallback does.
+  The paints of a variable instance draw at the default instance until the deltas of the `Var` formats are applied
+  (#295); the clip outlines already come from the instance.
+- **`GlyphRendererParameters.Equals` and `GetHashCode` include `ColorPaletteIndex`.** Two keys that differ only in the
+  palette are now unequal, which is the key of a cache of painted glyphs (#293).
 - **`TextMeasurer.CountLines` counts blank lines.** It returns the number of lines of the layout, so it equals
   `GetLineMetrics(text, options).Length`. Before, it counted only the lines that hold a glyph, so `"a\n\nb"` gave 2 where
   the layout has 3 lines, and a text of only line breaks, such as `"\n\n"`, gave 0 where the layout has 2. A text whose
@@ -171,6 +196,9 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A `ColorFontSupport` that has `MicrosoftColrFormat` and another flag turned color off. `GetCachedGlyphMetrics` compared
+  the value with `==`, so a second flag, such as the new `ColrV1`, would have drawn a COLR version 0 glyph as its outline.
+  It tests the flag with `HasFlag` (#293).
 - A font with a GDEF ligature caret list could fail to load with `EndOfStreamException`. The loader took the offset of each
   `LigGlyph` table from the start of the GDEF table, and the offset is from the start of the list, which is never at the
   start of the table. It read a caret count from other bytes of the table, and the font failed to load when that count ran

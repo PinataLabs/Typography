@@ -163,6 +163,27 @@ public class ColrPaintBoundsTests
         await Assert.That(b).IsEqualTo(a);
     }
 
+    [Test]
+    public async Task TheMeasuredBoundsOfAGlyphAreItsClipBoxWhereverItsOutlineIsEmpty()
+    {
+        Font font = new FontCollection().Add(TestFonts.GetPath("ColrPaint.ttf")).CreateFont(100);
+        TextOptions options = new(font);
+
+        // bare_solid has no outline, and the clip box from (-100, -100) to (1100, 1100) of a 1000 unit em, drawn at 100 pixels.
+        string text = char.ConvertFromUtf32(0xE000 + (GlyphNamed("bare_solid") - 4));
+        bool measured = TextMeasurer.TryMeasureCharacterBounds(text, options, out ReadOnlySpan<GlyphBounds> characters);
+        int count = characters.Length;
+        FontRectangle one = characters[0].Bounds;
+        FontRectangle all = TextMeasurer.MeasureBounds(text, options);
+
+        await Assert.That(measured).IsTrue();
+        await Assert.That(count).IsEqualTo(1);
+        await Assert.That(one.Width).IsEqualTo(120F).Within(0.5F);
+        await Assert.That(one.Height).IsEqualTo(120F).Within(0.5F);
+        await Assert.That(all.Width).IsEqualTo(120F).Within(0.5F);
+        await Assert.That(all.Height).IsEqualTo(120F).Within(0.5F);
+    }
+
     private static ushort GlyphNamed(string name)
         => ushort.Parse(Reference.RootElement.GetProperty("glyphs").EnumerateObject().First(glyph => glyph.Value.GetProperty("name").GetString() == name).Name);
 }

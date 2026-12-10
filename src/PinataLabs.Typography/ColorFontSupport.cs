@@ -20,5 +20,12 @@ public enum ColorFontSupport
     /// <summary>
     /// Render using glyphs accessed via Microsoft's COLR/CPAL table extensions to OpenType
     /// </summary>
-    MicrosoftColrFormat = 1
+    MicrosoftColrFormat = 1,
+
+    /// <summary>
+    /// Render using the COLR version 1 paint graphs of the COLR table. Without this flag the library ignores the
+    /// version 1 records and draws the COLR version 0 layers, or the outline. The paints of a variable instance draw at the
+    /// default instance until the library applies the deltas of the <c>Var</c> paint formats (issue #295).
+    /// </summary>
+    ColrV1 = 2
 }

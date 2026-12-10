@@ -231,9 +231,11 @@ public class TextOptions
     public KerningMode KerningMode { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether to enable various color font formats.
+    /// Gets or sets a value indicating whether to enable various color font formats. The default is
+    /// <see cref="ColorFontSupport.MicrosoftColrFormat"/> and <see cref="ColorFontSupport.ColrV1"/>. With
+    /// <see cref="ColorFontSupport.MicrosoftColrFormat"/> alone the library ignores the COLR version 1 records of a font.
     /// </summary>
-    public ColorFontSupport ColorFontSupport { get; set; } = ColorFontSupport.MicrosoftColrFormat;
+    public ColorFontSupport ColorFontSupport { get; set; } = ColorFontSupport.MicrosoftColrFormat | ColorFontSupport.ColrV1;
 
     /// <summary>
     /// Gets or sets the CPAL palette that colors the layers of color glyphs. The default is palette 0.

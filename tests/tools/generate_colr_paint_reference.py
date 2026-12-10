@@ -12,7 +12,8 @@ The font has a base glyph for each case: every paint format of the chapter, each
 composite mode, a color line with stops out of order and outside 0 to 1, a color line of one stop, and a linear gradient
 whose third point is not at right angles. It also has glyphs that name each other with PaintColrGlyph, one that shares layers
 with another through a PaintColrLayers that starts inside the LayerList, clip boxes of format 1 and 2, and a glyph that has
-both a version 0 and a version 1 record. Each glyph also records its `extents`, the box that HarfBuzz gives for it: the clip box,
+both a version 0 and a version 1 record. The font has two palettes, the second of which inverts the colors of the first.
+Each glyph also records its `extents`, the box that HarfBuzz gives for it: the clip box,
 or the box of the paint graph for a glyph that has none, which the `noclip_` glyphs are for. The Var formats carry the variation index base 0xFFFFFFFF, which is no deltas, so
 the default instance paints as the static formats do.
 
@@ -58,6 +59,9 @@ NO_DELTAS = 0xFFFFFFFF
 # red, green at half alpha, blue, yellow, black at a quarter alpha, white.
 PALETTE = [(1.0, 0.0, 0.0, 1.0), (0.0, 1.0, 0.0, 0.5), (0.0, 0.0, 1.0, 1.0), (1.0, 1.0, 0.0, 1.0), (0.0, 0.0, 0.0, 0.25),
            (1.0, 1.0, 1.0, 1.0)]
+# The second palette inverts the colors of the first and keeps the alphas, so a test can tell which palette painted. HarfBuzz
+# paints palette 0, and the reference holds that palette only.
+PALETTE_INVERTED = [(1.0 - r, 1.0 - g, 1.0 - b, a) for r, g, b, a in PALETTE]
 FOREGROUND = 0xFFFF
 GHOST_GLYPH = 60000
 CLIP_BOX = (-100, -100, 1100, 1100)
@@ -274,7 +278,7 @@ def main():
     populateCOLRv0(colr.table, {"both_versions": BOTH_VERSIONS_V0}, glyph_map)
     font["COLR"] = colr
     check_formats(colr.table)
-    font["CPAL"] = buildCPAL([PALETTE])
+    font["CPAL"] = buildCPAL([PALETTE, PALETTE_INVERTED])
     path = os.path.join(FONTS, FONT)
     font.save(path)
 
