@@ -13,8 +13,9 @@ namespace PinataLabs.Typography.Tests.Tables.General.CMap;
 /// <summary>
 /// HarfBuzz reads one subtable of the cmap table, the first of an order of platform and encoding that does not depend
 /// on the order of the records in the font. A format 13 subtable at (3,10) or (0,6) is read before a subtable of format
-/// 4 at (3,1). tests/tools/generate_cmap_subtable_order_reference.py writes the fonts and the glyphs that HarfBuzz
-/// gives, and says what each font has.
+/// 4 at (3,1). A character that subtable lacks is .notdef, except that a (3,0) symbol subtable looks a code point of
+/// U+0000 to U+00FF up again at U+F000 plus the code point. tests/tools/generate_cmap_subtable_order_reference.py
+/// writes the fonts and the glyphs that HarfBuzz gives, and says what each font has.
 /// </summary>
 public class CMapSubTableOrderTests
 {

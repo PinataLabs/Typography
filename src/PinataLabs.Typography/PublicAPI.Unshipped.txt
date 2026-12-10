@@ -70,3 +70,11 @@ PinataLabs.Typography.Hyphens.Manual = 1 -> PinataLabs.Typography.Hyphens
 PinataLabs.Typography.Hyphens.None = 0 -> PinataLabs.Typography.Hyphens
 PinataLabs.Typography.TextOptions.Hyphens.get -> PinataLabs.Typography.Hyphens
 PinataLabs.Typography.TextOptions.Hyphens.set -> void
+PinataLabs.Typography.Hyphens.Auto = 2 -> PinataLabs.Typography.Hyphens
+PinataLabs.Typography.HyphenationPatterns
+PinataLabs.Typography.HyphenationPatterns.Hyphenate(System.ReadOnlySpan<char> word) -> int[]!
+PinataLabs.Typography.HyphenationPatterns.LeftMin.get -> int
+PinataLabs.Typography.HyphenationPatterns.RightMin.get -> int
+PinataLabs.Typography.TextOptions.HyphenationPatterns.get -> System.Collections.Generic.IReadOnlyDictionary<PinataLabs.Typography.Tables.AdvancedTypographic.Tag, PinataLabs.Typography.HyphenationPatterns!>!
+PinataLabs.Typography.TextOptions.HyphenationPatterns.set -> void
+static PinataLabs.Typography.HyphenationPatterns.Load(System.IO.TextReader! reader, int leftMin = 2, int rightMin = 3) -> PinataLabs.Typography.HyphenationPatterns!

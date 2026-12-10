@@ -20,4 +20,12 @@ public enum Hyphens
     /// is not drawn.
     /// </summary>
     Manual = 1,
+
+    /// <summary>
+    /// As <see cref="Manual"/>, and a line can also break inside a word at a place that the
+    /// <see cref="HyphenationPatterns"/> of the language of the word allow, where it shows a hyphen. Text whose language
+    /// has no patterns in <see cref="TextOptions.HyphenationPatterns"/> breaks at its soft hyphens only, as CSS requires
+    /// a known language for automatic hyphenation. A word with a soft hyphen breaks only at its soft hyphens.
+    /// </summary>
+    Auto = 2,
 }
