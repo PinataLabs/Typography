@@ -15,6 +15,8 @@ internal static class UnicodeData
     private static readonly Lazy<UnicodeTrie> LazyBidiMirrorTrie = new(() => GetBidiMirrorTrie());
     private static readonly Lazy<UnicodeTrie> LazyGraphemeTrie = new(() => GetGraphemeTrie());
     private static readonly Lazy<UnicodeTrie> LazyLineBreakTrie = new(() => GetLineBreakTrie());
+    private static readonly Lazy<UnicodeTrie> LazyWordBreakTrie = new(() => GetWordBreakTrie());
+    private static readonly Lazy<UnicodeTrie> LazySentenceBreakTrie = new(() => GetSentenceBreakTrie());
     private static readonly Lazy<UnicodeTrie> LazyScriptTrie = new(() => GetScriptTrie());
     private static readonly Lazy<UnicodeTrie> LazyCategoryTrie = new(() => GetCategoryTrie());
     private static readonly Lazy<UnicodeTrie> LazyArabicShapingTrie = new(() => GetArabicShapingTrie());
@@ -50,6 +52,16 @@ internal static class UnicodeData
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static LineBreakClass GetLineBreakClass(uint codePoint)
         => TrieValueLayout.GetLineBreakClass(GetLineBreakValue(codePoint));
+
+    /// <summary>
+    /// Gets the word break trie value, which <see cref="TrieValueLayout"/> takes apart.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static uint GetWordBreakValue(uint codePoint) => LazyWordBreakTrie.Value.Get(codePoint);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static SentenceBreakClass GetSentenceBreakClass(uint codePoint)
+        => (SentenceBreakClass)LazySentenceBreakTrie.Value.Get(codePoint);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ScriptClass GetScriptClass(uint codePoint) => (ScriptClass)LazyScriptTrie.Value.Get(codePoint);
@@ -89,6 +101,10 @@ internal static class UnicodeData
     private static UnicodeTrie GetGraphemeTrie() => new(GraphemeTrie.DeflatedData);
 
     private static UnicodeTrie GetLineBreakTrie() => new(LineBreakTrie.DeflatedData);
+
+    private static UnicodeTrie GetWordBreakTrie() => new(WordBreakTrie.DeflatedData);
+
+    private static UnicodeTrie GetSentenceBreakTrie() => new(SentenceBreakTrie.DeflatedData);
 
     private static UnicodeTrie GetScriptTrie() => new(ScriptTrie.DeflatedData);
 
