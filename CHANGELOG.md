@@ -171,6 +171,11 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A font with a GDEF ligature caret list could fail to load with `EndOfStreamException`. The loader took the offset of each
+  `LigGlyph` table from the start of the GDEF table, and the offset is from the start of the list, which is never at the
+  start of the table. It read a caret count from other bytes of the table, and the font failed to load when that count ran
+  past the end of the file. The list is now read when a caller asks for the carets of a ligature glyph, and an offset
+  outside the table gives that glyph no carets (#298).
 - A COLR version 0 base glyph record that names layer records past the end of the table has no layers. It threw
   `ArgumentOutOfRangeException` when the glyph was laid out. The records are found by binary search, as the COLR
   chapter requires them sorted by glyph ID. A font whose records are not sorted is sorted when the table loads (#292).

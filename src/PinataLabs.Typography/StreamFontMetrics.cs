@@ -395,6 +395,47 @@ internal partial class StreamFontMetrics : FontMetrics
         => index.IsNone ? 0 : this.layoutScalars.GetDelta(index.Outer, index.Inner);
 
     /// <inheritdoc/>
+    internal override float[] GetLigatureCarets(ushort glyphId, bool vertical)
+    {
+        GlyphDefinitionTable? gdef = this.outlineType == OutlineType.TrueType
+            ? this.trueTypeFontTables!.Gdef
+            : this.compactFontTables!.Gdef;
+
+        if (gdef?.LigatureCaretList?.GetLigatureGlyph(glyphId) is not { } ligature)
+        {
+            return [];
+        }
+
+        float[] carets = new float[ligature.Carets.Length];
+        for (int i = 0; i < carets.Length; i++)
+        {
+            CaretValue caret = ligature.Carets[i];
+            carets[i] = caret.Format switch
+            {
+                1 => caret.Coordinate,
+                2 => this.GetContourPoint(glyphId, caret.PointIndex, vertical),
+                3 => caret.Coordinate + this.GetDeviceDelta(caret.Variation),
+                _ => 0,
+            };
+        }
+
+        return carets;
+    }
+
+    private float GetContourPoint(ushort glyphId, int pointIndex, bool vertical)
+    {
+        IReadOnlyList<GlyphMetrics> metrics = this.GetGlyphMetrics(default, glyphId, TextAttributes.None, TextDecorations.None, LayoutMode.HorizontalTopBottom, ColorFontSupport.None);
+        if (metrics.Count == 0 || metrics[0] is not TrueTypeGlyphMetrics glyph || !glyph.TryGetPoint(pointIndex, out Vector2 point))
+        {
+            return 0;
+        }
+
+        // HarfBuzz gives the point relative to the origin of the glyph in the direction of the text (get_glyph_contour_point_for_origin).
+        // A horizontal origin is at 0, and a vertical one is the 'VORG' or 'vmtx' origin that vertical layout uses.
+        return vertical ? point.Y - glyph.VerticalOrigin.Y : point.X;
+    }
+
+    /// <inheritdoc/>
     internal override ArabicFallbackPlan GetArabicFallbackPlan()
     {
         // Two threads can each build the plan. One of them wins, and the plans are equal and do not change.
