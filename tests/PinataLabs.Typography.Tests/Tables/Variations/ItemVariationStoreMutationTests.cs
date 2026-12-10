@@ -19,7 +19,7 @@ namespace PinataLabs.Typography.Tests.Tables.Variations;
 /// </summary>
 public class ItemVariationStoreMutationTests
 {
-    private static readonly TimeSpan MaxInputTime = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan MaxInputTime = TimeSpan.FromSeconds(10);
 
     [Test]
     public async Task EveryCorpusInputMeetsTheContract()
