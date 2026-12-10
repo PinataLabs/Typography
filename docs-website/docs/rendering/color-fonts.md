@@ -69,7 +69,49 @@ The layers come in order from bottom to top. Draw them in the order you get them
 
 Each layer has `GlyphType.ColrLayer` and the same `CodePoint`. The color is also in
 `GlyphRendererParameters.GlyphColor`, so a renderer that implements only `IGlyphRenderer` can read
-it there.
+it there. It is the color in the palette that `TextOptions.ColorPalette` chooses.
+
+## Choose a palette
+
+A CPAL table can hold several palettes of the same colors, for example one for a light page and one
+for a dark page. `TextOptions.ColorPalette` chooses one. It works as the CSS `font-palette`
+property does:
+
+| Value | Palette |
+| --- | --- |
+| `ColorPalette.Default` (default) | Palette 0. |
+| `ColorPalette.Light` | The first palette that the font marks as usable with a light background. |
+| `ColorPalette.Dark` | The first palette that the font marks as usable with a dark background. |
+| `ColorPalette.FromIndex(n)` | Palette `n`. |
+
+Palette 0 is used when the index is past the last palette, and when no palette has the flag that
+`Light` or `Dark` asks for. The flags come from CPAL version 1, so a version 0 font always uses
+palette 0. `ColorPalette` has no effect when `ColorFontSupport` is `None`.
+An entry whose color record a palette does not have, because the records leave the table, takes the color of
+the same entry in palette 0. `GetColorPalettes` lists the colors that rendering draws.
+
+```csharp
+TextOptions options = new(emojiFont)
+{
+    ColorPalette = ColorPalette.Dark,
+};
+```
+
+To build a palette picker, list the palettes of the font. `Name` is `null` when the font gives the
+palette no name, and the entry names are the same for every palette:
+
+```csharp
+foreach (FontColorPalette palette in emojiFont.FontMetrics.GetColorPalettes(culture))
+{
+    Console.WriteLine($"{palette.Index}: {palette.Name} {palette.Types}, {palette.Colors.Count} colors");
+}
+
+IReadOnlyList<string?> entryNames = emojiFont.FontMetrics.GetColorPaletteEntryNames(culture);
+```
+
+A name comes from the `culture`, then US English, then the first name record of the font. A null
+`culture` gives US English. `FontMetrics.TryGetGlyphMetrics` and `Font.TryGetGlyphs` take no
+options, so the color that `GlyphMetrics.GlyphColor` gives is from palette 0.
 
 ## Emoji in ordinary text
 

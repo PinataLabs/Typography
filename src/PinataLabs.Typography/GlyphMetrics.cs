@@ -32,6 +32,7 @@ public abstract class GlyphMetrics
         TextDecorations textDecorations,
         GlyphType glyphType = GlyphType.Standard,
         GlyphColor? glyphColor = null,
+        ushort? paletteEntry = null,
         short? verticalOriginY = null)
     {
         this.FontMetrics = font;
@@ -52,6 +53,7 @@ public abstract class GlyphMetrics
         this.TextDecorations = textDecorations;
         this.GlyphType = glyphType;
         this.GlyphColor = glyphColor;
+        this.PaletteEntry = paletteEntry;
 
         Vector2 offset = Vector2.Zero;
         Vector2 scaleFactor = new(unitsPerEM * 72F);
@@ -93,6 +95,7 @@ public abstract class GlyphMetrics
         this.TextDecorations = textRun.TextDecorations;
         this.GlyphType = source.GlyphType;
         this.GlyphColor = source.GlyphColor;
+        this.PaletteEntry = source.PaletteEntry;
         this.ScaleFactor = source.ScaleFactor;
         this.Offset = source.Offset;
         this.TextRun = textRun;
@@ -182,9 +185,16 @@ public abstract class GlyphMetrics
     public GlyphType GlyphType { get; }
 
     /// <summary>
-    /// Gets the color of this glyph when the <see cref="GlyphType"/> is <see cref="GlyphType.ColrLayer"/>
+    /// Gets the color of this glyph when the <see cref="GlyphType"/> is <see cref="GlyphType.ColrLayer"/>,
+    /// in palette 0. The renderer gets the color of the palette that <see cref="TextOptions.ColorPalette"/> chooses.
     /// </summary>
     public GlyphColor? GlyphColor { get; }
+
+    /// <summary>
+    /// Gets the CPAL entry that colors this glyph, which is <see langword="null"/> unless the glyph is a COLR layer
+    /// that has its own color. The same metrics serve every palette, so the entry and not its color is the identity.
+    /// </summary>
+    internal ushort? PaletteEntry { get; }
 
     /// <inheritdoc cref="FontMetrics.UnitsPerEm"/>
     public ushort UnitsPerEm { get; }
@@ -220,6 +230,21 @@ public abstract class GlyphMetrics
     /// Gets the text decorations applied to the glyph.
     /// </summary>
     public TextDecorations TextDecorations { get; private set; }
+
+    /// <summary>
+    /// Gets the color of this glyph in the palette that a choice selects.
+    /// </summary>
+    /// <param name="palette">The palette choice.</param>
+    /// <returns>The color, or <see langword="null"/> when the glyph takes the foreground color.</returns>
+    internal GlyphColor? GetGlyphColor(ColorPalette palette)
+    {
+        if (this.PaletteEntry is not ushort entry || palette == ColorPalette.Default || this.FontMetrics.Cpal is not CpalTable cpal)
+        {
+            return this.GlyphColor;
+        }
+
+        return cpal.GetGlyphColor(cpal.ResolvePaletteIndex(palette), entry) ?? this.GlyphColor;
+    }
 
     /// <summary>
     /// Performs a semi-deep clone (FontMetrics are not cloned) for rendering

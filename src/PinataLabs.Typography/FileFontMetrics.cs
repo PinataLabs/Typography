@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using System.Numerics;
 using PinataLabs.Typography.Tables;
@@ -120,6 +121,14 @@ internal sealed class FileFontMetrics : FontMetrics
 
     /// <inheritdoc/>
     public override IReadOnlyList<FontVariation> Variations => this.Description.Fvar?.DefaultVariations ?? [];
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<FontColorPalette> GetColorPalettes(CultureInfo? culture = null)
+        => this.fontMetrics.Value.GetColorPalettes(culture);
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string?> GetColorPaletteEntryNames(CultureInfo? culture = null)
+        => this.fontMetrics.Value.GetColorPaletteEntryNames(culture);
 
     /// <inheritdoc/>
     internal override FontMetrics GetInstance(NormalizedCoordinates coordinates, ReadOnlySpan<double> userCoordinates)
