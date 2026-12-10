@@ -249,7 +249,7 @@ internal sealed class SoftHyphens
             GlyphMetrics[] metrics = new GlyphMetrics[positionings.Count];
             for (int i = 0; i < metrics.Length; i++)
             {
-                metrics[i] = positionings.GetMetrics(i).AsHyphen();
+                metrics[i] = positionings.GetMetrics(i).AsHyphen(run);
             }
 
             return new(metrics, positionings[0].IsInUprightRun);
