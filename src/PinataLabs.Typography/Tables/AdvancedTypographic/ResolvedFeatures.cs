@@ -56,8 +56,6 @@ internal sealed class ResolvedFeatures : IEquatable<ResolvedFeatures>
             Set(tag, true);
         }
 
-        // Only an entry of Features overrides KerningMode. As in 1.0.1, kern in FeatureTags does not turn kerning on.
-        bool? kern = null;
         Add(options.Features);
         if (runFeatures is not null)
         {
@@ -71,6 +69,8 @@ internal sealed class ResolvedFeatures : IEquatable<ResolvedFeatures>
             (settings[tag] ? enabled : disabled).Add(tag);
         }
 
+        // Only an entry of Features overrides KerningMode. As in 1.0.1, kern in FeatureTags does not turn kerning on.
+        bool? kern = LastKern(runFeatures) ?? LastKern(options.Features);
         KerningMode kerningMode = options.KerningMode;
         if (kern == false)
         {
@@ -88,11 +88,25 @@ internal sealed class ResolvedFeatures : IEquatable<ResolvedFeatures>
             foreach (ShapingFeature feature in features)
             {
                 Set(feature.Tag, feature.Enabled);
-                if (feature.Tag == Kern)
+            }
+        }
+
+        static bool? LastKern(IReadOnlyList<ShapingFeature>? features)
+        {
+            if (features is null)
+            {
+                return null;
+            }
+
+            for (int i = features.Count - 1; i >= 0; i--)
+            {
+                if (features[i].Tag == Kern)
                 {
-                    kern = feature.Enabled;
+                    return features[i].Enabled;
                 }
             }
+
+            return null;
         }
 
         void Set(Tag tag, bool enabled)
