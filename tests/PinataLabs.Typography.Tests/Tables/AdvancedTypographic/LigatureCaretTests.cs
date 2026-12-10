@@ -108,6 +108,22 @@ public class LigatureCaretTests
     }
 
     [Test]
+    public async Task AFormat2CaretAlongTheOutlineIsTheYOfItsPointInTheSpaceOfTheOtherFormats()
+    {
+        // Layout reads every vertical caret as a y coordinate of the glyph, so it asks for the point itself: 700 at wght 400,
+        // where HarfBuzz's caret is 100 below the vertical origin at 800.
+        Font font = CreateFont(Path, 400);
+        float[] vertical = font.FontMetrics.GetLigatureCarets(GlyphId("LIG2"), vertical: true, alongTheOutline: true);
+        float[] horizontal = font.FontMetrics.GetLigatureCarets(GlyphId("LIG2"), vertical: false, alongTheOutline: true);
+
+        await Assert.That(vertical.Length).IsEqualTo(1);
+        await Assert.That(vertical[0]).IsEqualTo(700F).Within(0.001F);
+        await Assert.That(horizontal[0]).IsEqualTo(600F).Within(0.001F);
+        await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG1"), vertical: true, alongTheOutline: true))
+            .IsEquivalentTo(font.FontMetrics.GetLigatureCarets(GlyphId("LIG1"), vertical: true));
+    }
+
+    [Test]
     public async Task ALigGlyphOffsetPastTheFileGivesNoCaretsAndTheFontStillLoads()
     {
         // The offset points past the end of the font file, where a read of the glyph would throw.

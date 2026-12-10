@@ -104,12 +104,12 @@ The methods return `false`, and an empty span, when the text has no glyphs.
 
 There is one entry for each glyph that shaping produces. That is often one for each character, but
 not always. A ligature such as *fi* in many fonts is one glyph for two characters, so
-`"fi"` can give one entry. A mark can be a glyph of its own, and a color glyph gives one entry for
-each layer.
+`"fi"` can give one entry. A mark can be a glyph of its own, and a COLR version 0 color glyph gives
+one entry for each layer. A COLR version 1 glyph gives one entry.
 
 Use `StringIndex` to map each entry back to the text. It is the UTF-16 index of the first character
 of the glyph's cluster, as `ShapedGlyph.Cluster` gives it. The *fi* ligature has the index of *f*,
-and a mark and each layer of a color glyph have the index of their cluster. The glyph stands for the
+and a mark and each layer of a COLR version 0 color glyph have the index of their cluster. The glyph stands for the
 characters from its index up to the next index of another cluster in the text. Right-to-left text
 gives its entries in visual order, but each keeps the index of its characters in the text. Do not
 map an entry back by its `Codepoint`, which fails when a character repeats.
