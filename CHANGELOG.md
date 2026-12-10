@@ -44,6 +44,13 @@ Unicode conformance suites to that version.
   CPAL version 1 name IDs. Names resolve as the name table does for any culture. A font with no CPAL table gives
   empty lists. The palette count, flags and name IDs match HarfBuzz `hb_ot_color_palette_*`.
 
+### Changed
+
+- **The CPAL type, palette label and entry label arrays are read, and checked against the table.** An array whose
+  offset leaves the table is treated as absent. Color records that leave the table give every palette no color. An
+  entry whose record a palette does not have takes the color of the same entry in palette 0, in `GetColorPalettes`
+  and when rendering, so a hostile font cannot make the loader read or index past its data.
+
 ## [1.0.1] - 2026-12-10
 
 ### Added
