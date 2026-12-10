@@ -15,6 +15,11 @@ internal sealed class ClassSequenceRuleSetTable
     public ClassSequenceRuleTable[] SequenceRuleTables { get; }
 
     /// <summary>
+    /// Gets the rule set of a NULL offset, which has no rules.
+    /// </summary>
+    public static ClassSequenceRuleSetTable Empty { get; } = new([]);
+
+    /// <summary>
     /// Loads the class sequence rule set table.
     /// </summary>
     /// <param name="reader">The big endian binary reader.</param>

@@ -33,6 +33,8 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- The `cmap` table of format 13, which maps each range of code points to one glyph, as last resort fonts such as Adobe
+  Blank and Last Resort do. Such a font gave `.notdef` for every character (#252).
 - **`WordBreakEnumerator` and `SentenceBreakEnumerator`.** They find the word and sentence boundaries of UAX #29 in a
   `ReadOnlySpan<char>`, with `foreach` and no allocation, as `LineBreakEnumerator` finds line breaks. Each gives a
   `WordSegment` or `SentenceSegment` with `Start` and `Length` in UTF-16 code units, so `text.Slice(Start, Length)` is
@@ -63,6 +65,10 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- A font with more than one `cmap` subtable reads them in the order that HarfBuzz picks its one subtable: (3,0), (3,10),
+  (0,6), (0,4), (3,1), the other Unicode encodings, then Macintosh. A subtable at (3,10) or (0,6) is no longer behind a
+  (3,1) subtable of the same font, so the format 13 subtable of a last resort font wins as it does in HarfBuzz. The library still goes on to the next
+  subtable for a character that the first lacks, which HarfBuzz does not (#252).
 - **The CPAL type, palette label and entry label arrays are read, and checked against the table.** An array whose
   offset leaves the table is treated as absent. Color records that leave the table give every palette no color. An
   entry whose record a palette does not have takes the color of the same entry in palette 0, in `GetColorPalettes`
@@ -80,6 +86,15 @@ Unicode conformance suites to that version.
   shorter than `WrappingLength`; the layout does not insert kashida. The layout reads the forms that the shaper chooses,
   not the glyphs that the font draws: in a font with no lookup for a joining form, the letters draw apart but take no
   gap (#258, #263).
+
+### Fixed
+
+- A context or chained context lookup with a NULL rule set offset, or with a coverage index or class past its rule
+  sets, matches nothing at that glyph, as in HarfBuzz. A NULL offset of format 1 was read as a rule set at the start
+  of the subtable, and the others threw `NullReferenceException` or `IndexOutOfRangeException` (#252).
+- A GSUB or GPOS script list that names a script twice keeps the first record of the script. It threw
+  `ArgumentException`, so the font did not shape. HarfBuzz shapes such a font too, but binary-searches the list, so it
+  picks the first of two records and another one of a longer list. The library does not copy that (#252).
 
 ## [1.0.1] - 2026-12-10
 

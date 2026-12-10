@@ -259,3 +259,6 @@ paket-files/
 /coverage.*.xml
 *.lcov
 __pycache__/
+
+# HarfBuzz's shaping test suites, fetched by tests/tools/fetch_harfbuzz_shaping_tests.py.
+/tests/HarfBuzzShapingData/

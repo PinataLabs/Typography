@@ -1,0 +1,93 @@
+# The cases of the HarfBuzz shaping suites that HarfBuzzShapingSuiteTests expects to fail, each with the reason.
+# Each line is a key and a reason, separated by a tab. The key is a file, such as in-house/kern-format2.tests, which
+# covers each of its lines, or a line of a file, such as in-house/sinhala.tests:1. A listed case that passes fails the
+# test, so remove its line when a fix makes it pass.
+in-house/context-matching.tests:5	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
+in-house/emoji.tests:3	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
+in-house/emoji.tests:4	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
+in-house/indic-decompose.tests	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
+in-house/indic-misc.tests:2	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
+text-rendering-tests/GVAR-4.tests	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
+text-rendering-tests/GVAR-5.tests	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
+text-rendering-tests/GVAR-6.tests	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
+in-house/spaces.tests	The library rejects a font that has no name table (InvalidFontTableException). HarfBuzz shapes it.
+in-house/context-matching.tests:9	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
+in-house/context-matching.tests:10	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
+in-house/context-matching.tests:11	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
+in-house/context-matching.tests:12	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
+in-house/harfbust.tests	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
+in-house/indic-pref-blocking.tests:2	IndicShaper.FinalReorder throws ArgumentOutOfRangeException for Malayalam ya, virama, ra, e vowel sign.
+in-house/sara-am.tests:1	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:2	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:3	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:4	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:5	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:6	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:7	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:8	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:9	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:10	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:11	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:12	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:13	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:27	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:28	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:29	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:30	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:31	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:32	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:33	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:34	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:35	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:36	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:37	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:38	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/sara-am.tests:39	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/cluster.tests:10	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/cluster.tests:14	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
+in-house/tibetan-contractions-1.tests:1	A U+FEFF at the start of the text is removed, but its cluster is not merged into the next glyph.
+in-house/arabic-fallback-shaping.tests:3	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:4	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:5	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:6	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:7	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:8	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:9	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:10	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:11	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:12	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:13	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:14	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+aots/cmap6.tests:2	cmap formats 6 and 10 are not read.
+aots/cmap10.tests:2	cmap formats 6 and 10 are not read.
+in-house/kern-format2.tests:1	kern table format 2 (class kerning) is not read.
+in-house/kern-format2.tests:3	kern table format 2 (class kerning) is not read.
+in-house/automatic-fractions.tests:1	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
+in-house/automatic-fractions.tests:2	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
+in-house/automatic-fractions.tests:3	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
+in-house/arabic-stch.tests	No Arabic stch: HarfBuzz stretches the glyphs of U+06DC and repeats the .repeat glyph.
+in-house/rand.tests:3	No rand: HarfBuzz picks an alternate with its fixed pseudo-random seed; the library picks the first.
+in-house/variations.tests:7	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
+in-house/variations.tests:8	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
+in-house/variations.tests:9	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
+in-house/variations.tests:10	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
+in-house/variations.tests:11	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
+in-house/variations.tests:12	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
+in-house/anchor-variations.tests:9	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
+in-house/anchor-variations.tests:11	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
+text-rendering-tests/SHBALI-3.tests:3	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
+text-rendering-tests/SHBALI-3.tests:4	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
+text-rendering-tests/SHBALI-3.tests:5	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
+in-house/mark-attachment.tests:2	An Arabic mark on a ligature component gets no offset, where HarfBuzz attaches it.
+in-house/mark-attachment.tests:4	An Arabic mark on a ligature component gets no offset, where HarfBuzz attaches it.
+in-house/mark-attachment.tests:8	An Arabic mark on a ligature component gets no offset, where HarfBuzz attaches it.
+in-house/khmer-misc.tests:46	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
+in-house/khmer-misc.tests:47	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
+in-house/khmer-misc.tests:48	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
+in-house/cursive-positioning.tests:5	Cursive attachment of Miao (U+16F0A, U+16F57) is not applied: no y offset, and the first advance stays 548.
+in-house/indic-script-extensions.tests:1	Tamil with the Grantha nukta U+1133C (script extensions): the pre-base vowel sign is not reordered as HarfBuzz does.
+in-house/indic-special-cases.tests:3	Kannada ra, virama, ZWJ, ka: the library forms other glyphs than HarfBuzz.
+in-house/sinhala.tests:1	Sinhala ra, virama, ZWJ, ya: the library forms other glyphs than HarfBuzz.
+in-house/myanmar-misc.tests:2	Myanmar: e vowel sign and U+1084 come out in the other order.
+in-house/myanmar-syllable.tests:2	Myanmar ka, U+1032, visarga, U+1069: the library inserts a dotted circle, HarfBuzz does not.
+in-house/use.tests:15	Brahmi (USE): two ligatures come out in the other order.

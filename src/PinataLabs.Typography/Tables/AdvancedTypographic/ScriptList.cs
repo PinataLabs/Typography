@@ -52,13 +52,16 @@ internal sealed class ScriptList : Dictionary<Tag, ScriptListTable>
             return null;
         }
 
-        // Read each table and add it to the dictionary
+        // Read each table and add it to the dictionary. A script that the list names twice keeps its first
+        // record: HarfBuzz shapes such a font, so the library does not reject it.
         ScriptList scriptList = [];
         for (int i = 0; i < scriptCount; ++i)
         {
             Tag scriptTag = scriptTags[i];
-            var scriptTable = ScriptListTable.Load(scriptTag, reader, offset + scriptOffsets[i]);
-            scriptList.Add(scriptTag, scriptTable);
+            if (!scriptList.ContainsKey(scriptTag))
+            {
+                scriptList.Add(scriptTag, ScriptListTable.Load(scriptTag, reader, offset + scriptOffsets[i]));
+            }
         }
 
         return scriptList;
