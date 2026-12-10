@@ -369,6 +369,16 @@ public abstract class FontMetrics
     internal abstract float GetDeviceDelta(VariationIndex index);
 
     /// <summary>
+    /// Gets the caret positions that the GDEF ligature caret list gives inside a ligature glyph, along its advance
+    /// direction, in font units at the coordinates of this font. They are in the order of the font, which lists them by
+    /// increasing coordinate. A format 2 caret takes a contour point of the unhinted outline, and is 0 where the font has none.
+    /// </summary>
+    /// <param name="glyphId">The ID of the ligature glyph.</param>
+    /// <param name="vertical"><see langword="true"/> to read a format 2 caret from the y axis of its point, as vertical text advances along it.</param>
+    /// <returns>The carets, which are empty when the font has none for the glyph.</returns>
+    internal abstract float[] GetLigatureCarets(ushort glyphId, bool vertical);
+
+    /// <summary>
     /// Gets what the Arabic fallback shaper needs from the font. The font builds it once.
     /// </summary>
     /// <returns>The plan.</returns>

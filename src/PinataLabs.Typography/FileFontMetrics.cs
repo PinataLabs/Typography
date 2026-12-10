@@ -199,6 +199,10 @@ internal sealed class FileFontMetrics : FontMetrics
         => this.fontMetrics.Value.GetDeviceDelta(index);
 
     /// <inheritdoc/>
+    internal override float[] GetLigatureCarets(ushort glyphId, bool vertical)
+        => this.fontMetrics.Value.GetLigatureCarets(glyphId, vertical);
+
+    /// <inheritdoc/>
     internal override ArabicFallbackPlan GetArabicFallbackPlan()
         => this.fontMetrics.Value.GetArabicFallbackPlan();
 

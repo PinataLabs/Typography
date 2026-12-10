@@ -41,9 +41,20 @@ internal sealed class LigatureCaretList
         ligatureCaretList.LigatureGlyphs = new LigatureGlyph[ligGlyphCount];
         for (int i = 0; i < ligatureCaretList.LigatureGlyphs.Length; i++)
         {
-            ligatureCaretList.LigatureGlyphs[i] = LigatureGlyph.Load(reader, ligGlyphOffsets[i]);
+            ligatureCaretList.LigatureGlyphs[i] = LigatureGlyph.Load(reader, offset + ligGlyphOffsets[i]);
         }
 
         return ligatureCaretList;
+    }
+
+    /// <summary>
+    /// Gets the carets of a ligature glyph.
+    /// </summary>
+    /// <param name="glyphId">The ID of the ligature glyph.</param>
+    /// <returns>The ligature glyph, or <see langword="null"/> if the list does not cover the glyph.</returns>
+    public LigatureGlyph? GetLigatureGlyph(ushort glyphId)
+    {
+        int index = this.CoverageTable?.CoverageIndexOf(glyphId) ?? -1;
+        return this.LigatureGlyphs is { } glyphs && (uint)index < (uint)glyphs.Length ? glyphs[index] : null;
     }
 }

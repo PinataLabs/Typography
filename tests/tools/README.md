@@ -1528,3 +1528,22 @@ python tests/tools/generate_phantom_point_font.py
 ```
 
 The output is deterministic for one fontTools version.
+
+## Ligature carets reference
+
+`generate_ligature_carets_reference.py` builds `LigatureCarets.ttf` and writes `LigatureCarets.harfbuzz.json` in
+`tests/PinataLabs.Typography.Tests/Fonts/Variations/` (issue #298, part B of #262). The font is a variable font with ligatures
+whose GDEF ligature caret list has `CaretValue` tables of all three formats: a coordinate, a contour point that gvar moves,
+and a coordinate with a `VariationIndex` device table. The reference holds what `hb_ot_layout_get_ligature_carets` gives for
+each glyph in both directions at wght 400, 650 and 900.
+
+uharfbuzz does not bind that function, so `harfbuzz_ligature_carets.mjs` calls it through harfbuzzjs, which compiles the
+same HarfBuzz to WebAssembly. HarfBuzz's OpenType font functions have no contour points, so it gives 0 for a format 2 caret.
+The reference therefore also holds the position of that point at each weight, which fontTools computes.
+
+To write the files again, install fontTools 4.68 or later, Node.js and harfbuzzjs 1.6.4, and run this from the repository root:
+
+```
+npm install --prefix <folder> --no-save --no-package-lock harfbuzzjs@1.6.4
+HARFBUZZJS=<folder>/node_modules/harfbuzzjs python tests/tools/generate_ligature_carets_reference.py
+```
