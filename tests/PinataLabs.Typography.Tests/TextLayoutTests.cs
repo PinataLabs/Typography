@@ -1728,17 +1728,54 @@ public class TextLayoutTests
     public async Task InterCharacterJustification_OpensGapsOnlyBetweenClustersThatDoNotJoin(string text, TextDirection direction, char first, char last, bool together)
         => await AssertInterCharacterGap(TestFonts.ArabicFontFile, text, direction, [], first, last, together);
 
-    // A letter that the caller draws without its joining form joins nothing, so it takes a gap.
+    // Two letters join only when the first takes a form that joins the letter after it and the second takes a form that
+    // joins the letter before it. When the caller turns off either form, the letters draw apart, so they take a gap.
     [Test]
-    public async Task InterCharacterJustification_OpensGapsAfterLettersWhoseJoiningFormIsDisabled()
+    [Arguments("\u0628\u064A\u062A \u062F\u0627\u0631 \u0633\u0644\u0645", "init,medi", '\u0628', '\u064A')]
+    [Arguments("\u0628\u064A\u062A \u062F\u0627\u0631 \u0633\u0644\u0645", "medi", '\u0628', '\u064A')]
+    [Arguments("\u0628\u064A\u062A \u062F\u0627\u0631 \u0633\u0644\u0645", "medi", '\u064A', '\u062A')]
+    [Arguments("\u0628\u062A \u062F\u0627\u0631 \u0633\u0644\u0645", "fina", '\u0628', '\u062A')]
+    public async Task InterCharacterJustification_OpensGapsBetweenLettersWhoseJoiningFormIsDisabled(string text, string disabled, char first, char last)
         => await AssertInterCharacterGap(
             TestFonts.ArabicFontFile,
-            "\u0628\u064A\u062A \u062F\u0627\u0631 \u0633\u0644\u0645",
+            text,
             TextDirection.RightToLeft,
-            [Tag.Parse("init"), Tag.Parse("medi")],
-            '\u0628',
-            '\u064A',
+            disabled.Split(',').Select(Tag.Parse).ToArray(),
+            first,
+            last,
             false);
+
+    // A ZWJ in the grapheme cluster of a letter does not join the letter to a Latin letter after it, so the two take a
+    // gap. A run of Arabic that LRO draws from left to right is shaped in reverse, as HarfBuzz shapes it, so its letters
+    // join in the reverse of their order in the text, and the gaps follow the joins that it draws. A lam-alef ligature
+    // that the reversed run forms from alef and lam joins the beh after them in the text.
+    [Test]
+    [Arguments("\u0628\u200Dabc def ghi", '\u0628', 'a', false)]
+    [Arguments("\u202D\u0628\u064A\u062A\u202C \u0647\u0645 \u0633\u0645", '\u0628', '\u062A', true)]
+    [Arguments("\u202D\u062F\u0628\u202C \u0647\u0645 \u0633\u0645", '\u062F', '\u0628', true)]
+    [Arguments("\u202D\u0628\u062F\u202C \u0647\u0645 \u0633\u0645", '\u0628', '\u062F', false)]
+    [Arguments("\u202D\u0627\u0644\u0628\u202C \u0647\u0645 \u0633\u0645", '\u0644', '\u0628', true)]
+    public async Task InterCharacterJustification_GapsFollowTheJoinsThatAreDrawn(string text, char first, char last, bool together)
+        => await AssertInterCharacterGap(TestFonts.ArabicFontFile, text, TextDirection.LeftToRight, [], first, last, together);
+
+    // A ZWJ or ZWNJ has no ink, so padding it shows as an indent where it starts a wrapped line. It takes no padding.
+    [Test]
+    [Arguments("abcdef \u200Dab cd efghij")]
+    [Arguments("abcdef \u200Cab cd efghij")]
+    public async Task InterCharacterJustification_GivesNoPaddingToAJoinerThatStartsALine(string text)
+    {
+        Font font = new FontCollection().Add(TestFonts.ArabicFontFile).CreateFont(24);
+        TextOptions options = new(font);
+        options.WrappingLength = TextMeasurer.MeasureAdvance("\u200Dab cd".AsSpan(), options).Width + 10;
+
+        GlyphLayout[] line = GetLines(text, options)[1];
+        options.TextJustification = TextJustification.InterCharacter;
+        GlyphLayout[] justified = GetLines(text, options)[1];
+
+        await Assert.That(CodePoint.IsZeroWidthJoiner(justified[0].CodePoint) || CodePoint.IsZeroWidthNonJoiner(justified[0].CodePoint)).IsTrue();
+        await Assert.That(X(justified, 'a') - justified[0].PenLocation.X).IsEqualTo(X(line, 'a') - line[0].PenLocation.X).Within(0.001F);
+        await Assert.That(justified.Sum(x => x.AdvanceX) * options.Dpi).IsEqualTo(options.WrappingLength).Within(0.001F);
+    }
 
     // A combining mark is in the grapheme cluster of its base, so it takes no gap from it.
     [Test]
