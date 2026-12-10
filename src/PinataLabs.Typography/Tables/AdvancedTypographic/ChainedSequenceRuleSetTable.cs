@@ -13,6 +13,11 @@ internal sealed class ChainedSequenceRuleSetTable
 
     public ChainedSequenceRuleTable[] SequenceRuleTables { get; }
 
+    /// <summary>
+    /// Gets the rule set of a NULL offset, which has no rules.
+    /// </summary>
+    public static ChainedSequenceRuleSetTable Empty { get; } = new([]);
+
     public static ChainedSequenceRuleSetTable Load(BigEndianBinaryReader reader, long offset)
     {
         // ChainedSequenceRuleSet

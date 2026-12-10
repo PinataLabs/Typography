@@ -272,8 +272,9 @@ internal static class AdvancedTypographicUtils
             return null;
         }
 
+        // A coverage index past the rule sets has no rule set, as in HarfBuzz.
         int offset = coverageTable.CoverageIndexOf(glyphId);
-        if (offset <= -1)
+        if ((uint)offset >= (uint)ruleSetTables.Length)
         {
             return null;
         }
@@ -312,8 +313,9 @@ internal static class AdvancedTypographicUtils
             return null;
         }
 
+        // A class past the rule sets has no rule set, as in HarfBuzz.
         int offset = classDefinitionTable.ClassIndexOf(glyphId);
-        if (offset < 0)
+        if ((uint)offset >= (uint)ruleSetTables.Length)
         {
             return null;
         }

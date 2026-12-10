@@ -36,7 +36,7 @@ internal static class TableLoadingUtils
 
         for (int i = 0; i < seqRuleSets.Length; i++)
         {
-            seqRuleSets[i] = SequenceRuleSetTable.Load(reader, offset + seqRuleSetOffsets[i]);
+            seqRuleSets[i] = seqRuleSetOffsets[i] is 0 ? SequenceRuleSetTable.Empty : SequenceRuleSetTable.Load(reader, offset + seqRuleSetOffsets[i]);
         }
 
         coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
@@ -78,10 +78,7 @@ internal static class TableLoadingUtils
         for (int i = 0; i < classSeqRuleSets.Length; i++)
         {
             ushort ruleSetOffset = classSeqRuleSetOffsets[i];
-            if (ruleSetOffset > 0)
-            {
-                classSeqRuleSets[i] = ClassSequenceRuleSetTable.Load(reader, offset + classSeqRuleSetOffsets[i]);
-            }
+            classSeqRuleSets[i] = ruleSetOffset is 0 ? ClassSequenceRuleSetTable.Empty : ClassSequenceRuleSetTable.Load(reader, offset + ruleSetOffset);
         }
 
         return coverageTable;
@@ -150,10 +147,9 @@ internal static class TableLoadingUtils
 
         for (int i = 0; i < seqRuleSets.Length; i++)
         {
-            if (chainedSeqRuleSetOffsets[i] > 0)
-            {
-                seqRuleSets[i] = ChainedSequenceRuleSetTable.Load(reader, offset + chainedSeqRuleSetOffsets[i]);
-            }
+            seqRuleSets[i] = chainedSeqRuleSetOffsets[i] is 0
+                ? ChainedSequenceRuleSetTable.Empty
+                : ChainedSequenceRuleSetTable.Load(reader, offset + chainedSeqRuleSetOffsets[i]);
         }
 
         coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
@@ -212,11 +208,9 @@ internal static class TableLoadingUtils
             seqRuleSets = new ChainedClassSequenceRuleSetTable[chainedClassSeqRuleSetCount];
             for (int i = 0; i < seqRuleSets.Length; i++)
             {
-                if (chainedClassSeqRuleSetOffsets[i] > 0)
-                {
-                    seqRuleSets[i] =
-                        ChainedClassSequenceRuleSetTable.Load(reader, offset + chainedClassSeqRuleSetOffsets[i]);
-                }
+                seqRuleSets[i] = chainedClassSeqRuleSetOffsets[i] is 0
+                    ? ChainedClassSequenceRuleSetTable.Empty
+                    : ChainedClassSequenceRuleSetTable.Load(reader, offset + chainedClassSeqRuleSetOffsets[i]);
             }
         }
 

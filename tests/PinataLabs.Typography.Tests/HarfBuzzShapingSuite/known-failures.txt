@@ -91,20 +91,6 @@ in-house/sinhala.tests:1	Sinhala ra, virama, ZWJ, ya: the library forms other gl
 in-house/myanmar-misc.tests:2	Myanmar: e vowel sign and U+1084 come out in the other order.
 in-house/myanmar-syllable.tests:2	Myanmar ka, U+1032, visarga, U+1069: the library inserts a dotted circle, HarfBuzz does not.
 in-house/use.tests:15	Brahmi (USE): two ligatures come out in the other order.
-aots/classdef1.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/classdef1_empty.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/classdef1_single.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/classdef2.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/classdef2_empty.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/classdef2_single.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/gpos_chaining2_boundary.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/gpos_chaining2_lookupflag.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/gpos_chaining2_multiple_subrules.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/gpos_chaining2_next_glyph.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/gpos_chaining2_simple.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-aots/gpos_chaining2_successive.tests	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-in-house/indic-vowel-letter-spoofing.tests:10	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
-in-house/indic-vowel-letter-spoofing.tests:11	A NULL or missing rule set of a context or chained context lookup throws NullReferenceException or IndexOutOfRangeException. HarfBuzz reads it as an empty rule set.
 text-rendering-tests/GPOS-5.tests	A script list that names a script twice throws ArgumentException. HarfBuzz shapes the font.
 in-house/emoji-clusters.tests	cmap format 13 (many to one, as in last resort fonts) is not read.
 text-rendering-tests/CMAP-4.tests	cmap format 13 (many to one, as in last resort fonts) is not read.
