@@ -121,7 +121,7 @@ internal sealed class UniversalShaper : DefaultShaper
     {
         if (this.joinsLetters)
         {
-            ArabicShaper.AssignJoiningForms(collection, index, count);
+            ArabicShaper.AssignJoiningForms(collection, index, count, this.DisabledFeatureTags);
         }
 
         SplitVowelSigns(collection, index, count, UniversalShapingData.Decompositions);

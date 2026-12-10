@@ -51,6 +51,7 @@ internal class GlyphShapingData
         this.LigatureComponentCount = data.LigatureComponentCount;
         this.MarkAttachment = data.MarkAttachment;
         this.CursiveAttachment = data.CursiveAttachment;
+        this.JoinsNext = data.JoinsNext;
         this.IsSubstituted = data.IsSubstituted;
         this.IsDecomposed = data.IsDecomposed;
         this.IsVowelSignPart = data.IsVowelSignPart;
@@ -227,6 +228,14 @@ internal class GlyphShapingData
     /// Gets or sets the offset from the glyph to the glyph that it is cursively attached to, or 0 when it is not attached.
     /// </summary>
     public int CursiveAttachment { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the letter of a cursive script joins the next letter in the text. It does
+    /// when the joining forms that the shaper gives the two letters join each other, and the caller turned neither form
+    /// off. A font without a lookup for a form draws the letters apart, but they still count as joined. A ligature takes
+    /// the value of its last letter in the text. A transparent character, such as a mark, joins nothing.
+    /// </summary>
+    public bool JoinsNext { get; set; }
 
     /// <summary>
     /// Gets or sets the collection of features.

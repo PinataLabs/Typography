@@ -67,6 +67,19 @@ Unicode conformance suites to that version.
   offset leaves the table is treated as absent. Color records that leave the table give every palette no color. An
   entry whose record a palette does not have takes the color of the same entry in palette 0, in `GetColorPalettes`
   and when rendering, so a hostile font cannot make the loader read or index past its data.
+- **`TextJustification.InterCharacter` opens gaps only between grapheme clusters, and not between joined letters.**
+  CSS Text 3 `text-justify` puts justification gaps there. A mark stays on its base, the glyphs of one grapheme cluster
+  stay together, and the joined letters of a cursive script stay joined. Two letters next to each other in the text join
+  when the Arabic shaper or the Universal shaper gives the first a form that joins the letter after it and the second a
+  form that joins the letter before it, and the caller turns neither form off. A run that is shaped in reverse, such as
+  Arabic under LRO, joins its letters in reverse, and the gaps follow the joins that it draws. A letter joins only the
+  next letter, so a bracket, a ZWJ, or a Latin letter beside it in visual order still takes a gap. A lam-alef ligature
+  takes a gap after it, and so does a mark that the ligature skips. A ZWJ or ZWNJ takes no padding, so a line that
+  starts with one has no indent. Before, every glyph but ZWJ and ZWNJ took padding, so justified Arabic broke apart into
+  separate letters and marks moved off their bases. A line whose letters all join has no gap to pad, so it stays
+  shorter than `WrappingLength`; the layout does not insert kashida. The layout reads the forms that the shaper chooses,
+  not the glyphs that the font draws: in a font with no lookup for a joining form, the letters draw apart but take no
+  gap (#258, #263).
 
 ## [1.0.1] - 2026-12-10
 
