@@ -151,15 +151,25 @@ internal sealed class SoftHyphens
             return false;
         }
 
-        // The word is the last glyph before the break that is not a soft hyphen.
+        // The word is its last letter before the break: a glyph that is not a mark or a default ignorable code point, such
+        // as a ZWJ or a soft hyphen, which can take another script, direction or fallback font. A word of those alone is
+        // its last glyph that is not a soft hyphen.
         int word = -1;
+        int letter = -1;
         for (int i = 0; i < line.Count && line[i].Offset < position; i++)
         {
-            if (line[i].CodePoint.Value != SoftHyphen)
+            CodePoint codePoint = line[i].CodePoint;
+            if (codePoint.Value != SoftHyphen)
             {
                 word = i;
+                if (!CodePoint.IsMark(codePoint) && !UnicodeUtility.IsDefaultIgnorableCodePoint((uint)codePoint.Value))
+                {
+                    letter = i;
+                }
             }
         }
+
+        word = letter >= 0 ? letter : word;
 
         if (word < 0)
         {
