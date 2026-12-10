@@ -44,7 +44,9 @@ public readonly struct ColorStop : IEquatable<ColorStop>
     public static bool operator !=(ColorStop left, ColorStop right) => !left.Equals(right);
 
     /// <inheritdoc/>
+#pragma warning disable S1244 // Value equality must be exact to agree with GetHashCode.
     public bool Equals(ColorStop other) => this.Offset.Equals(other.Offset) && this.Color.Equals(other.Color);
+#pragma warning restore S1244
 
     /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is ColorStop other && this.Equals(other);
