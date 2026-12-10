@@ -51,14 +51,14 @@ internal static class FontProgramOracle
 
     private const long FixedRetainedBytes = 32 * 1024;
 
-    public static readonly string[] Targets = [Program, Type1Plain, ItemVariationStoreOracle.Target, MetricsVariationOracle.Target, TupleVariationStoreOracle.Target, FontSubsetterOracle.Target];
+    public static readonly string[] Targets = [Program, Type1Plain, ItemVariationStoreOracle.Target, MetricsVariationOracle.Target, TupleVariationStoreOracle.Target, FontSubsetterOracle.Target, ColrPaintOracle.Target];
 
     public static bool IsKnown(string target) => Array.IndexOf(Targets, target) >= 0;
 
     /// <summary>
     /// Runs the input.
     /// </summary>
-    /// <param name="target">The target, <see cref="Program"/>, <see cref="Type1Plain"/>, <see cref="ItemVariationStoreOracle.Target"/>, <see cref="MetricsVariationOracle.Target"/>, <see cref="TupleVariationStoreOracle.Target"/> or <see cref="FontSubsetterOracle.Target"/>.</param>
+    /// <param name="target">The target, <see cref="Program"/>, <see cref="Type1Plain"/>, <see cref="ItemVariationStoreOracle.Target"/>, <see cref="MetricsVariationOracle.Target"/>, <see cref="TupleVariationStoreOracle.Target"/>, <see cref="FontSubsetterOracle.Target"/> or <see cref="ColrPaintOracle.Target"/>.</param>
     /// <param name="data">The input.</param>
     /// <returns>What happened, for replay: a rejection or a summary of the loaded program.</returns>
     /// <exception cref="FuzzFindingException">The input broke the contract.</exception>
@@ -71,6 +71,7 @@ internal static class FontProgramOracle
             MetricsVariationOracle.Target => MetricsVariationOracle.Run(data),
             TupleVariationStoreOracle.Target => TupleVariationStoreOracle.Run(data),
             FontSubsetterOracle.Target => FontSubsetterOracle.Run(data),
+            ColrPaintOracle.Target => ColrPaintOracle.Run(data),
             _ => throw new ArgumentException($"Unknown fuzz target '{target}'.", nameof(target)),
         };
 
