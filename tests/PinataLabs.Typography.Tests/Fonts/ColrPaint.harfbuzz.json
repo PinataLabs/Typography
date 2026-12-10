@@ -2,48 +2,48 @@
   "harfbuzz": "15.0.0",
   "palette": [[255,0,0,255],[0,255,0,128],[0,0,255,255],[255,255,0,255],[0,0,0,64],[255,255,255,255]],
   "glyphs": {
-    "4": {"name": "solid", "events": [
+    "4": {"name": "solid", "extents": [100, 100, 900, 900], "events": [
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"]
     ]},
-    "5": {"name": "bare_solid", "events": [
+    "5": {"name": "bare_solid", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"]
     ]},
-    "6": {"name": "bare_layers", "events": [
+    "6": {"name": "bare_layers", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["solid",[false,0,255,0,64]],
       ["solid",[false,0,0,255,64]],
       ["popClip"]
     ]},
-    "7": {"name": "solid_alpha", "events": [
+    "7": {"name": "solid_alpha", "extents": [100, 100, 900, 900], "events": [
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,0,255,0,64]],
       ["popClip"]
     ]},
-    "8": {"name": "solid_foreground", "events": [
+    "8": {"name": "solid_foreground", "extents": [100, 100, 900, 900], "events": [
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[true,0,0,0,191]],
       ["popClip"]
     ]},
-    "9": {"name": "var_solid", "events": [
+    "9": {"name": "var_solid", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,0,0,255,128]],
       ["popClip"],
       ["popClip"]
     ]},
-    "10": {"name": "glyph_nested", "events": [
+    "10": {"name": "glyph_nested", "extents": [100, 100, 900, 900], "events": [
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,255,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "11": {"name": "layers", "events": [
+    "11": {"name": "layers", "extents": [0, 100, 1000, 900], "events": [
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
@@ -54,7 +54,7 @@
       ["solid",[false,0,0,255,128]],
       ["popClip"]
     ]},
-    "12": {"name": "layers_shared", "events": [
+    "12": {"name": "layers_shared", "extents": [0, 100, 1000, 900], "events": [
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
@@ -65,7 +65,7 @@
       ["solid",[false,255,255,0,255]],
       ["popClip"]
     ]},
-    "13": {"name": "layers_two", "events": [
+    "13": {"name": "layers_two", "extents": [100, 100, 900, 900], "events": [
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
@@ -73,286 +73,286 @@
       ["solid",[false,0,255,0,128]],
       ["popClip"]
     ]},
-    "14": {"name": "linear_pad", "events": [
+    "14": {"name": "linear_pad", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "15": {"name": "radial_pad", "events": [
+    "15": {"name": "radial_pad", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["radial",400.0,450.0,50.0,600.0,550.0,400.0,0,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "16": {"name": "sweep_pad", "events": [
+    "16": {"name": "sweep_pad", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["sweep",500.0,500.0,45.00000125223908,270.00000068324533,0,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "17": {"name": "linear_repeat", "events": [
+    "17": {"name": "linear_repeat", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,1,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "18": {"name": "radial_repeat", "events": [
+    "18": {"name": "radial_repeat", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["radial",400.0,450.0,50.0,600.0,550.0,400.0,1,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "19": {"name": "sweep_repeat", "events": [
+    "19": {"name": "sweep_repeat", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["sweep",500.0,500.0,45.00000125223908,270.00000068324533,1,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "20": {"name": "linear_reflect", "events": [
+    "20": {"name": "linear_reflect", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,2,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "21": {"name": "radial_reflect", "events": [
+    "21": {"name": "radial_reflect", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["radial",400.0,450.0,50.0,600.0,550.0,400.0,2,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "22": {"name": "sweep_reflect", "events": [
+    "22": {"name": "sweep_reflect", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["sweep",500.0,500.0,45.00000125223908,270.00000068324533,2,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "23": {"name": "linear_skewed", "events": [
+    "23": {"name": "linear_skewed", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,660.0,-180.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "24": {"name": "linear_unsorted", "events": [
+    "24": {"name": "linear_unsorted", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",-300.0,100.0,1300.0,100.0,2,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,128]],[0.5,[true,0,0,0,64]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "25": {"name": "radial_unsorted", "events": [
+    "25": {"name": "radial_unsorted", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["radial",300.0,400.0,-125.0,700.0,600.0,575.0,1,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,128]],[0.5,[true,0,0,0,64]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "26": {"name": "sweep_unsorted", "events": [
+    "26": {"name": "sweep_unsorted", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["sweep",500.0,500.0,-67.49999846326403,382.50000039874845,0,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,128]],[0.5,[true,0,0,0,64]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "27": {"name": "linear_one_stop", "events": [
+    "27": {"name": "linear_one_stop", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,0,0,255,128]],
       ["popClip"],
       ["popClip"]
     ]},
-    "28": {"name": "linear_no_stops", "events": [
+    "28": {"name": "linear_no_stops", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "29": {"name": "linear_same_offsets", "events": [
+    "29": {"name": "linear_same_offsets", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",500.0,100.0,500.048828125,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "30": {"name": "var_linear", "events": [
+    "30": {"name": "var_linear", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "31": {"name": "var_radial", "events": [
+    "31": {"name": "var_radial", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["radial",400.0,450.0,50.0,600.0,550.0,400.0,0,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "32": {"name": "var_sweep", "events": [
+    "32": {"name": "var_sweep", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["sweep",500.0,500.0,45.00000125223908,270.00000068324533,0,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "33": {"name": "transform", "events": [
+    "33": {"name": "transform", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.25,0.25,-0.5,0.75,40.0,-30.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "34": {"name": "translate", "events": [
+    "34": {"name": "translate", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,120.0,-80.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "35": {"name": "scale", "events": [
+    "35": {"name": "scale", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.5,0.0,0.0,1.5,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "36": {"name": "scale_center", "events": [
+    "36": {"name": "scale_center", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.5,0.0,0.0,1.5,150.0,-200.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "37": {"name": "scale_uniform", "events": [
+    "37": {"name": "scale_uniform", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.75,0.0,0.0,0.75,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "38": {"name": "scale_uniform_center", "events": [
+    "38": {"name": "scale_uniform_center", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.75,0.0,0.0,0.75,75.0,100.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "39": {"name": "rotate", "events": [
+    "39": {"name": "rotate", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.8659934401512146,0.5000553727149963,-0.5000553727149963,0.8659934401512146,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "40": {"name": "rotate_center", "events": [
+    "40": {"name": "rotate_center", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.7071067690849304,-0.7071067690849304,0.7071067690849304,0.7071067690849304,-194.97474670410156,329.2893371582031]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "41": {"name": "skew", "events": [
+    "41": {"name": "skew", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,-0.3638737201690674,-0.17628304660320282,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "42": {"name": "skew_center", "events": [
+    "42": {"name": "skew_center", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.08746719360351562,0.2678806781768799,1.0,-107.15226745605469,-26.240158081054688]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "43": {"name": "var_transform", "events": [
+    "43": {"name": "var_transform", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.25,0.25,-0.5,0.75,40.0,-30.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "44": {"name": "var_translate", "events": [
+    "44": {"name": "var_translate", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,120.0,-80.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "45": {"name": "var_scale", "events": [
+    "45": {"name": "var_scale", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.5,0.0,0.0,1.5,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "46": {"name": "var_scale_center", "events": [
+    "46": {"name": "var_scale_center", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.5,0.0,0.0,1.5,150.0,-200.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "47": {"name": "var_scale_uniform", "events": [
+    "47": {"name": "var_scale_uniform", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.75,0.0,0.0,0.75,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "48": {"name": "var_scale_uniform_center", "events": [
+    "48": {"name": "var_scale_uniform_center", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.75,0.0,0.0,0.75,75.0,100.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "49": {"name": "var_rotate", "events": [
+    "49": {"name": "var_rotate", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.8659934401512146,0.5000553727149963,-0.5000553727149963,0.8659934401512146,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "50": {"name": "var_rotate_center", "events": [
+    "50": {"name": "var_rotate_center", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.7071067690849304,-0.7071067690849304,0.7071067690849304,0.7071067690849304,-194.97474670410156,329.2893371582031]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "51": {"name": "var_skew", "events": [
+    "51": {"name": "var_skew", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,-0.3638737201690674,-0.17628304660320282,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "52": {"name": "var_skew_center", "events": [
+    "52": {"name": "var_skew_center", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.08746719360351562,0.2678806781768799,1.0,-107.15226745605469,-26.240158081054688]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "53": {"name": "transform_chain", "events": [
+    "53": {"name": "transform_chain", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[0.4329967200756073,0.25002768635749817,-0.7500830590724945,1.298990160226822,200.0,100.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[0.4329967200756073,0.25002768635749817,-0.7500830590724945,1.298990160226822,200.0,100.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "54": {"name": "composite_clear", "events": [
+    "54": {"name": "composite_clear", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -366,7 +366,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "55": {"name": "composite_src", "events": [
+    "55": {"name": "composite_src", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -380,7 +380,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "56": {"name": "composite_dest", "events": [
+    "56": {"name": "composite_dest", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -394,7 +394,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "57": {"name": "composite_src_over", "events": [
+    "57": {"name": "composite_src_over", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -408,7 +408,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "58": {"name": "composite_dest_over", "events": [
+    "58": {"name": "composite_dest_over", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -422,7 +422,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "59": {"name": "composite_src_in", "events": [
+    "59": {"name": "composite_src_in", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -436,7 +436,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "60": {"name": "composite_dest_in", "events": [
+    "60": {"name": "composite_dest_in", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -450,7 +450,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "61": {"name": "composite_src_out", "events": [
+    "61": {"name": "composite_src_out", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -464,7 +464,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "62": {"name": "composite_dest_out", "events": [
+    "62": {"name": "composite_dest_out", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -478,7 +478,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "63": {"name": "composite_src_atop", "events": [
+    "63": {"name": "composite_src_atop", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -492,7 +492,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "64": {"name": "composite_dest_atop", "events": [
+    "64": {"name": "composite_dest_atop", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -506,7 +506,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "65": {"name": "composite_xor", "events": [
+    "65": {"name": "composite_xor", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -520,7 +520,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "66": {"name": "composite_plus", "events": [
+    "66": {"name": "composite_plus", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -534,7 +534,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "67": {"name": "composite_screen", "events": [
+    "67": {"name": "composite_screen", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -548,7 +548,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "68": {"name": "composite_overlay", "events": [
+    "68": {"name": "composite_overlay", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -562,7 +562,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "69": {"name": "composite_darken", "events": [
+    "69": {"name": "composite_darken", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -576,7 +576,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "70": {"name": "composite_lighten", "events": [
+    "70": {"name": "composite_lighten", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -590,7 +590,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "71": {"name": "composite_color_dodge", "events": [
+    "71": {"name": "composite_color_dodge", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -604,7 +604,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "72": {"name": "composite_color_burn", "events": [
+    "72": {"name": "composite_color_burn", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -618,7 +618,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "73": {"name": "composite_hard_light", "events": [
+    "73": {"name": "composite_hard_light", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -632,7 +632,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "74": {"name": "composite_soft_light", "events": [
+    "74": {"name": "composite_soft_light", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -646,7 +646,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "75": {"name": "composite_difference", "events": [
+    "75": {"name": "composite_difference", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -660,7 +660,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "76": {"name": "composite_exclusion", "events": [
+    "76": {"name": "composite_exclusion", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -674,7 +674,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "77": {"name": "composite_multiply", "events": [
+    "77": {"name": "composite_multiply", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -688,7 +688,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "78": {"name": "composite_hsl_hue", "events": [
+    "78": {"name": "composite_hsl_hue", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -702,7 +702,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "79": {"name": "composite_hsl_saturation", "events": [
+    "79": {"name": "composite_hsl_saturation", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -716,7 +716,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "80": {"name": "composite_hsl_color", "events": [
+    "80": {"name": "composite_hsl_color", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -730,7 +730,7 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "81": {"name": "composite_hsl_luminosity", "events": [
+    "81": {"name": "composite_hsl_luminosity", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
@@ -744,14 +744,14 @@
       ["popGroup",3],
       ["popClip"]
     ]},
-    "82": {"name": "colr_glyph", "events": [
+    "82": {"name": "colr_glyph", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "83": {"name": "colr_glyph_clipped", "events": [
+    "83": {"name": "colr_glyph_clipped", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipBox",0.0,0.0,800.0,900.0,[0.5,0.0,0.0,0.5,0.0,0.0]],
       ["clipGlyph",1,[0.5,0.0,0.0,0.5,0.0,0.0]],
@@ -760,7 +760,7 @@
       ["popClip"],
       ["popClip"]
     ]},
-    "84": {"name": "colr_glyph_layers", "events": [
+    "84": {"name": "colr_glyph_layers", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
@@ -773,45 +773,546 @@
       ["popClip"],
       ["popClip"]
     ]},
-    "85": {"name": "clip_one", "events": [
+    "85": {"name": "clip_one", "extents": [0, 0, 800, 900], "events": [
       ["clipBox",0.0,0.0,800.0,900.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "86": {"name": "clip_two", "events": [
+    "86": {"name": "clip_two", "extents": [10, 20, 700, 800], "events": [
       ["clipBox",10.0,20.0,700.0,800.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,255,0,0,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "87": {"name": "both_versions", "events": [
+    "87": {"name": "both_versions", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["solid",[false,0,0,255,255]],
       ["popClip"],
       ["popClip"]
     ]},
-    "88": {"name": "linear_p2_is_p0", "events": [
+    "88": {"name": "linear_p2_is_p0", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,300.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "89": {"name": "linear_p1_is_p0", "events": [
+    "89": {"name": "linear_p1_is_p0", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
     ]},
-    "90": {"name": "linear_p1_on_p0p2", "events": [
+    "90": {"name": "linear_p1_on_p0p2", "extents": [-100, -100, 1100, 1100], "events": [
       ["clipBox",-100.0,-100.0,1100.0,1100.0,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["popClip"]
+    ]},
+    "91": {"name": "noclip_transform", "extents": [-285, 70, 1115, 870], "events": [
+      ["clipGlyph",1,[1.25,0.25,-0.5,0.75,40.0,-30.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "92": {"name": "noclip_translate", "extents": [220, 20, 1020, 820], "events": [
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,120.0,-80.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "93": {"name": "noclip_scale", "extents": [50, 150, 450, 1350], "events": [
+      ["clipGlyph",1,[0.5,0.0,0.0,1.5,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "94": {"name": "noclip_scale_center", "extents": [200, -50, 600, 1150], "events": [
+      ["clipGlyph",1,[0.5,0.0,0.0,1.5,150.0,-200.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "95": {"name": "noclip_scale_uniform", "extents": [75, 75, 675, 675], "events": [
+      ["clipGlyph",1,[0.75,0.0,0.0,0.75,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "96": {"name": "noclip_scale_uniform_center", "extents": [150, 175, 750, 775], "events": [
+      ["clipGlyph",1,[0.75,0.0,0.0,0.75,75.0,100.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "97": {"name": "noclip_rotate", "extents": [-363, 137, 729, 1229], "events": [
+      ["clipGlyph",1,[0.8659934401512146,0.5000553727149963,-0.5000553727149963,0.8659934401512146,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "98": {"name": "noclip_rotate_center", "extents": [-54, -236, 1078, 895], "events": [
+      ["clipGlyph",1,[0.7071067690849304,-0.7071067690849304,0.7071067690849304,0.7071067690849304,-194.97474670410156,329.2893371582031]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "99": {"name": "noclip_skew", "extents": [-59, -227, 882, 864], "events": [
+      ["clipGlyph",1,[1.0,-0.3638737201690674,-0.17628304660320282,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "100": {"name": "noclip_skew_center", "extents": [20, 83, 1034, 952], "events": [
+      ["clipGlyph",1,[1.0,0.08746719360351562,0.2678806781768799,1.0,-107.15226745605469,-26.240158081054688]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "101": {"name": "noclip_var_transform", "extents": [-285, 70, 1115, 870], "events": [
+      ["clipGlyph",1,[1.25,0.25,-0.5,0.75,40.0,-30.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "102": {"name": "noclip_var_translate", "extents": [220, 20, 1020, 820], "events": [
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,120.0,-80.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "103": {"name": "noclip_var_scale", "extents": [50, 150, 450, 1350], "events": [
+      ["clipGlyph",1,[0.5,0.0,0.0,1.5,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "104": {"name": "noclip_var_scale_center", "extents": [200, -50, 600, 1150], "events": [
+      ["clipGlyph",1,[0.5,0.0,0.0,1.5,150.0,-200.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "105": {"name": "noclip_var_scale_uniform", "extents": [75, 75, 675, 675], "events": [
+      ["clipGlyph",1,[0.75,0.0,0.0,0.75,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "106": {"name": "noclip_var_scale_uniform_center", "extents": [150, 175, 750, 775], "events": [
+      ["clipGlyph",1,[0.75,0.0,0.0,0.75,75.0,100.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "107": {"name": "noclip_var_rotate", "extents": [-363, 137, 729, 1229], "events": [
+      ["clipGlyph",1,[0.8659934401512146,0.5000553727149963,-0.5000553727149963,0.8659934401512146,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "108": {"name": "noclip_var_rotate_center", "extents": [-54, -236, 1078, 895], "events": [
+      ["clipGlyph",1,[0.7071067690849304,-0.7071067690849304,0.7071067690849304,0.7071067690849304,-194.97474670410156,329.2893371582031]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "109": {"name": "noclip_var_skew", "extents": [-59, -227, 882, 864], "events": [
+      ["clipGlyph",1,[1.0,-0.3638737201690674,-0.17628304660320282,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "110": {"name": "noclip_var_skew_center", "extents": [20, 83, 1034, 952], "events": [
+      ["clipGlyph",1,[1.0,0.08746719360351562,0.2678806781768799,1.0,-107.15226745605469,-26.240158081054688]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "111": {"name": "noclip_composite_clear", "extents": [0, 0, 0, 0], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",0],
+      ["popGroup",3]
+    ]},
+    "112": {"name": "noclip_composite_src", "extents": [400, 300, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",1],
+      ["popGroup",3]
+    ]},
+    "113": {"name": "noclip_composite_dest", "extents": [100, 100, 900, 900], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",2],
+      ["popGroup",3]
+    ]},
+    "114": {"name": "noclip_composite_src_over", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",3],
+      ["popGroup",3]
+    ]},
+    "115": {"name": "noclip_composite_dest_over", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",4],
+      ["popGroup",3]
+    ]},
+    "116": {"name": "noclip_composite_src_in", "extents": [400, 300, 900, 900], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",5],
+      ["popGroup",3]
+    ]},
+    "117": {"name": "noclip_composite_dest_in", "extents": [400, 300, 900, 900], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",6],
+      ["popGroup",3]
+    ]},
+    "118": {"name": "noclip_composite_src_out", "extents": [400, 300, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",7],
+      ["popGroup",3]
+    ]},
+    "119": {"name": "noclip_composite_dest_out", "extents": [100, 100, 900, 900], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",8],
+      ["popGroup",3]
+    ]},
+    "120": {"name": "noclip_composite_src_atop", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",9],
+      ["popGroup",3]
+    ]},
+    "121": {"name": "noclip_composite_dest_atop", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",10],
+      ["popGroup",3]
+    ]},
+    "122": {"name": "noclip_composite_xor", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",11],
+      ["popGroup",3]
+    ]},
+    "123": {"name": "noclip_composite_plus", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",12],
+      ["popGroup",3]
+    ]},
+    "124": {"name": "noclip_composite_screen", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",13],
+      ["popGroup",3]
+    ]},
+    "125": {"name": "noclip_composite_overlay", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",14],
+      ["popGroup",3]
+    ]},
+    "126": {"name": "noclip_composite_darken", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",15],
+      ["popGroup",3]
+    ]},
+    "127": {"name": "noclip_composite_lighten", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",16],
+      ["popGroup",3]
+    ]},
+    "128": {"name": "noclip_composite_color_dodge", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",17],
+      ["popGroup",3]
+    ]},
+    "129": {"name": "noclip_composite_color_burn", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",18],
+      ["popGroup",3]
+    ]},
+    "130": {"name": "noclip_composite_hard_light", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",19],
+      ["popGroup",3]
+    ]},
+    "131": {"name": "noclip_composite_soft_light", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",20],
+      ["popGroup",3]
+    ]},
+    "132": {"name": "noclip_composite_difference", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",21],
+      ["popGroup",3]
+    ]},
+    "133": {"name": "noclip_composite_exclusion", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",22],
+      ["popGroup",3]
+    ]},
+    "134": {"name": "noclip_composite_multiply", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",23],
+      ["popGroup",3]
+    ]},
+    "135": {"name": "noclip_composite_hsl_hue", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",24],
+      ["popGroup",3]
+    ]},
+    "136": {"name": "noclip_composite_hsl_saturation", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",25],
+      ["popGroup",3]
+    ]},
+    "137": {"name": "noclip_composite_hsl_color", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",26],
+      ["popGroup",3]
+    ]},
+    "138": {"name": "noclip_composite_hsl_luminosity", "extents": [100, 100, 1200, 1100], "events": [
+      ["pushGroup"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"],
+      ["pushGroup"],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
+      ["solid",[false,255,0,0,191]],
+      ["popClip"],
+      ["popGroup",27],
+      ["popGroup",3]
+    ]},
+    "139": {"name": "noclip_colr_glyph", "extents": [100, 100, 900, 900], "events": [
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "140": {"name": "noclip_colr_glyph_clipped", "extents": [50, 50, 400, 450], "events": [
+      ["clipBox",0.0,0.0,800.0,900.0,[0.5,0.0,0.0,0.5,0.0,0.0]],
+      ["clipGlyph",1,[0.5,0.0,0.0,0.5,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"],
+      ["popClip"]
+    ]},
+    "141": {"name": "noclip_colr_glyph_layers", "extents": [0, 100, 1000, 900], "events": [
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"],
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,0,255,0,128]],
+      ["popClip"],
+      ["clipGlyph",3,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,255,255,128]],
+      ["popClip"]
+    ]},
+    "142": {"name": "noclip_layers_moved", "extents": [-600, 0, 600, 1000], "events": [
+      ["clipGlyph",2,[1.0,0.0,0.0,1.0,-300.0,50.0]],
+      ["solid",[false,0,255,0,128]],
+      ["popClip"],
+      ["clipGlyph",3,[-4.371138828673793e-08,1.0,-1.0,-4.371138828673793e-08,0.0,0.0]],
+      ["solid",[false,0,0,255,255]],
+      ["popClip"]
+    ]},
+    "143": {"name": "noclip_radial", "extents": [100, 100, 900, 900], "events": [
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["radial",400.0,450.0,50.0,600.0,550.0,400.0,0,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["popClip"]
+    ]},
+    "144": {"name": "noclip_empty_clip", "extents": [-1, -1, 0, 0], "events": [
+      ["clipGlyph",4,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "145": {"name": "noclip_empty_clip_beside", "extents": [-1, -1, 900, 900], "events": [
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"],
+      ["clipGlyph",4,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,0,255,0,128]],
+      ["popClip"]
+    ]},
+    "146": {"name": "noclip_hairline_clip", "extents": [0, 0, 0, 0], "events": [
+      ["clipGlyph",149,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "147": {"name": "noclip_hairline_clip_beside", "extents": [100, 100, 900, 900], "events": [
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"],
+      ["clipGlyph",149,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,0,255,0,128]],
+      ["popClip"]
+    ]},
+    "148": {"name": "noclip_bare_solid", "extents": [0, 0, 0, 0], "events": [
+
     ]}
   }
 }

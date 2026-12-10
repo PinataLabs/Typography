@@ -211,6 +211,10 @@ internal sealed class FileFontMetrics : FontMetrics
         => this.fontMetrics.Value.HasMarkPositioning(script, options);
 
     /// <inheritdoc/>
+    internal override bool TryGetColrPaintBounds(ushort glyphId, out Bounds bounds)
+        => this.fontMetrics.Value.TryGetColrPaintBounds(glyphId, out bounds);
+
+    /// <inheritdoc/>
     internal override void ApplySubstitution(GlyphSubstitutionCollection collection)
         => this.fontMetrics.Value.ApplySubstitution(collection);
 
