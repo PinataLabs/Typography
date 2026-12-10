@@ -379,6 +379,80 @@ public class LaidOutTextTests
         return max;
     }
 
+    [Test]
+    public async Task NullString_MeasuresAsEmpty()
+    {
+        TextOptions options = new(Small);
+
+        await Assert.That(TextMeasurer.MeasureAdvance((string)null!, options)).IsEqualTo(FontRectangle.Empty);
+        await Assert.That(TextMeasurer.MeasureSize((string)null!, options)).IsEqualTo(FontRectangle.Empty);
+        await Assert.That(TextMeasurer.MeasureBounds((string)null!, options)).IsEqualTo(FontRectangle.Empty);
+        int advances = NullCharacterMeasures(options, 0);
+        int sizes = NullCharacterMeasures(options, 1);
+        int bounds = NullCharacterMeasures(options, 2);
+        await Assert.That(advances).IsEqualTo(0);
+        await Assert.That(sizes).IsEqualTo(0);
+        await Assert.That(bounds).IsEqualTo(0);
+        await Assert.That(TextMeasurer.CountLines((string)null!, options)).IsEqualTo(0);
+        await Assert.That(TextMeasurer.GetLineMetrics((string)null!, options).Length).IsEqualTo(0);
+    }
+
+    // The length of the measure, or -1 when it says that a glyph has a size.
+    private static int NullCharacterMeasures(TextOptions options, int which)
+    {
+        ReadOnlySpan<GlyphBounds> items;
+        bool has = which switch
+        {
+            0 => TextMeasurer.TryMeasureCharacterAdvances((string)null!, options, out items),
+            1 => TextMeasurer.TryMeasureCharacterSizes((string)null!, options, out items),
+            _ => TextMeasurer.TryMeasureCharacterBounds((string)null!, options, out items),
+        };
+        return has ? -1 : items.Length;
+    }
+
+    [Test]
+    public async Task NullString_RendersNothing()
+    {
+        RecordingRenderer renderer = new();
+
+        TextRenderer.RenderTextTo(renderer, (string)null!, new TextOptions(Small));
+
+        await Assert.That(renderer.Points.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task CopiedOptions_TolerateNullLists()
+    {
+        TextOptions options = new(Small)
+        {
+            FallbackFontFamilies = null!,
+            FeatureTags = null!,
+            TextRuns = null!,
+        };
+
+        TextOptions copy = new(options);
+
+        await Assert.That(copy.FallbackFontFamilies.Count).IsEqualTo(0);
+        await Assert.That(copy.FeatureTags.Count).IsEqualTo(0);
+        await Assert.That(copy.TextRuns.Count).IsEqualTo(0);
+        await Assert.That(TextMeasurer.Layout(Text, options).Size.Width).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task SpanWrappers_MatchTheStringWrappers()
+    {
+        TextOptions options = new(Small) { WrappingLength = 120 };
+
+        await Assert.That(TextMeasurer.CountLines(Text.AsSpan(), options)).IsEqualTo(TextMeasurer.CountLines(Text, options));
+        await Assert.That(TextMeasurer.MeasureSize(Text.AsSpan(), options)).IsEqualTo(TextMeasurer.MeasureSize(Text, options));
+        await Assert.That(TextMeasurer.MeasureBounds(Text.AsSpan(), options)).IsEqualTo(TextMeasurer.MeasureBounds(Text, options));
+        await Assert.That(TextMeasurer.GetLineMetrics(Text.AsSpan(), options).Length).IsEqualTo(TextMeasurer.CountLines(Text, options));
+
+        LaidOutText laidOut = TextMeasurer.Layout(Text.AsSpan(), options);
+        await Assert.That(laidOut.TextLength).IsEqualTo(Text.Length);
+        await Assert.That(laidOut.Lines.Length).IsEqualTo(TextMeasurer.CountLines(Text, options));
+    }
+
     private sealed class RecordingRenderer : IGlyphRenderer
     {
         public List<Vector2> Points { get; } = [];

@@ -28,7 +28,10 @@ namespace PinataLabs.Typography;
 /// </remarks>
 public sealed class LaidOutText
 {
-    private readonly string text;
+    // Null for a result that a static wrapper reads once and drops, which has no Lines to give.
+    private readonly string? text;
+
+    private readonly int textLength;
 
     private readonly TextOptions options;
 
@@ -48,13 +51,18 @@ public sealed class LaidOutText
     private IReadOnlyList<GlyphLayout>? glyphsAtOrigin;
 
     internal LaidOutText(string text, TextOptions options)
+        : this(text ?? throw new ArgumentNullException(nameof(text)), text, options)
     {
-        ArgumentNullException.ThrowIfNull(text);
+    }
+
+    private LaidOutText(ReadOnlySpan<char> span, string? text, TextOptions options)
+    {
         ArgumentNullException.ThrowIfNull(options);
 
         this.text = text;
+        this.textLength = span.Length;
         this.options = new TextOptions(options);
-        this.textBox = text.Length == 0 ? null : TextLayout.ProcessText(text, this.options);
+        this.textBox = span.Length == 0 ? null : TextLayout.ProcessText(span, this.options);
 
         // The text runs have been copied and used. Nothing reads them again, so the copy drops the caller's objects.
         this.options.TextRuns = [];
@@ -63,7 +71,7 @@ public sealed class LaidOutText
     /// <summary>
     /// Gets the length in UTF-16 code units of the text that was laid out.
     /// </summary>
-    public int TextLength => this.text.Length;
+    public int TextLength => this.textLength;
 
     /// <summary>
     /// Gets the advance (line-height and horizontal/vertical advance) of the text in pixel units, as
@@ -112,9 +120,22 @@ public sealed class LaidOutText
     public ReadOnlySpan<GlyphBounds> CharacterBounds => this.GetCharacterBounds().Items;
 
     /// <summary>
+    /// Gets the number of lines of the layout, which is the length of <see cref="Lines"/>.
+    /// </summary>
+    internal int LineCount
+        => this.textBox is null ? 0 : Math.Max(1, this.textBox.TextLines.Count);
+
+    /// <summary>
     /// Gets the options that the text was laid out with, which a renderer reads.
     /// </summary>
     internal TextOptions Options => this.options;
+
+    /// <summary>
+    /// Lays the span out for a caller that reads a measure and drops the result, so the text is not copied. The result
+    /// does not escape, so it has no <see cref="Lines"/>.
+    /// </summary>
+    internal static LaidOutText LayOutTransient(ReadOnlySpan<char> text, TextOptions options)
+        => new(text, null, options);
 
     internal bool TryGetCharacterAdvances(out ReadOnlySpan<GlyphBounds> characterAdvances)
     {
@@ -189,9 +210,11 @@ public sealed class LaidOutText
             return [];
         }
 
+        string text = this.text ?? throw new InvalidOperationException("A transient layout keeps no text, so it has no lines.");
+
         // The UTF-16 index of the start of each grapheme, and the length of the text after the last one.
         List<int> graphemeStarts = [];
-        var graphemes = new SpanGraphemeEnumerator(this.text);
+        var graphemes = new SpanGraphemeEnumerator(text);
         int charIndex = 0;
         while (graphemes.MoveNext())
         {
@@ -199,7 +222,7 @@ public sealed class LaidOutText
             charIndex += graphemes.Current.Length;
         }
 
-        graphemeStarts.Add(this.text.Length);
+        graphemeStarts.Add(text.Length);
         int graphemeCount = graphemeStarts.Count - 1;
 
         IReadOnlyList<TextLayout.TextLine> textLines = this.textBox.TextLines;
@@ -207,7 +230,7 @@ public sealed class LaidOutText
         {
             // Text that no line lays out, such as a lone variation selector, has no glyph to give a line its size. The
             // lines still cover the text, so one empty line holds all of it, where the text starts.
-            return [new LineMetrics(0, this.text.Length, 0, graphemeCount, 0, 0, 0, this.options.Origin, 0)];
+            return [new LineMetrics(0, text.Length, 0, graphemeCount, 0, 0, 0, this.options.Origin, 0)];
         }
 
         // A line breaks only between graphemes and the lines are in the order of the text, so each line runs from its

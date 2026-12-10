@@ -52,7 +52,7 @@ public class TextRenderer
     /// <param name="text">The text to render.</param>
     /// <param name="options">The style.</param>
     public void RenderText(ReadOnlySpan<char> text, TextOptions options)
-        => this.RenderText(TextMeasurer.Layout(text, options));
+        => this.RenderText(LaidOutText.LayOutTransient(text, options));
 
     /// <summary>
     /// Renders the laid-out text to the <paramref name="renderer"/>, without laying it out again. The text is drawn with

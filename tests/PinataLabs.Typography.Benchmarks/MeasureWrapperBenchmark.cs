@@ -1,6 +1,7 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using BenchmarkDotNet.Attributes;
 
 namespace PinataLabs.Typography.Benchmarks;
@@ -40,4 +41,10 @@ public class MeasureWrapperBenchmark
 
     [Benchmark]
     public int CountLines() => TextMeasurer.CountLines(this.Text, this.textOptions);
+
+    [Benchmark]
+    public FontRectangle MeasureSizeSpan() => TextMeasurer.MeasureSize(this.Text.AsSpan(), this.textOptions);
+
+    [Benchmark]
+    public int CountLinesSpan() => TextMeasurer.CountLines(this.Text.AsSpan(), this.textOptions);
 }

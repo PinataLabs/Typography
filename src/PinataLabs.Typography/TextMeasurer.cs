@@ -44,7 +44,7 @@ public static class TextMeasurer
     /// <param name="options">The text shaping options.</param>
     /// <returns>The advance of the text if it was to be rendered, rounded up to whole pixels.</returns>
     public static FontRectangle MeasureAdvance(string text, TextOptions options)
-        => Layout(text, options).Advance;
+        => LaidOutText.LayOutTransient(text, options).Advance;
 
     /// <summary>
     /// Measures the advance (line-height and horizontal/vertical advance) of the text in pixel units.
@@ -53,7 +53,7 @@ public static class TextMeasurer
     /// <param name="options">The text shaping options.</param>
     /// <returns>The advance of the text if it was to be rendered, rounded up to whole pixels.</returns>
     public static FontRectangle MeasureAdvance(ReadOnlySpan<char> text, TextOptions options)
-        => Layout(text, options).Advance;
+        => LaidOutText.LayOutTransient(text, options).Advance;
 
     /// <summary>
     /// Measures the minimum size required, in pixel units, to render the text.
@@ -62,7 +62,7 @@ public static class TextMeasurer
     /// <param name="options">The text shaping options.</param>
     /// <returns>The size of the text if it was to be rendered, rounded up to whole pixels.</returns>
     public static FontRectangle MeasureSize(string text, TextOptions options)
-        => Layout(text, options).Size;
+        => LaidOutText.LayOutTransient(text, options).Size;
 
     /// <summary>
     /// Measures the minimum size required, in pixel units, to render the text.
@@ -71,7 +71,7 @@ public static class TextMeasurer
     /// <param name="options">The text shaping options.</param>
     /// <returns>The size of the text if it was to be rendered, rounded up to whole pixels.</returns>
     public static FontRectangle MeasureSize(ReadOnlySpan<char> text, TextOptions options)
-        => Layout(text, options).Size;
+        => LaidOutText.LayOutTransient(text, options).Size;
 
     /// <summary>
     /// Measures the text bounds in sub-pixel units.
@@ -80,7 +80,7 @@ public static class TextMeasurer
     /// <param name="options">The text shaping options.</param>
     /// <returns>The bounds of the text if it was to be rendered.</returns>
     public static FontRectangle MeasureBounds(string text, TextOptions options)
-        => Layout(text, options).Bounds;
+        => LaidOutText.LayOutTransient(text, options).Bounds;
 
     /// <summary>
     /// Measures the text bounds in sub-pixel units.
@@ -89,7 +89,7 @@ public static class TextMeasurer
     /// <param name="options">The text shaping options.</param>
     /// <returns>The bounds of the text if it was to be rendered.</returns>
     public static FontRectangle MeasureBounds(ReadOnlySpan<char> text, TextOptions options)
-        => Layout(text, options).Bounds;
+        => LaidOutText.LayOutTransient(text, options).Bounds;
 
     /// <summary>
     /// Measures the advance (line-height and horizontal/vertical advance) of each character of the text in pixel units.
@@ -99,7 +99,7 @@ public static class TextMeasurer
     /// <param name="advances">The list of character advances of the text if it was to be rendered.</param>
     /// <returns>Whether any of the characters had non-empty advances.</returns>
     public static bool TryMeasureCharacterAdvances(string text, TextOptions options, out ReadOnlySpan<GlyphBounds> advances)
-        => Layout(text, options).TryGetCharacterAdvances(out advances);
+        => LaidOutText.LayOutTransient(text, options).TryGetCharacterAdvances(out advances);
 
     /// <summary>
     /// Measures the advance (line-height and horizontal/vertical advance) of each character of the text in pixel units.
@@ -109,7 +109,7 @@ public static class TextMeasurer
     /// <param name="advances">The list of character advances of the text if it was to be rendered.</param>
     /// <returns>Whether any of the characters had non-empty advances.</returns>
     public static bool TryMeasureCharacterAdvances(ReadOnlySpan<char> text, TextOptions options, out ReadOnlySpan<GlyphBounds> advances)
-        => Layout(text, options).TryGetCharacterAdvances(out advances);
+        => LaidOutText.LayOutTransient(text, options).TryGetCharacterAdvances(out advances);
 
     /// <summary>
     /// Measures the minimum size required, in pixel units, to render each character in the text.
@@ -119,7 +119,7 @@ public static class TextMeasurer
     /// <param name="sizes">The list of character dimensions of the text if it was to be rendered.</param>
     /// <returns>Whether any of the characters had non-empty dimensions.</returns>
     public static bool TryMeasureCharacterSizes(string text, TextOptions options, out ReadOnlySpan<GlyphBounds> sizes)
-        => Layout(text, options).TryGetCharacterSizes(out sizes);
+        => LaidOutText.LayOutTransient(text, options).TryGetCharacterSizes(out sizes);
 
     /// <summary>
     /// Measures the minimum size required, in pixel units, to render each character in the text.
@@ -129,7 +129,7 @@ public static class TextMeasurer
     /// <param name="sizes">The list of character dimensions of the text if it was to be rendered.</param>
     /// <returns>Whether any of the characters had non-empty dimensions.</returns>
     public static bool TryMeasureCharacterSizes(ReadOnlySpan<char> text, TextOptions options, out ReadOnlySpan<GlyphBounds> sizes)
-        => Layout(text, options).TryGetCharacterSizes(out sizes);
+        => LaidOutText.LayOutTransient(text, options).TryGetCharacterSizes(out sizes);
 
     /// <summary>
     /// Measures the character bounds of the text in sub-pixel units.
@@ -139,7 +139,7 @@ public static class TextMeasurer
     /// <param name="bounds">The list of character bounds of the text if it was to be rendered.</param>
     /// <returns>Whether any of the characters had non-empty bounds.</returns>
     public static bool TryMeasureCharacterBounds(string text, TextOptions options, out ReadOnlySpan<GlyphBounds> bounds)
-        => Layout(text, options).TryGetCharacterBounds(out bounds);
+        => LaidOutText.LayOutTransient(text, options).TryGetCharacterBounds(out bounds);
 
     /// <summary>
     /// Measures the character bounds of the text in sub-pixel units.
@@ -149,7 +149,7 @@ public static class TextMeasurer
     /// <param name="bounds">The list of character bounds of the text if it was to be rendered.</param>
     /// <returns>Whether any of the characters had non-empty bounds.</returns>
     public static bool TryMeasureCharacterBounds(ReadOnlySpan<char> text, TextOptions options, out ReadOnlySpan<GlyphBounds> bounds)
-        => Layout(text, options).TryGetCharacterBounds(out bounds);
+        => LaidOutText.LayOutTransient(text, options).TryGetCharacterBounds(out bounds);
 
     /// <summary>
     /// Gets the number of lines contained within the text.
@@ -158,7 +158,7 @@ public static class TextMeasurer
     /// <param name="options">The text shaping options.</param>
     /// <returns>The line count.</returns>
     public static int CountLines(string text, TextOptions options)
-        => Layout(text, options).Lines.Length;
+        => LaidOutText.LayOutTransient(text, options).LineCount;
 
     /// <summary>
     /// Gets the number of lines contained within the text.
@@ -167,7 +167,7 @@ public static class TextMeasurer
     /// <param name="options">The text shaping options.</param>
     /// <returns>The line count.</returns>
     public static int CountLines(ReadOnlySpan<char> text, TextOptions options)
-        => Layout(text, options).Lines.Length;
+        => LaidOutText.LayOutTransient(text, options).LineCount;
 
     /// <summary>
     /// Gets the place in the text and the position in the layout of each line of the laid-out text.
@@ -179,7 +179,7 @@ public static class TextMeasurer
     /// gives one line of its whole range, at <see cref="TextOptions.Origin"/> and with no size. An empty text gives no line.
     /// </returns>
     public static LineMetrics[] GetLineMetrics(string text, TextOptions options)
-        => Layout(text, options).Lines.ToArray();
+        => Layout(text ?? string.Empty, options).Lines.ToArray();
 
     /// <summary>
     /// Gets the place in the text and the position in the layout of each line of the laid-out text.

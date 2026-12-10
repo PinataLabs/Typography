@@ -36,7 +36,7 @@ public class TextOptions
     public TextOptions(TextOptions options)
     {
         this.Font = options.Font;
-        this.FallbackFontFamilies = new List<FontFamily>(options.FallbackFontFamilies);
+        this.FallbackFontFamilies = new List<FontFamily>(options.FallbackFontFamilies ?? []);
         this.TabWidth = options.TabWidth;
         this.HintingMode = options.HintingMode;
         this.Dpi = options.Dpi;
@@ -55,8 +55,8 @@ public class TextOptions
         this.KerningMode = options.KerningMode;
         this.ColorFontSupport = options.ColorFontSupport;
         this.ColorPalette = options.ColorPalette;
-        this.FeatureTags = new List<Tag>(options.FeatureTags);
-        this.TextRuns = new List<TextRun>(options.TextRuns);
+        this.FeatureTags = new List<Tag>(options.FeatureTags ?? []);
+        this.TextRuns = new List<TextRun>(options.TextRuns ?? []);
         this.Script = options.Script;
         this.Features = new List<ShapingFeature>(options.Features);
         this.Language = options.Language;
