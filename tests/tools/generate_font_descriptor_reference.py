@@ -71,7 +71,8 @@ PANOSE_SERIF_STYLES = range(2, 11)
 
 
 GLYPHS = {".notdef": (0, 0, 0, 0), "H": (50, 0, 550, 700), "x": (50, 0, 450, 500), "A": (50, -150, 550, 650)}
-READ_CMAP_FORMATS = (0, 4, 12)
+READ_CMAP_FORMATS = (0, 4, 12, 13)
+CMAP_ORDER = [(3, 0), (3, 10), (0, 6), (0, 4), (3, 1), (0, 3), (0, 2), (0, 1), (0, 0), (1, 0)]
 SYMBOL_OFFSET = 0xF000
 FS_TYPE_RESTRICTED_NO_SUBSETTING_BITMAP_ONLY = 0x0302
 FS_TYPE_PREVIEW_AND_EDITABLE = 0x000C
@@ -83,15 +84,19 @@ def clamp_int16(value):
 
 
 def glyph_name_of(font, character):
-    """The glyph that the cmap gives a character: the first of the Windows, Unicode and Macintosh subtables, in that
-    order, of a format that the library reads (0, 4 and 12), that maps it to a glyph other than .notdef."""
-    order = {3: 0, 0: 1, 1: 2}
-    tables = [table for table in font["cmap"].tables if table.format in READ_CMAP_FORMATS and table.platformID in order]
-    for table in sorted(tables, key=lambda table: order[table.platformID]):
-        name = table.cmap.get(ord(character))
-        if name is not None and name != ".notdef":
-            return name
-    return None
+    """The glyph that the cmap gives a character, as the library reads it: the one subtable that HarfBuzz reads, the
+    first of CMAP_ORDER that the font has in a format that the library reads. A (3, 0) symbol subtable that lacks a
+    character of U+0000 to U+00FF gives the glyph of U+F000 plus the character."""
+    tables = {(table.platformID, table.platEncID): table for table in reversed(font["cmap"].tables)
+              if table.format in READ_CMAP_FORMATS}
+    table = next((tables[key] for key in CMAP_ORDER if key in tables), None)
+    if table is None:
+        return None
+    code_point = ord(character)
+    name = table.cmap.get(code_point)
+    if (name is None or name == ".notdef") and (table.platformID, table.platEncID) == (3, 0) and code_point <= 0xFF:
+        name = table.cmap.get(SYMBOL_OFFSET + code_point)
+    return name if name != ".notdef" else None
 
 
 def glyph_top(font, character):
@@ -289,7 +294,7 @@ def build_synthetic_fonts():
     )
     # No OS/2 table and hhea 0: the ascent and descent come from head, and the cap height and x-height from the glyphs.
     build_synthetic("HeadFallback.ttf", hhea=(0, 0))
-    # A (3, 0) symbol cmap, so U+0048 and U+0078 have no glyph and the cap height falls back to the ascent.
+    # A (3, 0) symbol cmap: U+0048 and U+0078 have the glyphs of U+F048 and U+F078.
     build_synthetic(
         "SymbolScript.ttf",
         os2=dict(version=3, sTypoAscender=750, sTypoDescender=-250, usWinAscent=800, usWinDescent=200, sCapHeight=700,

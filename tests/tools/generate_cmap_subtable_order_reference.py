@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (c) PinataLabs.
 # Licensed under the Apache License, Version 2.0.
-"""Builds the CMapSubTableOrder*.ttf fonts and writes CMapSubTableOrder.harfbuzz.json, which of two cmap subtables
-HarfBuzz reads when both map a character.
+"""Builds the CMapSubTableOrder*.ttf fonts and writes CMapSubTableOrder.harfbuzz.json, which cmap subtable HarfBuzz
+reads when a font has more than one.
 
 Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
 
@@ -10,8 +10,10 @@ Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
 
 HarfBuzz 15.0.0 reads one subtable of the cmap table, the first of these that the font has, and none of the others:
 (3,0), (3,10), (0,6), (0,4), (3,1), (0,3), (0,2), (0,1), (0,0), then Macintosh (1,0). The order of the records in the
-font does not matter, and a subtable of format 13 ranks as one of format 12 does. Each font has the glyphs of A and B,
-a glyph for a last resort and two subtables.
+font does not matter, and a subtable of format 13 ranks as one of format 12 does. A character that the subtable it
+reads does not map gives .notdef, even when another subtable maps it. For a (3,0) symbol subtable, HarfBuzz looks a
+code point of U+0000 to U+00FF that the subtable does not map up again at U+F000 plus the code point. Each font has the
+glyphs of A and B, a glyph for a last resort and one or two subtables.
 
 Each font name has the prefix CMapSubTableOrder. The subtables of each font:
 
@@ -24,9 +26,14 @@ Each font name has the prefix CMapSubTableOrder. The subtables of each font:
 * Unicode4Over31: (0,4) of format 12 that maps A to A, and (3,1) that maps A to B.
 * Windows10OverUnicode6: (0,6) of format 12 that maps A to B, and (3,10) that maps A to A.
 * Windows31OverUnicode3: (0,3) of format 4 that maps A to B, and (3,1) that maps A to A.
-
-HarfBuzz gives .notdef for a character that the subtable it reads does not map, where the library goes on to the next
-subtable, so the texts of a font hold only characters that the subtable of HarfBuzz maps.
+* PreferredLacksCharacter: (3,10) of format 13 that maps only A to the last resort glyph, and (3,1) of format 4 with A
+  and B. B is .notdef.
+* SymbolOverMac: (3,0) of format 4 that maps U+F041 to A, U+F042 to B and U+0042 to the last resort glyph, and (1,0) of
+  format 0 that maps A to B, B to A and C to the last resort glyph. A is found at U+F041, B directly, and C is .notdef.
+* MacRomanOnly: (1,0) of format 0 that maps the Mac Roman bytes 0x41 to A, 0x8E to B and 0xDB to the last resort glyph.
+  A Mac Roman subtable is indexed by Mac Roman, so é (U+00E9) is looked up at 0x8E and € (U+20AC) at 0xDB.
+* SymbolOnly: (3,0) of format 4 that maps U+F041 to A, U+F042 to B and U+F141 to the last resort glyph. U+0141 is
+  above U+00FF, so it is not looked up again and is .notdef.
 
 The reference holds the font, each text and the glyph ID and place of each glyph, as HarfBuzz gives them.
 CMapSubTableOrderTests reads it. The output is deterministic for one HarfBuzz version. The reference records the
@@ -59,6 +66,12 @@ FONT_SPECS = [
     ("CMapSubTableOrderWindows10OverUnicode6.ttf", [(0, 6, 12, {0x41: B}), (3, 10, 12, {0x41: A})], ["A"]),
     ("CMapSubTableOrderWindows31OverUnicode3.ttf", [(0, 3, 4, {0x41: B}), (3, 1, 4, {0x41: A})], ["A"]),
     ("CMapSubTableOrderFormat12Over13Unicode.ttf", [(3, 10, 12, REAL), (0, 6, 13, LAST_RESORT)], ["A", "B", "AB"]),
+    ("CMapSubTableOrderPreferredLacksCharacter.ttf", [(3, 10, 13, {0x41: LAST}), (3, 1, 4, REAL)], ["A", "B", "AB"]),
+    ("CMapSubTableOrderSymbolOverMac.ttf",
+     [(3, 0, 4, {0xF041: A, 0xF042: B, 0x42: LAST}), (1, 0, 0, {0x41: B, 0x42: A, 0x43: LAST})],
+     ["A", "B", "C", "ABC", ""]),
+    ("CMapSubTableOrderMacRomanOnly.ttf", [(1, 0, 0, {0x41: A, 0x8E: B, 0xDB: LAST})], ["A", "é", "€", "A é€"]),
+    ("CMapSubTableOrderSymbolOnly.ttf", [(3, 0, 4, {0xF041: A, 0xF042: B, 0xF141: LAST})], ["AB", "", "Ł"]),
 ]
 
 

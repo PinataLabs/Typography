@@ -625,8 +625,8 @@
    "descentSource": "HheaDescender",
    "capHeight": 700,
    "capHeightSource": "Os2CapHeight",
-   "xHeight": 0,
-   "xHeightSource": "None",
+   "xHeight": 500,
+   "xHeightSource": "SmallXBounds",
    "italicAngle": -12.5,
    "italicAngleSource": "PostItalicAngle",
    "boundingBox": [
