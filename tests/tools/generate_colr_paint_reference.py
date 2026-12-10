@@ -12,7 +12,8 @@ The font has a base glyph for each case: every paint format of the chapter, each
 composite mode, a color line with stops out of order and outside 0 to 1, a color line of one stop, and a linear gradient
 whose third point is not at right angles. It also has glyphs that name each other with PaintColrGlyph, one that shares layers
 with another through a PaintColrLayers that starts inside the LayerList, clip boxes of format 1 and 2, and a glyph that has
-both a version 0 and a version 1 record. The Var formats carry the variation index base 0xFFFFFFFF, which is no deltas, so
+both a version 0 and a version 1 record. Each glyph also records its `extents`, the box that HarfBuzz gives for it: the clip box,
+or the box of the paint graph for a glyph that has none, which the `noclip_` glyphs are for.The Var formats carry the variation index base 0xFFFFFFFF, which is no deltas, so
 the default instance paints as the static formats do.
 
 The reference is what `ColrPaintTraversal` is meant to emit (decision 1 of ADR 0002), not the raw calls of HarfBuzz.
@@ -190,6 +191,17 @@ def build_cases():
     cases["linear_p2_is_p0"] = glyph("box", linear(TWO_STOPS, points=(100, 100, 900, 300, 100, 100)))
     cases["linear_p1_is_p0"] = glyph("box", linear(TWO_STOPS, points=(100, 100, 100, 100, 100, 500)))
     cases["linear_p1_on_p0p2"] = glyph("box", linear(TWO_STOPS, points=(100, 100, 300, 100, 900, 100)))
+
+    # Glyphs without a clip box, for the bounds that `ColrPaintBoundsTests` compares. Each has its fills under a PaintGlyph, so
+    # HarfBuzz knows the extent of its graph (it paints nothing for a bare fill outside any clip). They follow the others, so that the glyph IDs of the others stay.
+    for name, paint in {**transform_cases(box), **composite_cases()}.items():
+        cases["noclip_" + name] = paint
+    cases["noclip_colr_glyph"] = {"Format": P.PaintColrGlyph, "Glyph": "solid"}
+    cases["noclip_colr_glyph_clipped"] = transform({"scale": 0.5}, "ScaleUniform", False, {"Format": P.PaintColrGlyph, "Glyph": "clip_one"})
+    cases["noclip_colr_glyph_layers"] = layers({"Format": P.PaintColrGlyph, "Glyph": "layers_two"}, glyph("bar", solid(5, 0.5)))
+    cases["noclip_layers_moved"] = layers(transform({"dx": -300, "dy": 50}, "Translate", False, glyph("tri", solid(1))),
+                                          transform({"angle": 90.0}, "Rotate", False, glyph("bar", solid(2))))
+    cases["noclip_radial"] = glyph("box", radial(THREE_STOPS))
     return cases
 
 
@@ -228,7 +240,8 @@ def main():
     builder.setupGlyphOrder(names)
     builder.setupCharacterMap({0xE000 + i: name for i, name in enumerate(cases)})
     builder.setupGlyf(draw_shapes(names))
-    builder.setupHorizontalMetrics({name: (1000, 0) for name in names})
+    # The left side bearing is the glyph's xMin, as HarfBuzz takes the x of its extents from it.
+    builder.setupHorizontalMetrics({name: (1000, 0 if name == "bar" else 100 if name in ("box", "tri") else 0) for name in names})
     builder.setupHorizontalHeader(ascent=800, descent=-200)
     builder.setupNameTable({"familyName": "ColrPaint", "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
@@ -236,7 +249,7 @@ def main():
     font = builder.font
     glyph_map = font.getReverseGlyphMap()
 
-    clip_boxes = {name: CLIP_BOXES.get(name, CLIP_BOX) for name in cases if name not in NO_CLIP_BOX}
+    clip_boxes = {name: CLIP_BOXES.get(name, CLIP_BOX) for name in cases if name not in NO_CLIP_BOX and not name.startswith("noclip_")}
     colr = buildCOLR(cases, version=1, glyphMap=glyph_map, clipBoxes=clip_boxes)
     populateCOLRv0(colr.table, {"both_versions": BOTH_VERSIONS_V0}, glyph_map)
     font["COLR"] = colr
@@ -249,17 +262,25 @@ def main():
     with open(path, "rb") as file:
         hb_font = hb.Font(hb.Face(file.read()))
     for name in cases:
-        rows[str(glyph_map[name])] = {"name": name, "events": record(hb_font, glyph_map[name])}
+        rows[str(glyph_map[name])] = {"name": name, "extents": extents(hb_font, glyph_map[name]), "events": record(hb_font, glyph_map[name])}
     with open(REFERENCE, "w", encoding="utf-8", newline="\n") as file:
         file.write("{\n")
         file.write('  "harfbuzz": %s,\n' % json.dumps(hb.version_string()))
         file.write('  "palette": %s,\n' % json.dumps([[round(c * 255) for c in color] for color in PALETTE], separators=(",", ":")))
         file.write('  "glyphs": {\n')
-        file.write(",\n".join('    "%s": {"name": "%s", "events": [\n%s\n    ]}' % (
-            gid, row["name"], ",\n".join("      " + json.dumps(event, separators=(",", ":")) for event in row["events"]))
+        file.write(",\n".join('    "%s": {"name": "%s", "extents": %s, "events": [\n%s\n    ]}' % (
+            gid, row["name"], json.dumps(row["extents"]), ",\n".join("      " + json.dumps(event, separators=(",", ":")) for event in row["events"]))
             for gid, row in rows.items()))
         file.write("\n  }\n}\n")
     print(os.path.relpath(path, ROOT), os.path.relpath(REFERENCE, ROOT), len(rows), "glyphs")
+
+
+def extents(font, gid):
+    """Gives the box that `hb_font_get_glyph_extents` has for a glyph as [xMin, yMin, xMax, yMax] in font units, or None."""
+    box = font.get_glyph_extents(gid)
+    if box is None:
+        return None
+    return [box.x_bearing, box.y_bearing + box.height, box.x_bearing + box.width, box.y_bearing]
 
 
 def check_formats(colr):

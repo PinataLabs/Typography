@@ -50,6 +50,7 @@ internal partial class StreamFontMetrics : FontMetrics
     // GlyphMetrics.CloneForRendering.
     private readonly ConcurrentDictionary<(ushort Id, TextAttributes Attributes, bool IsVerticalLayout), GlyphMetrics[]> glyphCache;
     private readonly ConcurrentDictionary<(ushort Id, TextAttributes Attributes, bool IsVerticalLayout), GlyphMetrics[]>? colorGlyphCache;
+    private ConcurrentDictionary<ushort, Bounds?>? colrPaintBounds;
     private readonly FontDescription description;
     private readonly HorizontalMetrics horizontalMetrics;
     private readonly VerticalMetrics verticalMetrics;
@@ -839,6 +840,49 @@ internal partial class StreamFontMetrics : FontMetrics
         GlyphType glyphType = glyphId == 0 ? GlyphType.Fallback : GlyphType.Standard;
         return this.glyphCache.GetOrAdd(key, [this.CreateGlyphMetrics(codePoint, glyphId, glyphType, textAttributes, textDecorations, key.IsVerticalLayout)]);
     }
+
+    /// <inheritdoc/>
+    internal override bool TryGetColrPaintBounds(ushort glyphId, out Bounds bounds)
+    {
+        bounds = default;
+        ColrTable? colr = this.FontTables.Colr;
+        if (colr is null)
+        {
+            return false;
+        }
+
+        ConcurrentDictionary<ushort, Bounds?> cache = this.colrPaintBounds ?? Interlocked.CompareExchange(ref this.colrPaintBounds, new(), null) ?? this.colrPaintBounds;
+        if (!cache.TryGetValue(glyphId, out Bounds? known))
+        {
+            known = cache.GetOrAdd(glyphId, this.ComputeColrPaintBounds(colr, glyphId));
+        }
+
+        bounds = known.GetValueOrDefault();
+        return known.HasValue;
+    }
+
+    // The clip box is the bounds. Without one, a pass over the paint graph measures what it draws, and a graph that draws
+    // nothing has the bounds of the outline of the base glyph.
+    private Bounds? ComputeColrPaintBounds(ColrTable colr, ushort glyphId)
+    {
+        if (!colr.TryGetBasePaint(glyphId, out _))
+        {
+            return null;
+        }
+
+        if (colr.TryGetClipBox(glyphId, out ColrClipBox box))
+        {
+            return new Bounds(box.XMin, box.YMin, box.XMax, box.YMax);
+        }
+
+        Bounds baseBounds = this.GetOutlineBounds(glyphId);
+        ColrBoundsPainter painter = new(this.GetOutlineBounds, baseBounds);
+        ColrPaintTraversal.Paint(colr, glyphId, this.FontTables.Maxp.GlyphCount, painter);
+        return painter.TryGetBounds(out Bounds measured) ? measured : baseBounds;
+    }
+
+    private Bounds GetOutlineBounds(ushort glyphId)
+        => this.CreateGlyphMetrics(default, glyphId, GlyphType.Standard, TextAttributes.None, TextDecorations.None, false).Bounds;
 
     private bool TryGetColoredMetrics(
         CodePoint codePoint,
