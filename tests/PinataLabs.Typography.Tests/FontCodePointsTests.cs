@@ -21,8 +21,8 @@ public class FontCodePointsTests
         IReadOnlyList<CodePoint> codePoints = font.FontMetrics.GetAvailableCodePoints();
         IEnumerable<int> codePointValues = codePoints.Select(x => x.Value);
 
-        // Compare with https://everythingfonts.com/ttfdump
-        await Assert.That(codePoints.Count).IsEqualTo(257);
+        // The font reads its (3,10) subtable, which maps these seven code points; its (1,0) and (3,1) subtables are not read.
+        await Assert.That(codePoints.Count).IsEqualTo(7);
 
         // Compare with https://fontdrop.info/
         await Assert.That(codePointValues).Contains(0x0000);
@@ -32,7 +32,6 @@ public class FontCodePointsTests
         await Assert.That(codePointValues).Contains(0x0042);
         await Assert.That(codePointValues).Contains(0x0061);
         await Assert.That(codePointValues).Contains(0x0062);
-        await Assert.That(codePointValues).Contains(0xFFFF);
 
         HashSet<int> glyphIds = new();
         foreach (CodePoint codePoint in codePoints)
@@ -44,8 +43,8 @@ public class FontCodePointsTests
             }
         }
 
-        // Compare with https://fontdrop.info/
-        await Assert.That(glyphIds.Count).IsEqualTo(8);
+        // Each code point maps to a glyph of its own, none to .notdef.
+        await Assert.That(glyphIds.Count).IsEqualTo(7);
     }
 
     [Test]
@@ -58,8 +57,8 @@ public class FontCodePointsTests
         IReadOnlyList<CodePoint> codePoints = font.FontMetrics.GetAvailableCodePoints();
         IEnumerable<int> codePointValues = codePoints.Select(x => x.Value);
 
-        // Compare with https://everythingfonts.com/ttfdump
-        await Assert.That(codePoints.Count).IsEqualTo(257);
+        // The font reads its (3,10) subtable, which maps these seven code points; its (1,0) and (3,1) subtables are not read.
+        await Assert.That(codePoints.Count).IsEqualTo(7);
 
         // Compare with https://fontdrop.info/
         await Assert.That(codePointValues).Contains(0x0000);
@@ -69,7 +68,6 @@ public class FontCodePointsTests
         await Assert.That(codePointValues).Contains(0x0042);
         await Assert.That(codePointValues).Contains(0x0061);
         await Assert.That(codePointValues).Contains(0x0062);
-        await Assert.That(codePointValues).Contains(0xFFFF);
 
         HashSet<int> glyphIds = new();
         foreach (CodePoint codePoint in codePoints)
@@ -81,7 +79,7 @@ public class FontCodePointsTests
             }
         }
 
-        // Compare with https://fontdrop.info/
-        await Assert.That(glyphIds.Count).IsEqualTo(8);
+        // Each code point maps to a glyph of its own, none to .notdef.
+        await Assert.That(glyphIds.Count).IsEqualTo(7);
     }
 }

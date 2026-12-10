@@ -110,8 +110,15 @@ Unicode conformance suites to that version.
   indices of 0 too, so a value made without an index cannot be told from the first glyph. The struct grows from 20 to 28 bytes. Existing callers compile and run unchanged (#254).
 - A font with more than one `cmap` subtable reads them in the order that HarfBuzz picks its one subtable: (3,0), (3,10),
   (0,6), (0,4), (3,1), the other Unicode encodings, then Macintosh. A subtable at (3,10) or (0,6) is no longer behind a
-  (3,1) subtable of the same font, so the format 13 subtable of a last resort font wins as it does in HarfBuzz. The library still goes on to the next
-  subtable for a character that the first lacks, which HarfBuzz does not (#252).
+  (3,1) subtable of the same font, so the format 13 subtable of a last resort font wins as it does in HarfBuzz (#252).
+- **A font reads one `cmap` subtable, as HarfBuzz does.** The library picks the first subtable the font has in the
+  order (3,0), (3,10), (0,6), (0,4), (3,1), (0,3), (0,2), (0,1), (0,0), (1,0), and reads no other. A character that
+  subtable lacks gives `.notdef`, even when another subtable maps it, so font fallback goes on to the next font.
+  Subtables at other platforms and encodings are not read. For a (3,0) symbol subtable, a code point of U+0000 to
+  U+00FF that the subtable lacks is looked up again at U+F000 plus the code point, so a symbol font that maps its
+  characters in the Private Use Area shows ASCII text. Before, a character the first subtable lacked was looked up in
+  the next one. `FontMetrics.GetAvailableCodePoints` lists the code points of the chosen subtable, with the remapped
+  ones of a symbol font (#284).
 - **The CPAL type, palette label and entry label arrays are read, and checked against the table.** An array whose
   offset leaves the table is treated as absent. Color records that leave the table give every palette no color. An
   entry whose record a palette does not have takes the color of the same entry in palette 0, in `GetColorPalettes`

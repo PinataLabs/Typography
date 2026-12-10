@@ -1216,11 +1216,12 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 `generate_cmap_subtable_order_reference.py` builds the `CMapSubTableOrder*.ttf` fonts in
 `tests/PinataLabs.Typography.Tests/Fonts` and writes `CMapSubTableOrder.harfbuzz.json` next to them. HarfBuzz reads one
 `cmap` subtable, the first of (3,0), (3,10), (0,6), (0,4), (3,1), (0,3), (0,2), (0,1), (0,0) and (1,0) that the font
-has, whatever the order of the records, and a subtable of format 13 ranks as one of format 12. Each font has two
-subtables that map the same characters to different glyphs, such as a format 13 last resort subtable at (3,10) and a
-format 4 subtable at (3,1). `CMapSubTableOrderTests` checks that the library gives the glyphs of the subtable that
-HarfBuzz reads. The library goes on to the next subtable for a character that the first lacks, which HarfBuzz does not,
-so the texts hold only characters that the subtable of HarfBuzz maps.
+has, whatever the order of the records, and a subtable of format 13 ranks as one of format 12. A character that
+subtable lacks gives `.notdef`, even when another subtable maps it. For a (3,0) symbol subtable, a code point of U+0000
+to U+00FF that the subtable lacks is looked up again at U+F000 plus the code point. Most fonts have two subtables that
+map the same characters to different glyphs, such as a format 13 last resort subtable at (3,10) and a format 4
+subtable at (3,1). Others have a preferred subtable that lacks a character, or a symbol subtable alone or beside a
+(1,0) subtable. `CMapSubTableOrderTests` checks that the library gives the glyphs that HarfBuzz gives.
 
 To write the reference again, install fontTools and uharfbuzz and run this from the repository root:
 

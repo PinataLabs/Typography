@@ -16,14 +16,27 @@ internal sealed class CMapTable : Table
 {
     internal const string TableName = "cmap";
 
-    private readonly Format14SubTable[] format14SubTables = [];
+    // HarfBuzz looks a code point of U+0000 to U+00FF that a symbol subtable lacks up again at U+F000 plus the code point.
+    private const int SymbolPrivateUseBase = 0xF000;
+
+    private const int NotRead = int.MaxValue;
+
+    private readonly CMapSubTable? subtable;
+    private readonly bool symbol;
+    private readonly Format14SubTable? variationSequences;
     private CodePoint[]? codepoints;
 
     public CMapTable(IEnumerable<CMapSubTable> tables, IReadOnlyList<EncodingRecord>? encodingRecords = null)
     {
         this.EncodingRecords = encodingRecords ?? [];
-        this.Tables = tables.OrderBy(t => GetPreferredOrder(t.Platform, t.Encoding)).ToArray();
-        this.format14SubTables = this.Tables.OfType<Format14SubTable>().ToArray();
+        this.Tables = tables.ToArray();
+        this.subtable = this.Tables
+            .Where(t => t is not Format14SubTable && GetPreferredOrder(t.Platform, t.Encoding) != NotRead)
+            .OrderBy(t => GetPreferredOrder(t.Platform, t.Encoding))
+            .FirstOrDefault();
+        this.symbol = this.subtable is { Platform: PlatformIDs.Windows, Encoding: 0 };
+        this.variationSequences = this.Tables.OfType<Format14SubTable>()
+            .FirstOrDefault(t => t.Platform == PlatformIDs.Unicode && t.Encoding == 5);
     }
 
     internal CMapSubTable[] Tables { get; }
@@ -33,9 +46,9 @@ internal sealed class CMapTable : Table
     /// </summary>
     internal IReadOnlyList<EncodingRecord> EncodingRecords { get; }
 
-    // The order in which HarfBuzz picks the one subtable that it reads: symbol, Windows UCS-4, Unicode full repertoire and
-    // BMP, Windows Unicode BMP, the other Unicode encodings, then Macintosh. A format 13 subtable of a last resort font
-    // takes part in the same order, so it beats a subtable of format 4 that comes before it in the font.
+    // HarfBuzz reads one subtable, the first that the font has in this order, and never another: symbol, Windows UCS-4,
+    // Unicode full repertoire and BMP, Windows Unicode BMP, the other Unicode encodings, then Macintosh Roman. A format 13
+    // subtable of a last resort font ranks as one of format 12 does.
     private static int GetPreferredOrder(PlatformIDs platform, ushort encoding)
         => (platform, encoding) switch
         {
@@ -48,55 +61,52 @@ internal sealed class CMapTable : Table
             (PlatformIDs.Unicode, 2) => 6,
             (PlatformIDs.Unicode, 1) => 7,
             (PlatformIDs.Unicode, 0) => 8,
-            (PlatformIDs.Windows, _) => 9,
-            (PlatformIDs.Unicode, _) => 10,
-            (PlatformIDs.Macintosh, _) => 11,
-            _ => int.MaxValue
+            (PlatformIDs.Macintosh, 0) => 9,
+            _ => NotRead
         };
 
     public bool TryGetGlyphId(CodePoint codePoint, CodePoint? nextCodePoint, out ushort glyphId, out bool skipNextCodePoint)
     {
         skipNextCodePoint = false;
-        if (this.TryGetGlyphId(codePoint, out glyphId))
+        if (!this.TryGetGlyphId(codePoint, out glyphId))
         {
-            // If there is a second codepoint, we are asked whether this is an UVS sequence
-            // - If true, return a glyph Id.
-            // - Otherwise, return 0.
-            if (nextCodePoint != null && this.format14SubTables.Length > 0)
-            {
-                foreach (Format14SubTable? cmap14 in this.format14SubTables)
-                {
-                    ushort pairGlyphId = cmap14.CharacterPairToGlyphId(codePoint, glyphId, nextCodePoint.Value);
-                    if (pairGlyphId > 0)
-                    {
-                        glyphId = pairGlyphId;
-                        skipNextCodePoint = true;
-                        return true;
-                    }
-                }
-            }
+            return false;
+        }
 
+        // With a next code point, the pair may be a variation sequence that maps to a glyph of its own.
+        if (nextCodePoint is not null && this.variationSequences is not null)
+        {
+            ushort pairGlyphId = this.variationSequences.CharacterPairToGlyphId(codePoint, glyphId, nextCodePoint.Value);
+            if (pairGlyphId > 0)
+            {
+                glyphId = pairGlyphId;
+                skipNextCodePoint = true;
+            }
+        }
+
+        return true;
+    }
+
+    // Glyph 0 is .notdef, the glyph of a character that the font does not map.
+    private bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
+    {
+        glyphId = 0;
+        if (this.subtable is null)
+        {
+            return false;
+        }
+
+        if (this.subtable.TryGetGlyphId(codePoint, out glyphId) && glyphId > 0)
+        {
             return true;
         }
 
-        return false;
-    }
-
-    private bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
-    {
-        foreach (CMapSubTable t in this.Tables)
+        if (this.symbol
+            && codePoint.Value <= 0xFF
+            && this.subtable.TryGetGlyphId(new CodePoint(SymbolPrivateUseBase + codePoint.Value), out glyphId)
+            && glyphId > 0)
         {
-            // Keep looking until we have an index that's not the fallback.
-            // Regardless of the encoding scheme, character codes that do
-            // not correspond to any glyph in the font should be mapped to glyph index 0.
-            // The glyph at this location must be a special glyph representing a missing character, commonly known as .notdef.
-            if (t.TryGetGlyphId(codePoint, out glyphId))
-            {
-                if (glyphId > 0)
-                {
-                    return true;
-                }
-            }
+            return true;
         }
 
         glyphId = 0;
@@ -114,7 +124,14 @@ internal sealed class CMapTable : Table
             return this.codepoints;
         }
 
-        HashSet<int> values = [.. this.Tables.SelectMany(subtable => subtable.GetAvailableCodePoints())];
+        HashSet<int> values = [.. this.subtable?.GetAvailableCodePoints() ?? []];
+        if (this.symbol)
+        {
+            values.UnionWith(values
+                .Where(v => v is >= SymbolPrivateUseBase and <= SymbolPrivateUseBase + 0xFF)
+                .Select(v => v - SymbolPrivateUseBase)
+                .ToArray());
+        }
 
         return this.codepoints = values.OrderBy(v => v).Select(v => new CodePoint(v)).ToArray();
     }
