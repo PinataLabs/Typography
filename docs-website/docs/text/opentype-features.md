@@ -174,3 +174,4 @@ options.KerningMode = KerningMode.None;
 A `kern` entry in `Features` overrides `KerningMode`, as `font-feature-settings` overrides
 `font-kerning` in CSS. `-kern` turns kerning off, the `kern` table too, and `+kern` turns it on when
 `KerningMode` is `None`. Put the entry in `TextRun.Features` to change kerning for part of the text.
+A `kern` tag in `FeatureTags` does not override `KerningMode`.

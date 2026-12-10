@@ -145,6 +145,21 @@ public class LayoutFeaturesTests
         await Assert.That(AreClose(kernOn, standard)).IsTrue();
     }
 
+    // As in 1.0.1, kern in FeatureTags does not turn on the kerning that KerningMode.None turns off. Only Features does.
+    [Test]
+    public async Task KernInFeatureTagsKeepsKerningModeNone()
+    {
+        Font font = GetFont("TextShaper.ttf");
+        const string text = "AVA To";
+
+        float[] standard = Advances(text, new TextOptions(font) { KerningMode = KerningMode.Standard });
+        float[] none = Advances(text, new TextOptions(font) { KerningMode = KerningMode.None });
+        float[] kernTag = Advances(text, new TextOptions(font) { KerningMode = KerningMode.None, FeatureTags = [Kern] });
+
+        await Assert.That(AreClose(standard, none)).IsFalse();
+        await Assert.That(AreClose(kernTag, none)).IsTrue();
+    }
+
     [Test]
     public async Task CopyConstructorCopiesFeaturesAndLanguage()
     {

@@ -215,9 +215,11 @@ public class TextOptions
     /// counts. A shaper still turns on the features that its script needs unless one of these turns them off.
     /// </para>
     /// <para>
-    /// <see cref="KerningMode"/> applies first, and a <c>kern</c> entry overrides it: <c>-kern</c> turns kerning off,
-    /// also the <c>kern</c> table, and <c>+kern</c> turns it on when <see cref="KerningMode"/> is
-    /// <see cref="KerningMode.None"/>. CSS takes the same order for <c>font-feature-settings</c> and <c>font-kerning</c>.
+    /// <see cref="KerningMode"/> applies first, and a <c>kern</c> entry here or in <see cref="TextRun.Features"/> overrides
+    /// it: <c>-kern</c> turns kerning off, also the <c>kern</c> table, and <c>+kern</c> turns it on when
+    /// <see cref="KerningMode"/> is <see cref="KerningMode.None"/>. CSS takes the same order for
+    /// <c>font-feature-settings</c> and <c>font-kerning</c>. A <c>kern</c> tag in <see cref="FeatureTags"/> does not
+    /// override it.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>

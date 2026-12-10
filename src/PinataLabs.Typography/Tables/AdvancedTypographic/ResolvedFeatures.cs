@@ -32,8 +32,9 @@ internal sealed class ResolvedFeatures
     public IReadOnlyList<Tag> Disabled { get; }
 
     /// <summary>
-    /// Gets the kerning mode: <see cref="TextOptions.KerningMode"/>, <see cref="KerningMode.None"/> when <c>kern</c> is
-    /// turned off, and <see cref="KerningMode.Standard"/> when it is turned on over <see cref="KerningMode.None"/>.
+    /// Gets the kerning mode: <see cref="TextOptions.KerningMode"/>, <see cref="KerningMode.None"/> when the last
+    /// <c>kern</c> entry of <see cref="TextOptions.Features"/> turns it off, and <see cref="KerningMode.Standard"/> when it
+    /// turns it on over <see cref="KerningMode.None"/>. <see cref="TextOptions.FeatureTags"/> does not change it.
     /// </summary>
     public KerningMode KerningMode { get; }
 
@@ -51,9 +52,15 @@ internal sealed class ResolvedFeatures
             Set(tag, true);
         }
 
+        // Only an entry of Features overrides KerningMode. As in 1.0.1, kern in FeatureTags does not turn kerning on.
+        bool? kern = null;
         foreach (ShapingFeature feature in options.Features)
         {
             Set(feature.Tag, feature.Enabled);
+            if (feature.Tag == Kern)
+            {
+                kern = feature.Enabled;
+            }
         }
 
         List<Tag> enabled = [];
@@ -64,16 +71,13 @@ internal sealed class ResolvedFeatures
         }
 
         KerningMode kerningMode = options.KerningMode;
-        if (settings.TryGetValue(Kern, out bool kern))
+        if (kern == false)
         {
-            if (!kern)
-            {
-                kerningMode = KerningMode.None;
-            }
-            else if (kerningMode == KerningMode.None)
-            {
-                kerningMode = KerningMode.Standard;
-            }
+            kerningMode = KerningMode.None;
+        }
+        else if (kern == true && kerningMode == KerningMode.None)
+        {
+            kerningMode = KerningMode.Standard;
         }
 
         return new(enabled, disabled, kerningMode);
