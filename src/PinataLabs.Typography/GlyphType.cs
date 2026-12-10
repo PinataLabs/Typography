@@ -22,5 +22,12 @@ public enum GlyphType
     /// <summary>
     /// This is a single layer of the multi-layer colored glyph (emoji).
     /// </summary>
-    ColrLayer
+    ColrLayer,
+
+    /// <summary>
+    /// This is a hyphen that the layout added at the end of a line that breaks after a soft hyphen (U+00AD), as
+    /// <see cref="Hyphens.Manual"/> does. It is not a character of the text: its text index is that of the soft hyphen,
+    /// so a caller that extracts the text can skip it and join the word again.
+    /// </summary>
+    Hyphen
 }

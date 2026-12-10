@@ -43,6 +43,7 @@ public class TextOptions
         this.Origin = options.Origin;
         this.WrappingLength = options.WrappingLength;
         this.WordBreaking = options.WordBreaking;
+        this.Hyphens = options.Hyphens;
         this.TextDirection = options.TextDirection;
         this.TextAlignment = options.TextAlignment;
         this.TextJustification = options.TextJustification;
@@ -147,6 +148,19 @@ public class TextOptions
     /// Gets or sets the word breaking mode to use when wrapping text.
     /// </summary>
     public WordBreaking WordBreaking { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether a line that breaks after a soft hyphen (U+00AD) shows a hyphen, as CSS <c>hyphens</c> does.
+    /// The default is <see cref="Hyphens.Manual"/>, the initial value of CSS.
+    /// </summary>
+    /// <remarks>
+    /// With <see cref="Hyphens.Manual"/> the hyphen is a glyph of the font of the word before the soft hyphen, shaped with
+    /// the script, direction, features and language of that word. It counts toward the length of the line when the line
+    /// is fitted to <see cref="WrappingLength"/>, the measuring methods include it, and its glyph has the
+    /// <see cref="GlyphType"/> <see cref="GlyphType.Hyphen"/> and the text index of the soft hyphen. A font with neither
+    /// U+2010 nor U+002D shows no hyphen. <see cref="Hyphens.None"/> lays the text out as 1.0.x did.
+    /// </remarks>
+    public Hyphens Hyphens { get; set; } = Hyphens.Manual;
 
     /// <summary>
     /// Gets or sets the base (paragraph) direction of the text.

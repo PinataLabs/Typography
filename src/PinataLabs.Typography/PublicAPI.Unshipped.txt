@@ -64,3 +64,9 @@ PinataLabs.Typography.LineMetrics.StringLength.get -> int
 override PinataLabs.Typography.LineMetrics.ToString() -> string!
 static PinataLabs.Typography.TextMeasurer.GetLineMetrics(System.ReadOnlySpan<char> text, PinataLabs.Typography.TextOptions! options) -> PinataLabs.Typography.LineMetrics[]!
 static PinataLabs.Typography.TextMeasurer.GetLineMetrics(string! text, PinataLabs.Typography.TextOptions! options) -> PinataLabs.Typography.LineMetrics[]!
+PinataLabs.Typography.GlyphType.Hyphen = 3 -> PinataLabs.Typography.GlyphType
+PinataLabs.Typography.Hyphens
+PinataLabs.Typography.Hyphens.Manual = 1 -> PinataLabs.Typography.Hyphens
+PinataLabs.Typography.Hyphens.None = 0 -> PinataLabs.Typography.Hyphens
+PinataLabs.Typography.TextOptions.Hyphens.get -> PinataLabs.Typography.Hyphens
+PinataLabs.Typography.TextOptions.Hyphens.set -> void
