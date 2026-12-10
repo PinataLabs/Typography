@@ -228,9 +228,11 @@ internal partial class StreamFontMetrics
             }
         }
 
-        if (glyphType == GlyphType.ColrPaint)
+        // The clip box of a COLR version 1 glyph, or the box of its paint graph, is its bounds. The outline keeps its own
+        // box when the font gives no bounds.
+        if (glyphType == GlyphType.ColrPaint && this.TryGetColrPaintBounds(glyphId, out Bounds paintBounds))
         {
-            bounds = GetColrPaintBounds(bounds);
+            bounds = paintBounds;
         }
 
         return new TrueTypeGlyphMetrics(

@@ -369,6 +369,16 @@ public abstract class FontMetrics
     internal abstract float GetDeviceDelta(VariationIndex index);
 
     /// <summary>
+    /// Gets the caret positions that the GDEF ligature caret list gives inside a ligature glyph, along its advance
+    /// direction, in font units at the coordinates of this font. They are in the order of the font, which lists them by
+    /// increasing coordinate. A format 2 caret takes a contour point of the unhinted outline, and is 0 where the font has none.
+    /// </summary>
+    /// <param name="glyphId">The ID of the ligature glyph.</param>
+    /// <param name="vertical"><see langword="true"/> to read a format 2 caret from the y axis of its point, as vertical text advances along it.</param>
+    /// <returns>The carets, which are empty when the font has none for the glyph.</returns>
+    internal abstract float[] GetLigatureCarets(ushort glyphId, bool vertical);
+
+    /// <summary>
     /// Gets what the Arabic fallback shaper needs from the font. The font builds it once.
     /// </summary>
     /// <returns>The plan.</returns>
@@ -382,6 +392,15 @@ public abstract class FontMetrics
     /// <param name="options">The options of the text, which give its language and the features that are off.</param>
     /// <returns><see langword="true"/> if the font attaches marks for the script.</returns>
     internal abstract bool HasMarkPositioning(ScriptClass script, TextOptions options);
+
+    /// <summary>
+    /// Gets the bounds of a glyph that has a COLR version 1 paint graph. They are the clip box of the glyph when it has one,
+    /// and otherwise the box that the graph draws in, which is computed once.
+    /// </summary>
+    /// <param name="glyphId">The base glyph.</param>
+    /// <param name="bounds">The bounds in font units, with y up.</param>
+    /// <returns><see langword="true"/> if the glyph has a paint graph in the font.</returns>
+    internal abstract bool TryGetColrPaintBounds(ushort glyphId, out Bounds bounds);
 
     /// <summary>
     /// Applies any available substitutions to the collection of glyphs.

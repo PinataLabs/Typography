@@ -133,7 +133,9 @@ Unicode conformance suites to that version.
   `IPaintGlyphRenderer` gets the paint graph. Any other renderer gets the version 0 layers of the glyph when the font gives
   it a version 0 record, as `ColrLayer` glyphs, and the outline of the glyph otherwise, as a `Standard` glyph. Set
   `ColorFontSupport` to `MicrosoftColrFormat` alone to ignore the version 1 records, as 1.0.x did. The bounds of a
-  `ColrPaint` glyph are those of its base glyph outline for now (#293). The fallback draws the version 0 layers only when
+  `ColrPaint` glyph are its clip box, or the box of what its paint graph draws when it has no clip box, so
+  `TextMeasurer.MeasureBounds` and `TryMeasureCharacterBounds` give that box and not the box of the base glyph outline;
+  the outline gives the bounds when the font gives none (#293, #294). The fallback draws the version 0 layers only when
   `ColorFontSupport` has `MicrosoftColrFormat`. Glyph 0 stays a `Fallback` glyph, so font fallback still looks for a
   character that the font lacks. A paint graph with no root paint that the library can read draws as the fallback does.
   The paints of a variable instance draw at the default instance until the deltas of the `Var` formats are applied
@@ -197,6 +199,11 @@ Unicode conformance suites to that version.
 - A `ColorFontSupport` that has `MicrosoftColrFormat` and another flag turned color off. `GetCachedGlyphMetrics` compared
   the value with `==`, so a second flag, such as the new `ColrV1`, would have drawn a COLR version 0 glyph as its outline.
   It tests the flag with `HasFlag` (#293).
+- A font with a GDEF ligature caret list could fail to load with `EndOfStreamException`. The loader took the offset of each
+  `LigGlyph` table from the start of the GDEF table, and the offset is from the start of the list, which is never at the
+  start of the table. It read a caret count from other bytes of the table, and the font failed to load when that count ran
+  past the end of the file. The list is now read when a caller asks for the carets of a ligature glyph, and an offset
+  outside the table gives that glyph no carets (#298).
 - A COLR version 0 base glyph record that names layer records past the end of the table has no layers. It threw
   `ArgumentOutOfRangeException` when the glyph was laid out. The records are found by binary search, as the COLR
   chapter requires them sorted by glyph ID. A font whose records are not sorted is sorted when the table loads (#292).

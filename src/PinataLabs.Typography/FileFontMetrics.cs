@@ -199,12 +199,20 @@ internal sealed class FileFontMetrics : FontMetrics
         => this.fontMetrics.Value.GetDeviceDelta(index);
 
     /// <inheritdoc/>
+    internal override float[] GetLigatureCarets(ushort glyphId, bool vertical)
+        => this.fontMetrics.Value.GetLigatureCarets(glyphId, vertical);
+
+    /// <inheritdoc/>
     internal override ArabicFallbackPlan GetArabicFallbackPlan()
         => this.fontMetrics.Value.GetArabicFallbackPlan();
 
     /// <inheritdoc/>
     internal override bool HasMarkPositioning(ScriptClass script, TextOptions options)
         => this.fontMetrics.Value.HasMarkPositioning(script, options);
+
+    /// <inheritdoc/>
+    internal override bool TryGetColrPaintBounds(ushort glyphId, out Bounds bounds)
+        => this.fontMetrics.Value.TryGetColrPaintBounds(glyphId, out bounds);
 
     /// <inheritdoc/>
     internal override void ApplySubstitution(GlyphSubstitutionCollection collection)

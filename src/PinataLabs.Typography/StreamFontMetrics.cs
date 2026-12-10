@@ -54,6 +54,7 @@ internal partial class StreamFontMetrics : FontMetrics
     // The glyphs of the COLR version 1 records, and the outlines that the clips of their paint graphs use, which the glyph IDs key.
     private readonly ConcurrentDictionary<(ushort Id, TextAttributes Attributes, bool IsVerticalLayout), GlyphMetrics[]>? paintGlyphCache;
     private readonly ConcurrentDictionary<ushort, GlyphMetrics?>? paintOutlineCache;
+    private ConcurrentDictionary<ushort, Bounds?>? colrPaintBounds;
     private readonly FontDescription description;
     private readonly HorizontalMetrics horizontalMetrics;
     private readonly VerticalMetrics verticalMetrics;
@@ -413,6 +414,47 @@ internal partial class StreamFontMetrics : FontMetrics
     /// <inheritdoc/>
     internal override float GetDeviceDelta(VariationIndex index)
         => index.IsNone ? 0 : this.layoutScalars.GetDelta(index.Outer, index.Inner);
+
+    /// <inheritdoc/>
+    internal override float[] GetLigatureCarets(ushort glyphId, bool vertical)
+    {
+        GlyphDefinitionTable? gdef = this.outlineType == OutlineType.TrueType
+            ? this.trueTypeFontTables!.Gdef
+            : this.compactFontTables!.Gdef;
+
+        if (gdef?.LigatureCaretList?.GetLigatureGlyph(glyphId) is not { } ligature)
+        {
+            return [];
+        }
+
+        float[] carets = new float[ligature.Carets.Length];
+        for (int i = 0; i < carets.Length; i++)
+        {
+            CaretValue caret = ligature.Carets[i];
+            carets[i] = caret.Format switch
+            {
+                1 => caret.Coordinate,
+                2 => this.GetContourPoint(glyphId, caret.PointIndex, vertical),
+                3 => caret.Coordinate + this.GetDeviceDelta(caret.Variation),
+                _ => 0,
+            };
+        }
+
+        return carets;
+    }
+
+    private float GetContourPoint(ushort glyphId, int pointIndex, bool vertical)
+    {
+        IReadOnlyList<GlyphMetrics> metrics = this.GetGlyphMetrics(default, glyphId, TextAttributes.None, TextDecorations.None, LayoutMode.HorizontalTopBottom, ColorFontSupport.None);
+        if (metrics.Count == 0 || metrics[0] is not TrueTypeGlyphMetrics glyph || !glyph.TryGetPoint(pointIndex, out Vector2 point))
+        {
+            return 0;
+        }
+
+        // HarfBuzz gives the point relative to the origin of the glyph in the direction of the text (get_glyph_contour_point_for_origin).
+        // A horizontal origin is at 0, and a vertical one is the 'VORG' or 'vmtx' origin that vertical layout uses.
+        return vertical ? point.Y - glyph.VerticalOrigin.Y : point.X;
+    }
 
     /// <inheritdoc/>
     internal override ArabicFallbackPlan GetArabicFallbackPlan()
@@ -872,6 +914,55 @@ internal partial class StreamFontMetrics : FontMetrics
         return this.glyphCache.GetOrAdd(key, [this.CreateGlyphMetrics(codePoint, glyphId, glyphType, textAttributes, textDecorations, key.IsVerticalLayout)]);
     }
 
+    /// <inheritdoc/>
+    internal override bool TryGetColrPaintBounds(ushort glyphId, out Bounds bounds)
+    {
+        bounds = default;
+        ColrTable? colr = this.FontTables.Colr;
+        if (colr is null)
+        {
+            return false;
+        }
+
+        ConcurrentDictionary<ushort, Bounds?> cache = this.colrPaintBounds ?? Interlocked.CompareExchange(ref this.colrPaintBounds, new(), null) ?? this.colrPaintBounds;
+        if (!cache.TryGetValue(glyphId, out Bounds? known))
+        {
+            known = cache.GetOrAdd(glyphId, this.ComputeColrPaintBounds(colr, glyphId));
+        }
+
+        bounds = known.GetValueOrDefault();
+        return known.HasValue;
+    }
+
+    // The clip box is the bounds. Without one, a pass over the paint graph measures what it draws, and a graph that draws
+    // nothing has no bounds, as HarfBuzz gives it a box of no area.
+    private Bounds? ComputeColrPaintBounds(ColrTable colr, ushort glyphId)
+    {
+        // The traversal draws nothing for a glyph that the font does not have, so it has no bounds.
+        if (glyphId >= this.FontTables.Maxp.GlyphCount || !colr.TryGetBasePaint(glyphId, out _))
+        {
+            return null;
+        }
+
+        if (colr.TryGetClipBox(glyphId, out ColrClipBox box))
+        {
+            return new Bounds(box.XMin, box.YMin, box.XMax, box.YMax);
+        }
+
+        Bounds baseBounds = this.GetOutlineBounds(glyphId);
+        ColrBoundsPainter painter = new(this.GetOutlineBounds, baseBounds);
+        ColrPaintTraversal.Paint(colr, glyphId, this.FontTables.Maxp.GlyphCount, painter);
+        return painter.TryGetBounds(out Bounds measured) ? measured : null;
+    }
+
+    // The box of the outline of a glyph at the default instance, or Bounds.Empty when it has no outline. The clip boxes of
+    // COLR are not varied either, so a variable font gets the boxes of its default instance together, and the deltas are
+    // applied to both by issue #295 (part D).
+    private Bounds GetOutlineBounds(ushort glyphId)
+        => this.trueTypeFontTables is TrueTypeFontTables tables
+            ? tables.Glyf.GetOutlineBounds(glyphId)
+            : glyphId < this.compactFontTables!.Cff.GlyphCount ? this.compactFontTables.Cff.GetGlyph(glyphId).GetBounds() : Bounds.Empty;
+
     private bool TryGetColoredMetrics(
         CodePoint codePoint,
         (ushort Id, TextAttributes Attributes, bool IsVerticalLayout) key,
@@ -984,9 +1075,6 @@ internal partial class StreamFontMetrics : FontMetrics
 
         return outline;
     }
-
-    // The bounds of a glyph that a COLR version 1 paint graph draws. They are those of the outline of the base glyph.
-    private static Bounds GetColrPaintBounds(Bounds outlineBounds) => outlineBounds;
 
     private GlyphMetrics CreateGlyphMetrics(
         CodePoint codePoint,
