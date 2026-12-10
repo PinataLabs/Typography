@@ -46,6 +46,8 @@ options.WrappingLength = 200;
 int wrapped = TextMeasurer.CountLines(longText, options);
 ```
 
+A blank line counts. `"a\n\nb"` has 3 lines, and so does its `GetLineMetrics` result.
+
 ## Get the metrics of each line
 
 `GetLineMetrics` gives one `LineMetrics` for each line, in the order of the text. Each entry has the
@@ -134,3 +136,23 @@ making a new string:
 ReadOnlySpan<char> word = buffer.AsSpan(start, length);
 FontRectangle wordSize = TextMeasurer.MeasureSize(word, options);
 ```
+
+## Lay out once, read many times
+
+Each static method lays the text out again. To read several measurements, or to measure and then render,
+lay the text out once with `TextMeasurer.Layout`. The `LaidOutText` that it returns gives the same
+measurements as properties (`Advance`, `Size`, `Bounds`, `Lines`, `CharacterAdvances`, `CharacterSizes` and
+`CharacterBounds`) and works each one out when you first read it:
+
+```csharp
+LaidOutText laidOut = TextMeasurer.Layout(text, options);
+
+FontRectangle size = laidOut.Size;
+ReadOnlySpan<LineMetrics> lines = laidOut.Lines;
+
+// Draws the same layout, without laying the text out again.
+TextRenderer.RenderTextTo(renderer, laidOut);
+```
+
+A `LaidOutText` does not change when you change `options` or its `TextRun` objects afterward, and many threads
+can read it at once. It keeps the fonts of the text loaded.

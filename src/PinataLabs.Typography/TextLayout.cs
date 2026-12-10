@@ -37,72 +37,6 @@ internal static class TextLayout
         return LayoutText(textBox, options, origin, null);
     }
 
-    /// <summary>
-    /// Lays out the text and gives the place in the text and the line box of each line, in the order of the text.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="options">The text options.</param>
-    /// <returns>The metrics of each line, in pixels, offset by <see cref="TextOptions.Origin"/>.</returns>
-    public static LineMetrics[] GenerateLineMetrics(ReadOnlySpan<char> text, TextOptions options)
-    {
-        if (text.IsEmpty)
-        {
-            return [];
-        }
-
-        // The UTF-16 index of the start of each grapheme, and the length of the text after the last one.
-        List<int> graphemeStarts = [];
-        var graphemes = new SpanGraphemeEnumerator(text);
-        int charIndex = 0;
-        while (graphemes.MoveNext())
-        {
-            graphemeStarts.Add(charIndex);
-            charIndex += graphemes.Current.Length;
-        }
-
-        graphemeStarts.Add(text.Length);
-        int graphemeCount = graphemeStarts.Count - 1;
-
-        // Layout holds positions in inches, so it runs at the zero origin and the origin is added in pixels, as
-        // TextMeasurer measures glyph bounds.
-        TextBox textBox = ProcessText(text, options);
-        IReadOnlyList<TextLine> lines = textBox.TextLines;
-        if (lines.Count == 0)
-        {
-            // Text that no line lays out, such as a lone variation selector, has no glyph to give a line its size. The
-            // lines still cover the text, so one empty line holds all of it, where the text starts.
-            return [new LineMetrics(0, text.Length, 0, graphemeCount, 0, 0, 0, options.Origin, 0)];
-        }
-
-        LineBox[] boxes = new LineBox[lines.Count];
-        LayoutText(textBox, options, Vector2.Zero, boxes);
-
-        // A line breaks only between graphemes and the lines are in the order of the text, so each line runs from its
-        // first grapheme to the first grapheme of the next line. The first line starts at the start of the text and
-        // the last ends at its end, so the characters that no line lays out, such as the whitespace at a wrap or a line
-        // feed, are in the line that they end.
-        float dpi = options.Dpi;
-        LineMetrics[] metrics = new LineMetrics[lines.Count];
-        for (int i = 0; i < lines.Count; i++)
-        {
-            int start = i == 0 ? 0 : lines[i].FirstGraphemeIndex;
-            int end = i == lines.Count - 1 ? graphemeCount : lines[i + 1].FirstGraphemeIndex;
-            LineBox box = boxes[i];
-            metrics[i] = new LineMetrics(
-                graphemeStarts[start],
-                graphemeStarts[end] - graphemeStarts[start],
-                start,
-                end - start,
-                box.Ascender * dpi,
-                (box.LineHeight - box.Ascender) * dpi,
-                box.LineHeight * dpi,
-                (box.Start * dpi) + options.Origin,
-                box.Extent * dpi);
-        }
-
-        return metrics;
-    }
-
     public static IReadOnlyList<TextRun> BuildTextRuns(ReadOnlySpan<char> text, TextOptions options)
     {
         if (options.TextRuns is null || options.TextRuns.Count == 0)
@@ -180,7 +114,13 @@ internal static class TextLayout
         return copies;
     }
 
-    private static TextBox ProcessText(ReadOnlySpan<char> text, TextOptions options)
+    /// <summary>
+    /// Shapes the text and breaks it into lines, which <see cref="LayoutText"/> positions at an origin.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The text options.</param>
+    /// <returns>The lines of the text.</returns>
+    public static TextBox ProcessText(ReadOnlySpan<char> text, TextOptions options)
     {
         // Gather the font and fallbacks.
         Font[] fallbackFonts = (options.FallbackFontFamilies?.Count > 0)
@@ -310,7 +250,7 @@ internal static class TextLayout
     /// <param name="origin">The origin of the layout, in pixels.</param>
     /// <param name="lineBoxes">When not <see langword="null"/>, receives the box of each line, at the index of the line.</param>
     /// <returns>The glyphs.</returns>
-    private static IReadOnlyList<GlyphLayout> LayoutText(TextBox textBox, TextOptions options, Vector2 origin, LineBox[]? lineBoxes)
+    public static IReadOnlyList<GlyphLayout> LayoutText(TextBox textBox, TextOptions options, Vector2 origin, LineBox[]? lineBoxes)
     {
         LayoutMode layoutMode = options.LayoutMode;
         List<GlyphLayout> glyphs = [];
@@ -1330,7 +1270,7 @@ internal static class TextLayout
     /// <param name="Extent">The length of the box along the line.</param>
     /// <param name="Ascender">The distance from the top of the box to the baseline, across the line.</param>
     /// <param name="LineHeight">The size of the box across the line, with the line spacing applied.</param>
-    private readonly record struct LineBox(Vector2 Start, float Extent, float Ascender, float LineHeight);
+    internal readonly record struct LineBox(Vector2 Start, float Extent, float Ascender, float LineHeight);
 
     /// <summary>
     /// The bidi types and resolved levels of the codepoints of the text, and its paragraphs. Rule L1 applies to each line,

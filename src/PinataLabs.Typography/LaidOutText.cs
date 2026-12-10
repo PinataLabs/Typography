@@ -3,6 +3,10 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Threading;
+using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography;
 
@@ -24,32 +28,62 @@ namespace PinataLabs.Typography;
 /// </remarks>
 public sealed class LaidOutText
 {
-    // The API surface only. The next commit adds the layout.
-    private LaidOutText()
+    private readonly string text;
+
+    private readonly TextOptions options;
+
+    // Null when the text is empty, which has no line.
+    private readonly TextLayout.TextBox? textBox;
+
+    // Each cache below is filled on first use. Two threads that race on the first read both compute the same value and
+    // one assignment wins, so no lock is needed.
+    private Placement? placement;
+    private Cell<FontRectangle>? advance;
+    private Cell<FontRectangle>? size;
+    private Cell<FontRectangle>? bounds;
+    private LineMetrics[]? lines;
+    private CharacterMeasure? characterAdvances;
+    private CharacterMeasure? characterSizes;
+    private CharacterMeasure? characterBounds;
+    private IReadOnlyList<GlyphLayout>? glyphsAtOrigin;
+
+    internal LaidOutText(string text, TextOptions options)
     {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(options);
+
+        this.text = text;
+        this.options = new TextOptions(options);
+        this.textBox = text.Length == 0 ? null : TextLayout.ProcessText(text, this.options);
+
+        // The text runs have been copied and used. Nothing reads them again, so the copy drops the caller's objects.
+        this.options.TextRuns = [];
     }
 
     /// <summary>
     /// Gets the length in UTF-16 code units of the text that was laid out.
     /// </summary>
-    public int TextLength => throw new NotImplementedException();
+    public int TextLength => this.text.Length;
 
     /// <summary>
     /// Gets the advance (line-height and horizontal/vertical advance) of the text in pixel units, as
     /// <see cref="TextMeasurer.MeasureAdvance(string, TextOptions)"/> gives it.
     /// </summary>
-    public FontRectangle Advance => throw new NotImplementedException();
+    public FontRectangle Advance
+        => this.Cache(ref this.advance, static self => new Cell<FontRectangle>(TextMeasurer.GetAdvance(self.GetPlacement().Glyphs, self.options.Dpi))).Value;
 
     /// <summary>
     /// Gets the minimum size required, in pixel units, to render the text, as
     /// <see cref="TextMeasurer.MeasureSize(string, TextOptions)"/> gives it.
     /// </summary>
-    public FontRectangle Size => throw new NotImplementedException();
+    public FontRectangle Size
+        => this.Cache(ref this.size, static self => new Cell<FontRectangle>(TextMeasurer.GetSize(self.GetPlacement().Glyphs, self.options.Dpi))).Value;
 
     /// <summary>
     /// Gets the text bounds in sub-pixel units, as <see cref="TextMeasurer.MeasureBounds(string, TextOptions)"/> gives them.
     /// </summary>
-    public FontRectangle Bounds => throw new NotImplementedException();
+    public FontRectangle Bounds
+        => this.Cache(ref this.bounds, static self => new Cell<FontRectangle>(self.GetBounds())).Value;
 
     /// <summary>
     /// Gets the place in the text and the position in the layout of each line of the text, in the order of the text, as
@@ -57,23 +91,190 @@ public sealed class LaidOutText
     /// variation selector, gives one line of its whole range, at <see cref="TextOptions.Origin"/> and with no size. An empty
     /// text gives no line.
     /// </summary>
-    public ReadOnlySpan<LineMetrics> Lines => throw new NotImplementedException();
+    public ReadOnlySpan<LineMetrics> Lines => this.GetLines();
 
     /// <summary>
     /// Gets the advance (line-height and horizontal/vertical advance) of each glyph of the text in pixel units, as
     /// <see cref="TextMeasurer.TryMeasureCharacterAdvances(string, TextOptions, out ReadOnlySpan{GlyphBounds})"/> gives it.
     /// </summary>
-    public ReadOnlySpan<GlyphBounds> CharacterAdvances => throw new NotImplementedException();
+    public ReadOnlySpan<GlyphBounds> CharacterAdvances => this.GetCharacterAdvances().Items;
 
     /// <summary>
     /// Gets the minimum size required, in pixel units, to render each glyph of the text, as
     /// <see cref="TextMeasurer.TryMeasureCharacterSizes(string, TextOptions, out ReadOnlySpan{GlyphBounds})"/> gives it.
     /// </summary>
-    public ReadOnlySpan<GlyphBounds> CharacterSizes => throw new NotImplementedException();
+    public ReadOnlySpan<GlyphBounds> CharacterSizes => this.GetCharacterSizes().Items;
 
     /// <summary>
     /// Gets the bounds of each glyph of the text in sub-pixel units, as
     /// <see cref="TextMeasurer.TryMeasureCharacterBounds(string, TextOptions, out ReadOnlySpan{GlyphBounds})"/> gives it.
     /// </summary>
-    public ReadOnlySpan<GlyphBounds> CharacterBounds => throw new NotImplementedException();
+    public ReadOnlySpan<GlyphBounds> CharacterBounds => this.GetCharacterBounds().Items;
+
+    /// <summary>
+    /// Gets the options that the text was laid out with, which a renderer reads.
+    /// </summary>
+    internal TextOptions Options => this.options;
+
+    internal bool TryGetCharacterAdvances(out ReadOnlySpan<GlyphBounds> characterAdvances)
+    {
+        CharacterMeasure measure = this.GetCharacterAdvances();
+        characterAdvances = measure.Items;
+        return measure.HasSize;
+    }
+
+    internal bool TryGetCharacterSizes(out ReadOnlySpan<GlyphBounds> characterSizes)
+    {
+        CharacterMeasure measure = this.GetCharacterSizes();
+        characterSizes = measure.Items;
+        return measure.HasSize;
+    }
+
+    internal bool TryGetCharacterBounds(out ReadOnlySpan<GlyphBounds> characterBounds)
+    {
+        CharacterMeasure measure = this.GetCharacterBounds();
+        characterBounds = measure.Items;
+        return measure.HasSize;
+    }
+
+    /// <summary>
+    /// Gets the glyphs where they are drawn, at <see cref="TextOptions.Origin"/>.
+    /// </summary>
+    /// <returns>The glyphs.</returns>
+    internal IReadOnlyList<GlyphLayout> GetGlyphsAtOrigin()
+    {
+        if (this.options.Origin == Vector2.Zero)
+        {
+            return this.GetPlacement().Glyphs;
+        }
+
+        // The position of a glyph is in inches, whose float precision falls as the origin grows, so the glyphs that are
+        // drawn at the origin are placed again from the shaped lines, as the measures are at the zero origin.
+        return this.Cache(ref this.glyphsAtOrigin, static self => self.textBox is null ? Array.Empty<GlyphLayout>() : TextLayout.LayoutText(self.textBox, self.options, self.options.Origin, null));
+    }
+
+    private T Cache<T>(ref T? field, Func<LaidOutText, T> create)
+        where T : class
+        => Volatile.Read(ref field) ?? Interlocked.CompareExchange(ref field, create(this), null) ?? field!;
+
+    private FontRectangle GetBounds()
+    {
+        IReadOnlyList<GlyphLayout> glyphLayouts = this.GetPlacement().Glyphs;
+        return glyphLayouts.Count == 0 ? FontRectangle.Empty : TextMeasurer.GetBounds(glyphLayouts, this.options.Dpi).Offset(this.options.Origin);
+    }
+
+    // Layout holds positions in inches, whose float precision falls as the origin grows, so a measure taken at the
+    // caller's origin would depend on where the text is drawn. The measures lay the shaped lines out at the zero origin, and
+    // absolute bounds are moved to the origin afterward.
+    private Placement GetPlacement()
+        => this.Cache(ref this.placement, static self =>
+        {
+            if (self.textBox is null || self.textBox.TextLines.Count == 0)
+            {
+                return new Placement([], []);
+            }
+
+            TextLayout.LineBox[] boxes = new TextLayout.LineBox[self.textBox.TextLines.Count];
+            IReadOnlyList<GlyphLayout> glyphs = TextLayout.LayoutText(self.textBox, self.options, Vector2.Zero, boxes);
+            return new Placement(glyphs, boxes);
+        });
+
+    private LineMetrics[] GetLines()
+        => this.Cache(ref this.lines, static self => self.CreateLines());
+
+    private LineMetrics[] CreateLines()
+    {
+        if (this.textBox is null)
+        {
+            return [];
+        }
+
+        // The UTF-16 index of the start of each grapheme, and the length of the text after the last one.
+        List<int> graphemeStarts = [];
+        var graphemes = new SpanGraphemeEnumerator(this.text);
+        int charIndex = 0;
+        while (graphemes.MoveNext())
+        {
+            graphemeStarts.Add(charIndex);
+            charIndex += graphemes.Current.Length;
+        }
+
+        graphemeStarts.Add(this.text.Length);
+        int graphemeCount = graphemeStarts.Count - 1;
+
+        IReadOnlyList<TextLayout.TextLine> textLines = this.textBox.TextLines;
+        if (textLines.Count == 0)
+        {
+            // Text that no line lays out, such as a lone variation selector, has no glyph to give a line its size. The
+            // lines still cover the text, so one empty line holds all of it, where the text starts.
+            return [new LineMetrics(0, this.text.Length, 0, graphemeCount, 0, 0, 0, this.options.Origin, 0)];
+        }
+
+        // A line breaks only between graphemes and the lines are in the order of the text, so each line runs from its
+        // first grapheme to the first grapheme of the next line. The first line starts at the start of the text and
+        // the last ends at its end, so the characters that no line lays out, such as the whitespace at a wrap or a line
+        // feed, are in the line that they end. The boxes are at the zero origin, and the origin is added in pixels, as
+        // the glyph bounds are.
+        TextLayout.LineBox[] boxes = this.GetPlacement().Boxes;
+        float dpi = this.options.Dpi;
+        LineMetrics[] metrics = new LineMetrics[textLines.Count];
+        for (int i = 0; i < textLines.Count; i++)
+        {
+            int start = i == 0 ? 0 : textLines[i].FirstGraphemeIndex;
+            int end = i == textLines.Count - 1 ? graphemeCount : textLines[i + 1].FirstGraphemeIndex;
+            TextLayout.LineBox box = boxes[i];
+            metrics[i] = new LineMetrics(
+                graphemeStarts[start],
+                graphemeStarts[end] - graphemeStarts[start],
+                start,
+                end - start,
+                box.Ascender * dpi,
+                (box.LineHeight - box.Ascender) * dpi,
+                box.LineHeight * dpi,
+                (box.Start * dpi) + this.options.Origin,
+                box.Extent * dpi);
+        }
+
+        return metrics;
+    }
+
+    private CharacterMeasure GetCharacterAdvances()
+        => this.Cache(ref this.characterAdvances, static self => CreateMeasure(TextMeasurer.TryGetCharacterAdvances(self.GetPlacement().Glyphs, self.options.Dpi, out GlyphBounds[] items), items));
+
+    private CharacterMeasure GetCharacterSizes()
+        => this.Cache(ref this.characterSizes, static self => CreateMeasure(TextMeasurer.TryGetCharacterSizes(self.GetPlacement().Glyphs, self.options.Dpi, out GlyphBounds[] items), items));
+
+    private CharacterMeasure GetCharacterBounds()
+        => this.Cache(ref this.characterBounds, static self => CreateMeasure(TextMeasurer.TryGetCharacterBounds(self.GetPlacement().Glyphs, self.options.Dpi, self.options.Origin, out GlyphBounds[] items), items));
+
+    private static CharacterMeasure CreateMeasure(bool hasSize, GlyphBounds[] items)
+        => new(items, hasSize);
+
+    /// <summary>
+    /// The glyphs of the shaped lines at the zero origin, and the box of each line.
+    /// </summary>
+    private sealed class Placement(IReadOnlyList<GlyphLayout> glyphs, TextLayout.LineBox[] boxes)
+    {
+        public IReadOnlyList<GlyphLayout> Glyphs { get; } = glyphs;
+
+        public TextLayout.LineBox[] Boxes { get; } = boxes;
+    }
+
+    /// <summary>
+    /// A measure of each glyph, and whether any of them has a size.
+    /// </summary>
+    private sealed class CharacterMeasure(GlyphBounds[] items, bool hasSize)
+    {
+        public GlyphBounds[] Items { get; } = items;
+
+        public bool HasSize { get; } = hasSize;
+    }
+
+    /// <summary>
+    /// A cached value type, held by reference so that a thread reads it whole.
+    /// </summary>
+    private sealed class Cell<T>(T value)
+    {
+        public T Value { get; } = value;
+    }
 }

@@ -105,6 +105,11 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- **`TextMeasurer.CountLines` counts blank lines.** It returns the number of lines of the layout, so it equals
+  `GetLineMetrics(text, options).Length`. Before, it counted only the lines that hold a glyph, so `"a\n\nb"` gave 2 where
+  the layout has 3 lines, and a text of only line breaks, such as `"\n\n"`, gave 0 where the layout has 2. A text whose
+  characters lay out as nothing, such as a lone variation selector, now has 1 line, as `GetLineMetrics` gives it, and
+  an empty text still has none (#287, #297).
 - **A line that breaks after a soft hyphen (U+00AD) now ends with a hyphen.** Before, the soft hyphen was never drawn,
   as `faq.md` said. The hyphen is shaped with the script, direction, features and language of its word, so a
   right-to-left word takes it at its left end, and vertical text takes the vertical glyph. It counts toward the length

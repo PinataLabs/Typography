@@ -39,6 +39,22 @@ public class TextRenderer
         => new TextRenderer(renderer).RenderText(text, options);
 
     /// <summary>
+    /// Renders the text to the default renderer.
+    /// </summary>
+    /// <param name="text">The text to render.</param>
+    /// <param name="options">The text options.</param>
+    public void RenderText(string text, TextOptions options)
+        => this.RenderText(text.AsSpan(), options);
+
+    /// <summary>
+    /// Renders the text to the default renderer.
+    /// </summary>
+    /// <param name="text">The text to render.</param>
+    /// <param name="options">The style.</param>
+    public void RenderText(ReadOnlySpan<char> text, TextOptions options)
+        => this.RenderText(TextMeasurer.Layout(text, options));
+
+    /// <summary>
     /// Renders the laid-out text to the <paramref name="renderer"/>, without laying it out again. The text is drawn with
     /// the options that it was laid out with: its origin, DPI, hinting mode and color font support.
     /// </summary>
@@ -54,24 +70,11 @@ public class TextRenderer
     /// </summary>
     /// <param name="text">The laid-out text to render.</param>
     public void RenderText(LaidOutText text)
-        => throw new NotImplementedException();
-
-    /// <summary>
-    /// Renders the text to the default renderer.
-    /// </summary>
-    /// <param name="text">The text to render.</param>
-    /// <param name="options">The text options.</param>
-    public void RenderText(string text, TextOptions options)
-        => this.RenderText(text.AsSpan(), options);
-
-    /// <summary>
-    /// Renders the text to the default renderer.
-    /// </summary>
-    /// <param name="text">The text to render.</param>
-    /// <param name="options">The style.</param>
-    public void RenderText(ReadOnlySpan<char> text, TextOptions options)
     {
-        IReadOnlyList<GlyphLayout> glyphsToRender = TextLayout.GenerateLayout(text, options);
+        ArgumentNullException.ThrowIfNull(text);
+
+        IReadOnlyList<GlyphLayout> glyphsToRender = text.GetGlyphsAtOrigin();
+        TextOptions options = text.Options;
         FontRectangle rect = TextMeasurer.GetBounds(glyphsToRender, options.Dpi);
 
         this.renderer.BeginText(in rect);
