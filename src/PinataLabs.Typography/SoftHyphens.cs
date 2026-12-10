@@ -127,16 +127,17 @@ internal sealed class SoftHyphens
     }
 
     /// <summary>
-    /// Ends each line that breaks after a soft hyphen with a hyphen. The last line breaks nowhere, so it takes none.
+    /// Ends each line that wraps after a soft hyphen with a hyphen, at the break that the line breaker fitted it at. A
+    /// line that a mandatory break or the end of the text ends takes none.
     /// </summary>
     /// <param name="lines">The lines, each in logical order.</param>
     public void AddHyphens(List<TextLine> lines)
     {
-        for (int i = 0; i < lines.Count - 1; i++)
+        foreach (TextLine line in lines)
         {
-            if (this.TryGetHyphen(lines[i], lines[i + 1][0].Offset, out TextLine.GlyphLayoutData[]? hyphen))
+            if (line.BreakPosition is int position && this.TryGetHyphen(line, position, out TextLine.GlyphLayoutData[]? hyphen))
             {
-                lines[i].EndWithHyphen(hyphen);
+                line.EndWithHyphen(hyphen);
             }
         }
     }

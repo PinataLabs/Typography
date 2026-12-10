@@ -1066,7 +1066,7 @@ internal static class TextLayout
                         }
                         else if (breakAll)
                         {
-                            EndLine(SplitBeforeUnfittingHyphen(textLine, codePointIndex, softHyphens, wrappingLength, keepAll));
+                            EndLine(SplitBeforeUnfittingHyphen(textLine, codePointIndex, softHyphens, wrappingLength, keepAll), codePointIndex);
                         }
                         else if (currentLineBreak.PositionMeasure == codePointIndex)
                         {
@@ -1076,9 +1076,7 @@ internal static class TextLayout
                                 TextLine split = SplitAtFittingBreak(lastLineBreakIndex);
                                 if (split != textLine)
                                 {
-                                    textLines.Add(textLine);
-                                    textLine = split;
-                                    lineAdvance = split.ScaledLineAdvance;
+                                    EndLine(split, codePointIndex);
                                 }
                             }
                             else
@@ -1087,9 +1085,12 @@ internal static class TextLayout
                                 // not fit with the hyphen of this one. A line that breaks anywhere and fits at none gives
                                 // up the word before the hyphen.
                                 TextLine split = SplitAtFittingBreak(lineBreakIndex);
-                                EndLine(split == textLine && breakWord
-                                    ? SplitBeforeUnfittingHyphen(textLine, currentLineBreak.PositionWrap, softHyphens, wrappingLength, keepAll)
-                                    : split);
+                                if (split == textLine && breakWord)
+                                {
+                                    split = SplitBeforeUnfittingHyphen(textLine, currentLineBreak.PositionWrap, softHyphens, wrappingLength, keepAll);
+                                }
+
+                                EndLine(split, currentLineBreak.PositionWrap);
                             }
                         }
                         else if (currentLineBreak.PositionWrap <= codePointIndex)
@@ -1106,18 +1107,16 @@ internal static class TextLayout
                             TextLine split = SplitAtFittingBreak(lastLineBreakIndex);
                             if (split != textLine)
                             {
-                                textLines.Add(textLine);
-                                textLine = split;
-                                lineAdvance = split.ScaledLineAdvance;
+                                EndLine(split, codePointIndex);
                             }
                             else if (breakWord)
                             {
-                                EndLine(SplitBeforeUnfittingHyphen(textLine, codePointIndex, softHyphens, wrappingLength, keepAll));
+                                EndLine(SplitBeforeUnfittingHyphen(textLine, codePointIndex, softHyphens, wrappingLength, keepAll), codePointIndex);
                             }
                         }
                         else if (breakWord)
                         {
-                            EndLine(SplitBeforeUnfittingHyphen(textLine, codePointIndex, softHyphens, wrappingLength, keepAll));
+                            EndLine(SplitBeforeUnfittingHyphen(textLine, codePointIndex, softHyphens, wrappingLength, keepAll), codePointIndex);
                         }
                     }
                 }
@@ -1226,9 +1225,7 @@ internal static class TextLayout
                     TextLine split = SplitAtFittingBreak(wrap);
                     if (split != textLine)
                     {
-                        textLines.Add(textLine);
-                        textLine = split;
-                        lineAdvance = split.ScaledLineAdvance;
+                        EndLine(split, codePointIndex);
                     }
                 }
 
@@ -1261,9 +1258,10 @@ internal static class TextLayout
         return new TextBox(options, textLines);
 
         // Ends the line. The next line starts with the split, the glyphs that the line gave up, or is empty when the split
-        // is the line itself.
-        void EndLine(TextLine split)
+        // is the line itself. The line breaks before the first glyph of the split, or else before the position.
+        void EndLine(TextLine split, int position)
         {
+            textLine.BreakPosition = split == textLine ? position : split[0].Offset;
             textLines.Add(textLine);
             textLine = split == textLine ? new() : split;
             lineAdvance = textLine.ScaledLineAdvance;
@@ -1381,6 +1379,12 @@ internal static class TextLayout
         /// <see cref="TextAlignment.Start"/> aligns it to.
         /// </summary>
         public TextDirection Direction { get; set; }
+
+        /// <summary>
+        /// Gets or sets the code point index of the break that wraps the line, where the line breaker fits it. A line that
+        /// a mandatory break or the end of the text ends has none.
+        /// </summary>
+        public int? BreakPosition { get; set; }
 
         public float ScaledLineAdvance { get; private set; } = 0;
 
