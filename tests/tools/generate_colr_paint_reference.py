@@ -14,8 +14,10 @@ whose third point is not at right angles. It also has glyphs that name each othe
 with another through a PaintColrLayers that starts inside the LayerList, clip boxes of format 1 and 2, and a glyph that has
 both a version 0 and a version 1 record. The font has two palettes, the second of which inverts the colors of the first.
 Each glyph also records its `extents`, the box that HarfBuzz gives for it: the clip box,
-or the box of the paint graph for a glyph that has none, which the `noclip_` glyphs are for. The Var formats carry the variation index base 0xFFFFFFFF, which is no deltas, so
-the default instance paints as the static formats do.
+or the box of the paint graph for a glyph that has none, which the `noclip_` glyphs are for. The Var formats of the first glyphs carry the variation index base
+0xFFFFFFFF, which is no deltas. The glyphs after `hairline` have real index bases into a COLR ItemVariationStore (and a
+DeltaSetIndexMap that is not the identity), the font has the axes VARA and VARB, and the file records every glyph at the default instance
+and at the two INSTANCES, which `uharfbuzz` sets with `set_variations`.
 
 The reference is what `ColrPaintTraversal` is meant to emit (decision 1 of ADR 0002), not the raw calls of HarfBuzz.
 HarfBuzz hands a client push and pop calls for transforms, and the unnormalised color line and three points of a linear

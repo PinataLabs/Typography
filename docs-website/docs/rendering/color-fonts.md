@@ -314,9 +314,9 @@ the union of the outlines of each `PaintGlyph`, transformed and cut to the clips
 fill outside any `PaintGlyph` uses the box of the base glyph outline. A glyph whose paint graph
 gives no bounds uses the box of its base glyph outline.
 
-These computed bounds read the outlines of the `PaintGlyph` paints at the default instance. In a
-variable font instance, the drawing can exceed the bounds until the library applies the deltas
-([#295](https://github.com/PinataLabs/Typography/issues/295)). See
+In a variable font instance, the bounds are those of the instance. A variable clip box (format 2)
+takes its deltas, and the computed bounds read the varied outlines of the `PaintGlyph` paints and
+apply the varied transforms. The bounds, the clips and the fills of a glyph then agree. See
 [Variable fonts](#variable-fonts).
 
 `TextMeasurer.TryMeasureCharacterBounds` returns one entry for a painted glyph. A COLR version 0
@@ -349,10 +349,16 @@ Nothing throws while the library paints a glyph.
 
 ### Variable fonts
 
-In a variable font instance, the paints draw at the default instance. The library does not yet apply
-the deltas of the `Var` paint formats or of variable clip boxes
-([#295](https://github.com/PinataLabs/Typography/issues/295)). The outlines of the clips come from
-the instance.
+In a variable font instance, the library applies the deltas of the COLR `ItemVariationStore` at the
+normalized coordinates of the instance. This covers the 14 `Var` paint formats (including the
+`VarColorLine` stops of a gradient) and the clip boxes of format 2, so the renderer gets the varied
+colors, gradient geometry, transforms and clip boxes. The outlines of the clips come from the
+instance as well. A clip box with deltas grows to whole font units: its minimums round down and its
+maximums round up, as HarfBuzz gives it. The default instance has no deltas. The renderer never sees
+a variation index or a delta.
+
+A COLR table whose `ItemVariationStore` or `DeltaSetIndexMap` is missing or malformed has no deltas,
+so its paints draw as the font gives them for the default instance.
 
 ### Note for PDF writers
 

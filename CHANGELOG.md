@@ -151,8 +151,17 @@ Unicode conformance suites to that version.
   the outline gives the bounds when the font gives none (#293, #294). The fallback draws the version 0 layers only when
   `ColorFontSupport` has `MicrosoftColrFormat`. Glyph 0 stays a `Fallback` glyph, so font fallback still looks for a
   character that the font lacks. A paint graph with no root paint that the library can read draws as the fallback does.
-  The paints of a variable instance draw at the default instance until the deltas of the `Var` formats are applied
-  (#295); the clip outlines already come from the instance.
+  The paints and clip boxes of a variable instance take their deltas, as the next entry says.
+- **The paints and clip boxes of a COLR version 1 glyph in a variable font instance take the deltas of the instance.** The
+  14 `Var` paint formats (and the `VarColorLine` stops of their gradients) and the clip boxes of format 2 add the deltas of
+  the COLR `ItemVariationStore` at the normalized coordinates of the instance, through the `DeltaSetIndexMap` when the table
+  has one. A `varIndexBase` of 0xFFFFFFFF means no deltas, and the default instance has none. The renderer gets the varied
+  colors, gradient geometry, transforms and clip boxes, and the bounds that `TextMeasurer` and `BeginGlyph` give use the
+  instance too: the clip box with its deltas, and for a glyph without one the varied outlines of its `PaintGlyph` clips with
+  the varied transforms, so the fills, the clips and the bounds agree. A clip box with deltas grows to whole font units (the
+  minimums round down and the maximums up), as HarfBuzz 15.0.0 gives it. A store or map that is missing or malformed leaves a
+  table with no deltas. Before, these paints drew at the default instance, and the clip boxes were not varied. Output changes
+  only for a variable font with COLR version 1 deltas (#295).
 - **`GlyphRendererParameters.Equals` and `GetHashCode` include `ColorPaletteIndex`.** Two keys that differ only in the
   palette are now unequal, which is the key of a cache of painted glyphs (#293).
 - **`TextMeasurer.CountLines` counts blank lines.** It returns the number of lines of the layout, so it equals

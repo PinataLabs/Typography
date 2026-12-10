@@ -24,8 +24,9 @@ namespace PinataLabs.Typography;
 /// the outline of the base glyph otherwise.
 /// </para>
 /// <para>
-/// The paints of a variable font instance draw at the default instance: the library does not apply the deltas of the
-/// <c>Var</c> paint formats yet (issue #295), while the outlines of the clips come from the instance.
+/// In a variable font instance, the library applies the deltas of the <c>Var</c> paint formats and of the clip boxes of
+/// format 2 at the coordinates of the instance, so the colors, gradients, transforms, clip boxes and clip outlines that the
+/// renderer gets are those of the instance.
 /// </para>
 /// </remarks>
 public interface IPaintGlyphRenderer : IGlyphRenderer
