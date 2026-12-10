@@ -47,6 +47,7 @@ public sealed class LaidOutText
     private LineMetrics[]? lines;
     private int[]? graphemeStarts;
     private GraphemeEdges? graphemeEdges;
+    private Cell<CaretPosition>? caretOnLineAfterLineBreak;
     private CharacterMeasure? characterAdvances;
     private CharacterMeasure? characterSizes;
     private CharacterMeasure? characterBounds;
@@ -131,6 +132,53 @@ public sealed class LaidOutText
     /// Gets the options that the text was laid out with, which a renderer reads.
     /// </summary>
     internal TextOptions Options => this.options;
+
+    /// <summary>
+    /// Finds the grapheme nearest to a point and the side of it that the point is on, as DirectWrite's
+    /// <c>HitTestPoint</c> does. Pass <see cref="TextHit.StringIndex"/> and <see cref="TextHit.IsTrailing"/> to
+    /// <see cref="GetCaretPosition(int, bool)"/> to place a caret at the point. For a point inside the text, that caret is
+    /// within half a grapheme of the point along the line. The point is in pixels, in the space of
+    /// <see cref="GlyphBounds.Bounds"/>, so <see cref="TextOptions.Origin"/> is applied. It is on a row of text in a
+    /// horizontal layout and on a column of it in a vertical one.
+    /// <para>
+    /// The line is the one whose box holds the point across the line. A point above the first line or below the last picks
+    /// that line, and a point between two lines, where line spacing leaves a gap, picks the nearer one. Along the line the
+    /// grapheme is the one whose box holds the point. A point before the start of the line picks the first grapheme in
+    /// visual order, and a point past the end picks the last. A grapheme inside a ligature has the part of the ligature that
+    /// <see cref="GetCaretPosition(int, bool)"/> gives it, so a hit is on the component under the point. The point is
+    /// on the trailing half of the grapheme when it is past the middle of its box, in the direction that the grapheme reads.
+    /// <see cref="TextHit.IsInside"/> is <see langword="false"/> when the point had to be moved to a line or a grapheme.
+    /// </para>
+    /// <para>
+    /// A hard line break has no box. A point past the end of a line that ends in one hits the break, on its leading side, so
+    /// the caret goes before the break. That end is the one that the paragraph of the line reads to, which in a line of mixed
+    /// directions is not always where the break is on the screen. A point past the other end hits the grapheme there.
+    /// </para>
+    /// <para>
+    /// White space that a soft line break leaves at the end of a line keeps its advance, after the last grapheme in the
+    /// direction that the line reads, so a point over it hits the space. A coordinate that is infinite is as far past the
+    /// text as it can be, and one that is not a number picks the first line and the grapheme where the line starts to read.
+    /// </para>
+    /// <para>
+    /// The empty line after a hard line break at the end of the text is a line for this method, as it is for
+    /// <see cref="GetCaretPosition(int, bool)"/>. A point nearer to it than to the last line of <see cref="Lines"/>, which
+    /// is a point below that line, hits <see cref="TextLength"/> on a line whose index is the length of
+    /// <see cref="Lines"/>, with <see cref="TextHit.IsInside"/> <see langword="false"/> and <see cref="TextHit.IsTrailing"/>
+    /// <see langword="false"/>, which gives the caret on that line. Text with no characters has the hit at index 0.
+    /// </para>
+    /// </summary>
+    /// <param name="point">The point, in pixels.</param>
+    /// <returns>The hit.</returns>
+    public TextHit HitTest(Vector2 point)
+    {
+        if (this.textLength == 0)
+        {
+            return new TextHit(0, false, false, 0);
+        }
+
+        CaretPosition? lineAfterBreak = CodePoint.IsNewLine(new CodePoint(this.text![^1])) ? this.GetCaretOnLineAfterLineBreak() : null;
+        return TextHitTester.HitTest(point, this.GetLines(), this.GetGraphemeEdges(), this.GetGraphemeStarts(), this.text!, this.options.LayoutMode.IsHorizontal(), lineAfterBreak);
+    }
 
     /// <summary>
     /// Gets the rectangles that highlight a range of the text, as DirectWrite's <c>HitTestTextRange</c> gives them. A
@@ -318,6 +366,9 @@ public sealed class LaidOutText
     // left to right unless the options say otherwise. The line starts where the options align a line of that direction,
     // and the box that they align it in is found from the last line.
     private CaretPosition GetCaretOnLineAfterLineBreak()
+        => this.Cache(ref this.caretOnLineAfterLineBreak, static self => new Cell<CaretPosition>(self.CreateCaretOnLineAfterLineBreak())).Value;
+
+    private CaretPosition CreateCaretOnLineAfterLineBreak()
     {
         LineMetrics[] lines = this.GetLines();
         LineMetrics last = lines[^1];

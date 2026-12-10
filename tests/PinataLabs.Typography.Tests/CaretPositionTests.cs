@@ -605,6 +605,39 @@ public class CaretPositionTests
         await Assert.That(secondLine.Start.X).IsEqualTo(0F).Within(Tolerance);
     }
 
+    // White space that ends a soft-wrapped line keeps its advance after the letters, so the caret after it is past it and
+    // not on the last letter (ADR 0003, decision 6). The extent of the line does not count it.
+    [Test]
+    public async Task TheSpaceThatASoftBreakKeeps_HasItsAdvance()
+    {
+        LaidOutText text = TextMeasurer.Layout("abc abc", new TextOptions(WithCarets) { WrappingLength = 200 });
+        LaidOutText inLine = TextMeasurer.Layout("a b", new TextOptions(WithCarets));
+        float width = inLine.GetCaretPosition(1, trailing: true).Start.X - inLine.GetCaretPosition(1, trailing: false).Start.X;
+
+        CaretPosition before = text.GetCaretPosition(3, trailing: false);
+        CaretPosition after = text.GetCaretPosition(3, trailing: true);
+
+        await Assert.That(width).IsGreaterThan(1F);
+        await Assert.That(before.Start.X).IsEqualTo(180F).Within(Tolerance);
+        await Assert.That(after.Start.X).IsEqualTo(180F + width).Within(Tolerance);
+        await Assert.That(after.LineIndex).IsEqualTo(0);
+        await Assert.That(text.Lines[0].Extent).IsEqualTo(180F).Within(Tolerance);
+    }
+
+    [Test]
+    public async Task TheSpaceThatASoftBreakKeepsInARightToLeftLine_HasItsAdvanceBeyondTheLeftEnd()
+    {
+        LaidOutText text = TextMeasurer.Layout(Alef + Bet + " " + Gimel + Alef + " " + Bet + Gimel, new TextOptions(WithCarets) { WrappingLength = 200 });
+        float left = text.Lines[0].Start.X;
+
+        CaretPosition before = text.GetCaretPosition(2, trailing: false);
+        CaretPosition after = text.GetCaretPosition(2, trailing: true);
+
+        await Assert.That(before.Start.X).IsEqualTo(left).Within(Tolerance);
+        await Assert.That(after.Start.X).IsLessThan(left - 1F);
+        await Assert.That(after.IsRightToLeft).IsTrue();
+    }
+
     [Test]
     public async Task EmptyText_HasACaretOfNoLengthAtTheOrigin()
     {

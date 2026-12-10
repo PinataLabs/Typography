@@ -14,11 +14,13 @@ internal sealed class GraphemeEdges
 {
     private readonly Edge[] edges;
     private readonly Dictionary<int, (float Low, float High)> hyphens;
+    private readonly bool[] rightToLeftLines;
 
-    private GraphemeEdges(Edge[] edges, Dictionary<int, (float Low, float High)> hyphens)
+    private GraphemeEdges(Edge[] edges, Dictionary<int, (float Low, float High)> hyphens, bool[] rightToLeftLines)
     {
         this.edges = edges;
         this.hyphens = hyphens;
+        this.rightToLeftLines = rightToLeftLines;
     }
 
     /// <summary>
@@ -41,6 +43,14 @@ internal sealed class GraphemeEdges
         (low, high) = extent;
         return found;
     }
+
+    /// <summary>
+    /// Gets whether the paragraph of a line reads from its high end to its low end, which is the end that the line reads
+    /// to, wherever its runs of the other direction are.
+    /// </summary>
+    /// <param name="lineIndex">The index of the line.</param>
+    /// <returns>Whether the line is right to left.</returns>
+    public bool IsLineRightToLeft(int lineIndex) => this.rightToLeftLines[lineIndex];
 
     /// <summary>
     /// Finds the edges of each grapheme of the text.
@@ -108,7 +118,22 @@ internal sealed class GraphemeEdges
             lastGlyph[g] = i;
         }
 
+        // The advance in pixels of the whitespace that a soft break took from the end of a line, which the layout drops
+        // from the glyphs of the line. It is 0 for a grapheme that no break dropped.
+        float[] trimmed = new float[graphemeCount];
+        if (textBox is not null)
+        {
+            foreach (TextLayout.TextLine textLine in textBox.TextLines)
+            {
+                foreach ((int graphemeIndex, float advance) in textLine.TrimmedWhitespace)
+                {
+                    trimmed[graphemeIndex] += advance * dpi;
+                }
+            }
+        }
+
         Edge[] edges = new Edge[graphemeCount];
+        bool[] rightToLeftLines = new bool[lines.Length];
         List<int> members = [];
         for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
         {
@@ -116,6 +141,7 @@ internal sealed class GraphemeEdges
             bool lineIsRightToLeft = textBox is not null
                 && lineIndex < textBox.TextLines.Count
                 && textBox.TextLines[lineIndex].Direction == TextDirection.RightToLeft;
+            rightToLeftLines[lineIndex] = lineIsRightToLeft;
 
             // A grapheme that no glyph lays out is a line break, whitespace that the line keeps no glyph of, or a character
             // that the shaper drops. It takes no room, so both its edges are where the grapheme before it on the line ends,
@@ -125,6 +151,10 @@ internal sealed class GraphemeEdges
             float lastEnd = lineIsRightToLeft ? lineStart + line.Extent : lineStart;
             bool lastIsRightToLeft = lineIsRightToLeft;
             int anchor = -1;
+
+            // The whitespace that a break dropped follows the content of the line in the direction that the line reads, as
+            // rule L1 puts the whitespace at the end of a line, so it starts at the end of the content.
+            float whitespaceEnd = lineIsRightToLeft ? lineStart : lineStart + line.Extent;
 
             for (int g = line.GraphemeIndex; g < line.GraphemeIndex + line.GraphemeCount; g++)
             {
@@ -138,6 +168,15 @@ internal sealed class GraphemeEdges
                     Flush();
                     anchor = g;
                     members.Add(g);
+                }
+                else if (trimmed[g] > 0)
+                {
+                    Flush();
+                    float next = lineIsRightToLeft ? whitespaceEnd - trimmed[g] : whitespaceEnd + trimmed[g];
+                    edges[g] = new Edge(whitespaceEnd, next, lineIndex, lineIsRightToLeft);
+                    whitespaceEnd = next;
+                    lastEnd = next;
+                    lastIsRightToLeft = lineIsRightToLeft;
                 }
                 else
                 {
@@ -182,7 +221,7 @@ internal sealed class GraphemeEdges
             }
         }
 
-        return new GraphemeEdges(edges, hyphens);
+        return new GraphemeEdges(edges, hyphens, rightToLeftLines);
     }
 
     // The glyph of a hyphen that a break adds. The hyphen of a soft hyphen of the text is the same type of glyph, which the

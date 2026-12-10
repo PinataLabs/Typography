@@ -170,3 +170,16 @@ static PinataLabs.Typography.ColorStop.operator !=(PinataLabs.Typography.ColorSt
 static PinataLabs.Typography.ColorStop.operator ==(PinataLabs.Typography.ColorStop left, PinataLabs.Typography.ColorStop right) -> bool
 static PinataLabs.Typography.PaintColor.operator !=(PinataLabs.Typography.PaintColor left, PinataLabs.Typography.PaintColor right) -> bool
 static PinataLabs.Typography.PaintColor.operator ==(PinataLabs.Typography.PaintColor left, PinataLabs.Typography.PaintColor right) -> bool
+PinataLabs.Typography.LaidOutText.HitTest(System.Numerics.Vector2 point) -> PinataLabs.Typography.TextHit
+PinataLabs.Typography.TextHit
+PinataLabs.Typography.TextHit.Equals(PinataLabs.Typography.TextHit other) -> bool
+PinataLabs.Typography.TextHit.IsInside.get -> bool
+PinataLabs.Typography.TextHit.IsTrailing.get -> bool
+PinataLabs.Typography.TextHit.LineIndex.get -> int
+PinataLabs.Typography.TextHit.StringIndex.get -> int
+PinataLabs.Typography.TextHit.TextHit() -> void
+override PinataLabs.Typography.TextHit.Equals(object? obj) -> bool
+override PinataLabs.Typography.TextHit.GetHashCode() -> int
+override PinataLabs.Typography.TextHit.ToString() -> string!
+static PinataLabs.Typography.TextHit.operator !=(PinataLabs.Typography.TextHit left, PinataLabs.Typography.TextHit right) -> bool
+static PinataLabs.Typography.TextHit.operator ==(PinataLabs.Typography.TextHit left, PinataLabs.Typography.TextHit right) -> bool
