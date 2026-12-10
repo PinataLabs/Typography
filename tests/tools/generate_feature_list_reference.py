@@ -17,6 +17,12 @@ The script builds two fonts in tests/PinataLabs.Typography.Tests/Fonts:
   the table, `cv01` points at a table that is cut off by the end, and `ss02` has version 1. HarfBuzz sanitizes the
   tables and drops them, so the HarfBuzz cases of this font are those of FeatureList.ttf.
 
+* FeatureListEdges.ttf is a font whose FeatureParams a hostile or sloppy font could have, patched in the bytes. `cv01`
+  has 65535 parameter labels, most of them beyond the name table; `cv02` has labels from name ID 0; `cv03` and `ss04` have
+  name IDs below 256, which are not feature names; and `ss01` is listed twice, with a different name in the record of
+  the `latn` script and the record of the `cyrl` script. Its expectations are in FontMetricsFeatureTests, not in the
+  reference.
+
 The reference holds, for these fonts and the two fonts of the tests that have FeatureParams (SourceSansPro-Regular.otf
 has `ss01` to `ss07`, and SourceSans3VF-Upright.otf has `cv01` to `cv11`):
 
@@ -46,6 +52,7 @@ FONTS = common.FONTS
 REFERENCE = os.path.join(FONTS, "FeatureList.harfbuzz.json")
 FONT = "FeatureList.ttf"
 HOSTILE_FONT = "FeatureListHostile.ttf"
+EDGE_FONT = "FeatureListEdges.ttf"
 
 FEATURES = """
 languagesystem DFLT dflt;
@@ -174,6 +181,108 @@ def build():
         file.write(data)
 
 
+EDGE_FEATURES = """
+languagesystem DFLT dflt;
+languagesystem latn dflt;
+languagesystem cyrl dflt;
+
+feature ss01 {
+    featureNames {
+        name "Latin set";
+    };
+    script latn;
+    sub a by a.alt;
+} ss01;
+
+feature ss01 {
+    featureNames {
+        name "Cyrillic set";
+    };
+    script cyrl;
+    sub a by a.cv;
+} ss01;
+
+feature ss04 {
+    featureNames {
+        name "Fourth set";
+    };
+    sub a by a.alt;
+} ss04;
+
+feature cv01 {
+    cvParameters {
+        FeatUILabelNameID {
+            name "Round a";
+        };
+        ParamUILabelNameID {
+            name "Fill";
+        };
+        ParamUILabelNameID {
+            name "Stroke";
+        };
+        Character 0x61;
+    };
+    sub a by a.cv;
+} cv01;
+
+feature cv02 {
+    cvParameters {
+        FeatUILabelNameID {
+            name "Second variant";
+        };
+        ParamUILabelNameID {
+            name "Unused";
+        };
+        Character 0x61;
+    };
+    sub a by a.alt;
+} cv02;
+
+feature cv03 {
+    cvParameters {
+        FeatUILabelNameID {
+            name "Third variant";
+        };
+        Character 0x61;
+    };
+    sub a by a.cv;
+} cv03;
+"""
+
+
+def build_edges():
+    path = common.build_font(EDGE_FONT, [], EDGE_FEATURES, extra_glyphs=["a", "a.alt", "a.cv"])
+    font = TTFont(path)
+    # feaLib gives the two ss01 records the same names. The records are in the order of their lookups.
+    records = [r for r in font["GSUB"].table.FeatureList.FeatureRecord if r.FeatureTag == "ss01"]
+    assert len(records) == 2
+    font["name"].setName("First record", 300, 3, 1, 0x409)
+    font["name"].setName("Second record", 301, 3, 1, 0x409)
+    for record, name_id in zip(records, (300, 301)):
+        record.Feature.FeatureParams.UINameID = name_id
+    font.save(path)
+
+    with open(path, "rb") as file:
+        data = bytearray(file.read())
+    table_offset, _ = table_range(data, b"GSUB")
+    feature_list = table_offset + struct.unpack_from(">H", data, table_offset + 6)[0]
+    for i in range(struct.unpack_from(">H", data, feature_list)[0]):
+        tag, offset = struct.unpack_from(">4sH", data, feature_list + 2 + 6 * i)
+        feature = feature_list + offset
+        params = feature + struct.unpack_from(">H", data, feature)[0]
+        if tag == b"ss04":
+            struct.pack_into(">H", data, params + 2, 1)  # The family name.
+        elif tag == b"cv01":
+            struct.pack_into(">H", data, params + 8, 0xFFFF)  # labelCount, with most of the labels beyond the names.
+        elif tag == b"cv02":
+            struct.pack_into(">HH", data, params + 8, 3, 0)  # Three labels from name ID 0.
+        elif tag == b"cv03":
+            struct.pack_into(">HH", data, params + 4, 2, 3)  # A tooltip and a sample text that are not names.
+            struct.pack_into(">HH", data, params + 8, 1, 5)  # One label, with the name ID 5.
+    with open(path, "wb") as file:
+        file.write(data)
+
+
 def table_range(data, tag):
     tables = struct.unpack_from(">H", data, 4)[0]
     for i in range(tables):
@@ -278,6 +387,7 @@ def cases(path):
 
 def main():
     build()
+    build_edges()
     fonts = []
     for relative in REFERENCE_FONTS:
         path = os.path.join(FONTS, relative)

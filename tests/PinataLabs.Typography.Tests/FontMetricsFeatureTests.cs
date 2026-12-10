@@ -126,6 +126,62 @@ public class FontMetricsFeatureTests
         await Assert.That(liga.ToString()).IsEqualTo("liga");
     }
 
+    /// <summary>
+    /// A cvXX feature may claim 65,535 labels. The labels that the name table has no name for are empty, and the
+    /// list is quick for all 99 of them.
+    /// </summary>
+    [Test]
+    public async Task ManyLabelsBeyondTheNameTableAreEmpty()
+    {
+        OpenTypeFeature cv01 = Load("FeatureListEdges.ttf").GetFeatures().Single(f => f.Tag == Tag.Parse("cv01"));
+
+        await Assert.That(cv01.ParameterLabels.Count).IsGreaterThan(60000);
+        await Assert.That(cv01.ParameterLabels.Take(2)).IsEquivalentTo(["Fill", "Stroke"]);
+        await Assert.That(cv01.ParameterLabels[^1]).IsEmpty();
+        await Assert.That(cv01.ParameterLabels.Skip(100).All(l => l.Length == 0)).IsTrue();
+        await Assert.That(cv01.UiName).IsEqualTo("Round a");
+    }
+
+    [Test]
+    public async Task LabelsFromNameIdZeroAreNoLabels()
+    {
+        IReadOnlyList<OpenTypeFeature> features = Load("FeatureListEdges.ttf").GetFeatures();
+
+        OpenTypeFeature cv02 = features.Single(f => f.Tag == Tag.Parse("cv02"));
+
+        await Assert.That(cv02.ParameterLabels).IsEmpty();
+        await Assert.That(cv02.UiName).IsEqualTo("Second variant");
+    }
+
+    [Test]
+    public async Task NameIdsBelow256AreNoNames()
+    {
+        IReadOnlyList<OpenTypeFeature> features = Load("FeatureListEdges.ttf").GetFeatures();
+
+        OpenTypeFeature cv03 = features.Single(f => f.Tag == Tag.Parse("cv03"));
+        OpenTypeFeature ss04 = features.Single(f => f.Tag == Tag.Parse("ss04"));
+
+        await Assert.That((cv03.Tooltip, cv03.SampleText)).IsEqualTo(((string?)null, (string?)null));
+        await Assert.That(cv03.ParameterLabels).IsEmpty();
+        await Assert.That(cv03.UiName).IsEqualTo("Third variant");
+        await Assert.That(ss04.UiName).IsNull();
+    }
+
+    [Test]
+    public async Task ADuplicateTagTakesItsParamsFromTheFeatureOfTheLanguageSystem()
+    {
+        FontMetrics metrics = Load("FeatureListEdges.ttf");
+        Tag ss01 = Tag.Parse("ss01");
+
+        string? unscripted = metrics.GetFeatures().Single(f => f.Tag == ss01).UiName;
+        string? latin = metrics.GetFeatures(ScriptClass.Latin).Single(f => f.Tag == ss01).UiName;
+        string? cyrillic = metrics.GetFeatures(ScriptClass.Cyrillic).Single(f => f.Tag == ss01).UiName;
+
+        await Assert.That(unscripted).IsEqualTo("First record");
+        await Assert.That(new[] { latin!, cyrillic! }).IsEquivalentTo(["First record", "Second record"]);
+        await Assert.That(latin).IsNotEqualTo(cyrillic);
+    }
+
     private static FontMetrics Load(string fontName)
         => new FontCollection().Add(TestFonts.GetPath(fontName)).CreateFont(12).FontMetrics;
 

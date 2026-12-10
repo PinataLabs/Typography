@@ -164,6 +164,9 @@ internal sealed class FeatureParameters
 
     private const int StylisticSetSize = 4;
 
+    // The name IDs below it are those of the name table, such as the copyright and the family name.
+    private const ushort FirstFeatureNameId = 256;
+
     private FeatureParameters(ushort uiNameId, ushort tooltipNameId, ushort sampleTextNameId, ushort labelCount, ushort firstLabelNameId)
     {
         this.UiNameId = uiNameId;
@@ -224,8 +227,11 @@ internal sealed class FeatureParameters
         ushort labelCount = reader.ReadUInt16();
         ushort firstLabelNameId = reader.ReadUInt16();
 
-        // Name IDs are 16 bits, so the labels stop at the last ID.
-        labelCount = (ushort)Math.Min(labelCount, ushort.MaxValue - firstLabelNameId + 1);
+        // Name IDs below 256 are not feature names, and a first ID of 0 means that the feature has no labels. Name IDs are
+        // 16 bits, so the labels stop at the last ID.
+        labelCount = firstLabelNameId < FirstFeatureNameId
+            ? (ushort)0
+            : (ushort)Math.Min(labelCount, ushort.MaxValue - firstLabelNameId + 1);
         return new FeatureParameters(uiNameId, tooltipNameId, sampleTextNameId, labelCount, firstLabelNameId);
     }
 

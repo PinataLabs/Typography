@@ -306,11 +306,12 @@ public abstract class FontMetrics
 
     /// <summary>
     /// Lists the features of the font: the union of the features that its GSUB and GPOS tables list, one entry for
-    /// each tag, sorted by tag.
+    /// each tag, sorted by tag. When a table lists a tag more than once, the names come from the first feature of that tag
+    /// that has FeatureParams.
     /// </summary>
     /// <param name="culture">
-    /// The culture of the names of <c>ssXX</c> and <c>cvXX</c> features. A name that the font lacks in the culture is the
-    /// US English one, else the first one. <see langword="null"/> gives the names the same way as
+    /// The culture of the names of <c>ssXX</c> and <c>cvXX</c> features. The name is the record of the font
+    /// for the culture (its LCID), else the US English one, else the first Windows record, else the first record. <see langword="null"/> gives the names the same way as
     /// <see cref="CultureInfo.InvariantCulture"/>.
     /// </param>
     /// <returns>The features.</returns>
@@ -325,10 +326,12 @@ public abstract class FontMetrics
     public IReadOnlyList<OpenTypeFeature> GetFeatures() => this.GetFeatures(null);
 
     /// <summary>
-    /// Lists the features that apply to text of a script, and optionally a language. The script is chosen as the
-    /// shapers choose it: its OpenType script tags, then <c>DFLT</c>, <c>dflt</c> and <c>latn</c>. The result has the features of the
-    /// language system with the language tag, or those of the default language system when the font has no system for
-    /// the language. It leaves out the required feature of the system, which is always on, as HarfBuzz does. It is empty when the font has no script that applies.
+    /// Lists the optional features of the language system that the shapers choose for text of a script, and optionally
+    /// a language. The script is chosen as the shapers choose it: its OpenType script tags, then <c>DFLT</c>, <c>dflt</c>
+    /// and <c>latn</c>. The language system is the one with the language tag, or the default one when the font has no
+    /// system for the language. The required feature of the system is always on, so the result leaves it out, as
+    /// HarfBuzz does. The result is empty when the font has no script that applies. The names are those of the
+    /// features that the language system refers to.
     /// </summary>
     /// <param name="script">The script of the text.</param>
     /// <param name="language">The tag of the OpenType language system, such as <c>Tag.Parse("SRB ")</c>, or <see langword="null"/> for the default.</param>

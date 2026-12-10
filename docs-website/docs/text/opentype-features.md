@@ -121,11 +121,14 @@ Each `OpenTypeFeature` has these members:
 | `ParameterLabels` | The labels of the parameters of a `cvXX` feature. A label that the font lacks is an empty string. |
 
 The list has one entry for each tag, sorted by tag. Names come from the font's `name` table. A name
-that the font does not have in the culture is the US English one, else the first one. With no
+that the font does not have in the culture is the US English one, else the first Windows one, else
+the first one. With no
 culture, the names are as `CultureInfo.InvariantCulture` gives them. A name is `null` when the
-feature has no FeatureParams, or when the table is not valid.
+feature has no FeatureParams, or when the table is not valid. When a table lists a tag more than once,
+the names come from the first feature of that tag that has FeatureParams; with a script, from the
+features that its language system refers to.
 
-To list only the features that apply to text in a script and a language, pass them. The script is
+To list only the optional features that apply to text in a script and a language, pass them. The script is
 chosen as the shapers choose it: the font's script for the text, else its `DFLT`, `dflt` or `latn`
 script. A language is a language system tag. When the font has no system for the language, the list
 is that of the default one. The required feature of a language system is always on, so it is not

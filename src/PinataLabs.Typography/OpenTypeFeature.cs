@@ -84,7 +84,10 @@ public sealed class OpenTypeFeature
     /// <param name="metrics">The font.</param>
     /// <param name="script">The script whose features to list, or <see langword="null"/> to list all of them.</param>
     /// <param name="language">The tag of the language system in the script.</param>
-    /// <param name="culture">The culture of the names.</param>
+    /// <param name="culture">
+    /// The culture of the names: the record for its LCID, else US English, else the first Windows record, else the
+    /// first record.
+    /// </param>
     /// <returns>The features.</returns>
     internal static IReadOnlyList<OpenTypeFeature> List(FontMetrics metrics, ScriptClass? script, Tag? language, CultureInfo? culture)
     {
@@ -95,7 +98,7 @@ public sealed class OpenTypeFeature
             Collect(found, gpos.ScriptList, gpos.FeatureList, script, language, isGsub: false);
         }
 
-        culture ??= CultureInfo.InvariantCulture;
+        var names = new NameLookup(metrics.Description, culture ?? CultureInfo.InvariantCulture);
         var features = new List<OpenTypeFeature>(found.Count);
         foreach ((uint tag, Entry entry) in found)
         {
@@ -103,22 +106,22 @@ public sealed class OpenTypeFeature
             IReadOnlyList<string> labels = [];
             if (parameters is { LabelCount: > 0 })
             {
-                var names = new string[parameters.LabelCount];
-                for (int i = 0; i < names.Length; i++)
+                var texts = new string[parameters.LabelCount];
+                for (int i = 0; i < texts.Length; i++)
                 {
-                    names[i] = metrics.Description.GetNameById(culture, (KnownNameIds)(parameters.FirstLabelNameId + i));
+                    texts[i] = names.Get((ushort)(parameters.FirstLabelNameId + i)) ?? string.Empty;
                 }
 
-                labels = names;
+                labels = texts;
             }
 
             features.Add(new OpenTypeFeature(
                 tag,
                 entry.InGsub,
                 entry.InGpos,
-                parameters is null ? null : GetName(metrics, culture, parameters.UiNameId),
-                parameters is null ? null : GetName(metrics, culture, parameters.TooltipNameId),
-                parameters is null ? null : GetName(metrics, culture, parameters.SampleTextNameId),
+                parameters is null ? null : names.GetNonEmpty(parameters.UiNameId),
+                parameters is null ? null : names.GetNonEmpty(parameters.TooltipNameId),
+                parameters is null ? null : names.GetNonEmpty(parameters.SampleTextNameId),
                 labels));
         }
 
@@ -171,16 +174,43 @@ public sealed class OpenTypeFeature
         entry.Parameters ??= table.Parameters;
     }
 
-    // A name ID of 0 means that the table has no name. A name that the font lacks is the same as no name.
-    private static string? GetName(FontMetrics metrics, CultureInfo culture, ushort nameId)
+    // The names of one call, resolved once for each ID. A font can claim 65,535 labels for each of 99 features, so an ID
+    // that the name table has no record for is empty without a scan of the table.
+    private sealed class NameLookup
     {
-        if (nameId == 0)
+        private readonly FontDescription description;
+        private readonly CultureInfo culture;
+        private readonly HashSet<ushort> ids;
+        private readonly Dictionary<ushort, string> resolved = [];
+
+        public NameLookup(FontDescription description, CultureInfo culture)
         {
-            return null;
+            this.description = description;
+            this.culture = culture;
+            this.ids = description.GetNameIds();
         }
 
-        string name = metrics.Description.GetNameById(culture, (KnownNameIds)nameId);
-        return name.Length == 0 ? null : name;
+        // The name, or an empty string when the font has none. IDs below 256 are not feature names.
+        public string? Get(ushort nameId)
+        {
+            if (nameId < 256 || !this.ids.Contains(nameId))
+            {
+                return string.Empty;
+            }
+
+            if (!this.resolved.TryGetValue(nameId, out string? name))
+            {
+                this.resolved[nameId] = name = this.description.GetNameById(this.culture, (KnownNameIds)nameId);
+            }
+
+            return name;
+        }
+
+        public string? GetNonEmpty(ushort nameId)
+        {
+            string? name = this.Get(nameId);
+            return string.IsNullOrEmpty(name) ? null : name;
+        }
     }
 
     private sealed class Entry
