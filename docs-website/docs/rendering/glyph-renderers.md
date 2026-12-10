@@ -163,8 +163,9 @@ File.WriteAllText("hello.svg", renderer.ToSvg(size.Width + 20, size.Height + 20)
 | `FontMetrics` | The metrics that own the glyph. A glyph from a fallback font has the metrics of that font. The comparison is by reference, so two fonts with the same name from different files differ. |
 | `PointSize` | The font size in points. |
 | `Dpi` | The DPI of the layout. |
-| `GlyphType` | `Standard`, `Fallback` (no font had the character), `ColrLayer` (one layer of a color glyph) or `Hyphen` (a hyphen at a soft hyphen line break). |
+| `GlyphType` | `Standard`, `Fallback` (no font had the character), `ColrLayer` (one layer of a COLR version 0 color glyph), `Hyphen` (a hyphen at a soft hyphen line break) or `ColrPaint` (a COLR version 1 color glyph, which an `IPaintGlyphRenderer` paints). See [Color fonts](./color-fonts.md). |
 | `GlyphColor` | The color of a `ColrLayer` glyph. |
+| `ColorPaletteIndex` | The CPAL palette that colors a `ColrPaint` glyph. It is 0 for other glyphs. |
 | `LayoutMode` | `Horizontal`, `Vertical` or `VerticalRotated`. |
 | `TextRun` | The [`TextRun`](../text/rich-text.md) that the glyph is in. |
 
