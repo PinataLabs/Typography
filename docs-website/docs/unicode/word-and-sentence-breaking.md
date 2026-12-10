@@ -59,7 +59,7 @@ words skips the segments of kind `None`:
 | `Letter` | A word of letters, such as `can't` or `example.com`. |
 | `Number` | A number, such as `3,456.789`. |
 | `Kana` | A word of katakana. |
-| `Ideographic` | One Han character or hiragana. |
+| `Ideographic` | One Han character or hiragana, except the iteration marks U+3005 and U+303B, which are letters. |
 | `None` | Spaces, punctuation, symbols and line terminators. |
 
 ```csharp
@@ -80,9 +80,9 @@ static List<string> Words(string text)
 Words("Hello, world 42!"); // ["Hello", "world", "42"]
 ```
 
-A segment that joins characters of more than one kind, such as `mp3` or `3rd`, has the kind of its
-first character that has one. `mp3` is a `Letter` and `3rd` is a `Number`. The UAX #29 test files
-check only the boundaries, so this rule is the library's own.
+A segment that joins characters of more than one kind, such as `mp3` or `3rd`, has the highest
+kind in it, as ICU does: `Ideographic`, then `Kana`, then `Letter`, then `Number`. `mp3` and `3rd`
+are both `Letter`.
 
 To select only the words that you can hyphenate or look up in a dictionary, test for
 `WordBreakKind.Letter`.
@@ -92,7 +92,9 @@ To select only the words that you can hyphenate or look up in a dictionary, test
 The word boundaries of UAX #29 are a default. Four things to know:
 
 - **Chinese, Japanese and Thai have no spaces between words.** UAX #29 puts a boundary on each side
-  of every Han character and hiragana, and does not group them into words. Such a character comes
+  of every Han character and hiragana, and does not group them into words. The exception is the
+  iteration marks U+3005 and U+303B, which are letters under UAX #29 and join the letters beside
+  them. Such a character comes
   back as a segment of kind `Ideographic`. A katakana run, which the rules keep together, is one
   `Kana` segment. Splitting Han, hiragana and Thai into words takes a dictionary, which this package
   does not have.

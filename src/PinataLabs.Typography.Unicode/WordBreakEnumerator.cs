@@ -19,7 +19,8 @@ namespace PinataLabs.Typography.Unicode;
 /// </para>
 /// <para>
 /// A text in a script that is written without spaces, such as Thai, is not split into words: that takes a
-/// dictionary. Han characters and hiragana each come as a segment of their own.
+/// dictionary. Han characters and hiragana each come as a segment of their own, except the iteration marks
+/// U+3005 and U+303B, which UAX #29 treats as letters and joins to the letters beside them.
 /// </para>
 /// </remarks>
 public ref struct WordBreakEnumerator
@@ -93,9 +94,10 @@ public ref struct WordBreakEnumerator
                 break;
             }
 
-            if (this.Advance(current) && kind == WordBreakKind.None)
+            if (this.Advance(current))
             {
-                kind = GetKind(current, value);
+                // The kinds are ordered as the ICU rule status is, and the highest one in the segment wins.
+                kind = (WordBreakKind)Math.Max((int)kind, (int)GetKind(current, value));
             }
 
             this.position += count;
@@ -107,7 +109,8 @@ public ref struct WordBreakEnumerator
 
     private static WordBreakKind GetKind(WordBreakClass wordBreakClass, uint value)
     {
-        if (TrieValueLayout.IsIdeographic(value))
+        // U+3005 and U+303B are Han with Word_Break ALetter: WB5 joins them to letters, so they count as letters.
+        if (TrieValueLayout.IsIdeographic(value) && wordBreakClass != WordBreakClass.ALetter)
         {
             return WordBreakKind.Ideographic;
         }

@@ -15,8 +15,9 @@ public enum WordBreakKind
     None = 0,
 
     /// <summary>
-    /// A number, such as <c>3,456.789</c>. The first character of the segment that is a letter, a digit, kana or
-    /// an ideograph decides the kind, so <c>3rd</c> is a number and <c>mp3</c> is a letter.
+    /// A number, such as <c>3,456.789</c>. A segment that mixes kinds has the highest one, in the order
+    /// <see cref="Ideographic"/>, <see cref="Kana"/>, <see cref="Letter"/>, <see cref="Number"/>, so <c>3rd</c> and
+    /// <c>mp3</c> are both letters.
     /// </summary>
     Number = 1,
 
@@ -31,7 +32,8 @@ public enum WordBreakKind
     Kana = 3,
 
     /// <summary>
-    /// A single Han character or hiragana, which UAX #29 gives a boundary on each side. Finding the words of a
+    /// A single Han character or hiragana, which UAX #29 gives a boundary on each side. The Han iteration marks
+    /// U+3005 and U+303B are letters instead, as UAX #29 joins them to the letters beside them. Finding the words of a
     /// text in Chinese, Japanese or Thai takes a dictionary, which this package does not carry.
     /// </summary>
     Ideographic = 4,

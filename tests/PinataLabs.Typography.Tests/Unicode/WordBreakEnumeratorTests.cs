@@ -102,7 +102,12 @@ public class WordBreakEnumeratorTests
     [Arguments("\u05E9\u05DC\u05D5\u05DD", WordBreakKind.Letter)]
     [Arguments("3.14", WordBreakKind.Number)]
     [Arguments("3,456.789", WordBreakKind.Number)]
-    [Arguments("3rd", WordBreakKind.Number)]
+    [Arguments("3rd", WordBreakKind.Letter)]
+    [Arguments("3rd4", WordBreakKind.Letter)]
+    [Arguments("a1b2", WordBreakKind.Letter)]
+    [Arguments("カ_1", WordBreakKind.Kana)]
+    [Arguments("a_カ", WordBreakKind.Kana)]
+    [Arguments("々abc", WordBreakKind.Letter)]
     [Arguments("\u30AB\u30BF\u30AB\u30CA", WordBreakKind.Kana)]
     [Arguments("_", WordBreakKind.None)]
     [Arguments(" ", WordBreakKind.None)]
@@ -127,6 +132,17 @@ public class WordBreakEnumeratorTests
 
         // A Han character outside the Basic Multilingual Plane is one segment of two code units.
         await Assert.That(Segment("\U00020000")).IsEquivalentTo([("\U00020000", WordBreakKind.Ideographic)]);
+    }
+
+    [Test]
+    public async Task HanIterationMarksAreLettersAndJoinLetters()
+    {
+        await Assert.That(Segment("日々々")).IsEquivalentTo(
+        [
+            ("日", WordBreakKind.Ideographic),
+            ("々々", WordBreakKind.Letter),
+        ]);
+        await Assert.That(Segment("〻")).IsEquivalentTo([("〻", WordBreakKind.Letter)]);
     }
 
     [Test]
