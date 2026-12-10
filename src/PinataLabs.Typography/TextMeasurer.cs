@@ -153,6 +153,24 @@ public static class TextMeasurer
     public static int CountLines(ReadOnlySpan<char> text, TextOptions options)
         => TextLayout.GenerateLayout(text, options).Count(x => x.IsStartOfLine);
 
+    /// <summary>
+    /// Gets the place in the text and the position in the layout of each line of the laid-out text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The text shaping options.</param>
+    /// <returns>One entry for each line, in the order of the text.</returns>
+    public static LineMetrics[] GetLineMetrics(string text, TextOptions options)
+        => GetLineMetrics(text.AsSpan(), options);
+
+    /// <summary>
+    /// Gets the place in the text and the position in the layout of each line of the laid-out text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The text shaping options.</param>
+    /// <returns>One entry for each line, in the order of the text.</returns>
+    public static LineMetrics[] GetLineMetrics(ReadOnlySpan<char> text, TextOptions options)
+        => throw new NotImplementedException();
+
     // Layout holds positions in inches, whose float precision falls as the origin grows, so a measure taken at the
     // caller's origin would depend on where the text is drawn. Absolute bounds are moved to the origin afterward.
     private static IReadOnlyList<GlyphLayout> LayoutAtZeroOrigin(ReadOnlySpan<char> text, TextOptions options)
