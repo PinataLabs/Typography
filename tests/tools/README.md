@@ -880,9 +880,16 @@ layers to A, V and the acute, and none to b. GPOS kerns A and V, and b and A, an
 HarfBuzz shapes the glyphs, not their layers, so the reference holds the layer glyph IDs of each color glyph and the
 glyph ID and the place of each glyph that HarfBuzz gives.
 
-`ColrPositioningTests` checks that the library puts each layer where HarfBuzz puts its glyph.
+For issue #247, each layer is 900 units wide and 1400 units high and has a top side bearing of 1200, where each glyph is
+600 wide and 1000 high and has a top side bearing of 800. HarfBuzz advances a color glyph by the hmtx or vmtx advance
+of the glyph and puts it at the vertical origin of the glyph, so a layer that took its own metrics would stand apart from
+its glyph. Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). A "ttb" row gives the horizontal
+origin of each glyph from the middle of the column at its top, with y up.
 
-To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
+`ColrPositioningTests` checks that the library puts each layer where HarfBuzz puts its glyph, in horizontal text and in
+upright vertical text.
+
+To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz 0.57.0, and run this from the
 repository root:
 
 ```
