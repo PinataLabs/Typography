@@ -33,6 +33,12 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- **`TextOptions.Hyphens`, the `Hyphens` enum and `GlyphType.Hyphen`.** They follow CSS Text 3 `hyphens`.
+  `Hyphens.Manual`, the default, shows a hyphen at the end of a line that breaks after a soft hyphen (U+00AD), and
+  `Hyphens.None` shows none, as 1.0.x did. The hyphen is a glyph of the font of the word: U+2010, or U+002D when the
+  font lacks U+2010. A font with neither shows no hyphen. Its glyph has the `GlyphType` `Hyphen`, so a renderer or a
+  caller that extracts the text can tell it from the characters of the text (#255).
+
 - **`GlyphBounds.StringIndex` and `GlyphBounds.GraphemeIndex`.** Each entry that `TryMeasureCharacterAdvances`,
   `TryMeasureCharacterSizes` and `TryMeasureCharacterBounds` give now says where its glyph is in the text, so a caller
   can map a glyph back to the text when a character repeats. `StringIndex` is the UTF-16 index of the first character
@@ -86,6 +92,17 @@ Unicode conformance suites to that version.
   The loader reads FeatureParams, which it dropped before (#256).
 
 ### Changed
+
+- **A line that breaks after a soft hyphen (U+00AD) now ends with a hyphen.** Before, the soft hyphen was never drawn,
+  as `faq.md` said. The hyphen is shaped with the script, direction, features and language of its word, so a
+  right-to-left word takes it at its left end, and vertical text takes the vertical glyph. It counts toward the length
+  of the line, so a line still fits `WrappingLength` with its hyphen, and a line that would not fit with it breaks at
+  an earlier opportunity. `TextMeasurer` includes it: in `TryMeasureCharacterAdvances`, `TryMeasureCharacterSizes`
+  and `TryMeasureCharacterBounds` the entry of that soft hyphen, which had no size, now gives the code point and the
+  size of the hyphen, and keeps the `StringIndex` and `GraphemeIndex` of the soft hyphen. `TextRenderer` draws it with `GlyphRendererParameters.GlyphType` set to `GlyphType.Hyphen`, so a
+  renderer that draws only `GlyphType.Standard` glyphs skips it until it handles the new value. A soft hyphen where
+  no line breaks, or at the end of the text, still draws nothing. Set `TextOptions.Hyphens` to `Hyphens.None` for the
+  layout of 1.0.x (#255).
 
 - **`GlyphBounds` holds two more fields, `GraphemeIndex` and `StringIndex`.** `GlyphBounds` does not override `Equals`,
   so two values that differ only in their index are no longer equal. `ToString()` includes both indices. A value made

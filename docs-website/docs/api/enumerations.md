@@ -74,6 +74,13 @@ All three apply the Unicode Bidirectional Algorithm, so each run of text keeps i
 | `KeepAll` | Do not break inside Chinese, Japanese and Korean words. |
 | `BreakWord` | Use `Standard`, then break words that still do not fit. |
 
+### Hyphens
+
+| Value | Description |
+| --- | --- |
+| `None` | Draw no hyphen. A line can still break after a soft hyphen (U+00AD). |
+| `Manual` | A line that breaks after a soft hyphen ends with a hyphen. This is the default. |
+
 ## Glyphs and fonts
 
 ### KerningMode
@@ -128,6 +135,7 @@ A flags enumeration. Default for a `TextRun`: `None`.
 | `Fallback` | No font had a glyph for the code point. This is the missing-glyph box. |
 | `Standard` | An ordinary glyph. |
 | `ColrLayer` | One layer of a color glyph. |
+| `Hyphen` | A hyphen that the layout added at the end of a line that breaks after a soft hyphen. Its text index is that of the soft hyphen. |
 
 ### FontSlopeKind
 

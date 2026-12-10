@@ -75,7 +75,7 @@ the value can be a cache key.
 | `FontMetrics` | `FontMetrics` | The metrics that own the glyph, compared by reference. |
 | `PointSize` | `float` | The size in points. |
 | `Dpi` | `float` | The DPI of the layout. |
-| `GlyphType` | `GlyphType` | `Standard`, `Fallback` or `ColrLayer`. |
+| `GlyphType` | `GlyphType` | `Standard`, `Fallback`, `ColrLayer` or `Hyphen`. |
 | `GlyphColor` | `GlyphColor` | The color of a color layer. |
 | `LayoutMode` | `GlyphLayoutMode` | `Horizontal`, `Vertical` or `VerticalRotated`. |
 | `TextRun` | `TextRun` | The run that the glyph is in. |

@@ -158,6 +158,12 @@ public abstract class FontMetrics
     internal virtual FontMetrics Face => this;
 
     /// <summary>
+    /// Gets the metrics that the glyph metrics of this font refer to in <see cref="GlyphMetrics.FontMetrics"/>: these
+    /// metrics, or those that a font file loads when it is first used.
+    /// </summary>
+    internal abstract StreamFontMetrics StreamMetrics { get; }
+
+    /// <summary>
     /// Gets the specified glyph id matching the codepoint.
     /// </summary>
     /// <param name="codePoint">The codepoint.</param>

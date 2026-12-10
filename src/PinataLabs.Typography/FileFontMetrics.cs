@@ -60,6 +60,9 @@ internal sealed class FileFontMetrics : FontMetrics
     public override ushort UnitsPerEm => this.fontMetrics.Value.UnitsPerEm;
 
     /// <inheritdoc />
+    internal override StreamFontMetrics StreamMetrics => this.fontMetrics.Value;
+
+    /// <inheritdoc />
     public override float ScaleFactor => this.fontMetrics.Value.ScaleFactor;
 
     /// <inheritdoc/>

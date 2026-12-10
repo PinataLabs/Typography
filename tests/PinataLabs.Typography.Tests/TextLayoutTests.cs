@@ -1617,12 +1617,12 @@ public class TextLayoutTests
 
     // Rule L1 applies to each line, so the soft hyphen that ends a wrapped line takes the paragraph level and is drawn at
     // the left end of the right-to-left line, not next to the b. The soft hyphen has no advance, so it shares its x with
-    // the a.
+    // the a. Hyphens.None keeps the soft hyphen, where Hyphens.Manual would draw a hyphen in its place.
     [Test]
     public async Task RuleL1_RightToLeftParagraph_MovesSoftHyphenThatEndsAWrappedLineToTheLineEnd()
     {
         Font font = new FontCollection().Add(TestFonts.OpenSansFile).CreateFont(24);
-        TextOptions options = new(font) { TextDirection = TextDirection.RightToLeft };
+        TextOptions options = new(font) { TextDirection = TextDirection.RightToLeft, Hyphens = Hyphens.None };
         options.WrappingLength = TextMeasurer.MeasureAdvance("abc", options).Width - 1;
 
         GlyphLayout[][] lines = GetLines($"ab{Shy}cd ef", options);
@@ -1649,11 +1649,12 @@ public class TextLayoutTests
 
     // The tab is a segment separator, so rule L1 resets the soft hyphen before it on every line. The soft hyphen that
     // ends the wrapped line is reset by L1 on that line, so it is drawn at the left end of the right-to-left line.
+    // Hyphens.None keeps that soft hyphen, where Hyphens.Manual would draw a hyphen in its place.
     [Test]
     public async Task RuleL1_RightToLeftParagraph_ResetsBeforeATabAndAtTheEndOfAWrappedLine()
     {
         Font font = new FontCollection().Add(TestFonts.OpenSansFile).CreateFont(24);
-        TextOptions options = new(font) { TextDirection = TextDirection.RightToLeft };
+        TextOptions options = new(font) { TextDirection = TextDirection.RightToLeft, Hyphens = Hyphens.None };
         options.WrappingLength = TextMeasurer.MeasureAdvance($"ab{Shy}\tcd{Shy}", options).Width + 1;
 
         GlyphLayout[][] lines = GetLines($"ab{Shy}\tcd{Shy}ef", options);

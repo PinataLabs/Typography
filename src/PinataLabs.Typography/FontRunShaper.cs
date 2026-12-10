@@ -23,12 +23,23 @@ internal static class FontRunShaper
     /// <param name="text">The text.</param>
     /// <param name="options">The options of the shaping.</param>
     /// <param name="direction">The direction of every character, which is not <see cref="TextDirection.Auto"/>.</param>
+    /// <param name="style">The run whose text attributes and decorations the glyphs take, or <see langword="null"/> for none.</param>
     /// <returns>The glyphs of the text in logical order, with their advances and offsets in font units.</returns>
-    public static GlyphPositioningCollection Shape(Font font, ReadOnlySpan<char> text, TextOptions options, TextDirection direction)
+    public static GlyphPositioningCollection Shape(Font font, ReadOnlySpan<char> text, TextOptions options, TextDirection direction, TextRun? style = null)
     {
         GlyphSubstitutionCollection substitutions = new(options);
         GlyphPositioningCollection positionings = new(options);
-        TextRun[] textRuns = [new() { Start = 0, End = text.GetGraphemeCount(), Font = font }];
+        TextRun[] textRuns =
+        [
+            new()
+            {
+                Start = 0,
+                End = text.GetGraphemeCount(),
+                Font = font,
+                TextAttributes = style?.TextAttributes ?? default,
+                TextDecorations = style?.TextDecorations ?? default,
+            }
+        ];
         BidiRun[] bidiRuns = [new((BidiCharacterType)direction, (int)direction, 0, CodePoint.GetCodePointCount(text))];
         int textRunIndex = 0;
         int codePointIndex = 0;
