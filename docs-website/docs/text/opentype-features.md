@@ -1,6 +1,6 @@
 ---
 title: OpenType features
-description: Turn on OpenType layout features such as small capitals, old-style figures, fractions and stylistic sets, and control kerning.
+description: Turn OpenType layout features such as small capitals, ligatures and stylistic sets on or off, for all of the text or a span, set the language system, and control kerning.
 ---
 
 An OpenType font can have optional typographic features in its GSUB (glyph substitution) and GPOS
@@ -55,8 +55,8 @@ TextOptions options = new(font)
 does not have, such as the stylistic sets `ss01` to `ss20` and the character variants `cv01` to
 `cv99`.
 
-The features apply to the whole text. To apply a feature to only part of the text, measure or render
-that part with its own `TextOptions`.
+The features apply to the whole text. To apply a feature to only part of the text, see
+[Features for part of the text](#features-for-part-of-the-text).
 
 Some features that are often useful:
 
@@ -90,10 +90,70 @@ options.FeatureTags = [FeatureTags.Fractions];
 TextMeasurer.MeasureSize("Add 3/4 cup of flour", options);
 ```
 
-### You cannot turn off a feature that is always on
+## Turn features on or off
 
-`FeatureTags` only adds features. There is no way to turn off a feature from the table at the top of
-this page, such as `liga`. Kerning is the exception: use `KerningMode`.
+`TextOptions.Features` takes a list of `ShapingFeature` values. Each one names a tag and turns it on
+or off. It can turn off a feature that is always on, such as `liga`:
+
+```csharp
+TextOptions options = new(font)
+{
+    Features =
+    [
+        new ShapingFeature(Tag.Parse("liga"), false), // no standard ligatures
+        new ShapingFeature(Tag.Parse("tnum"), true),  // tabular figures
+    ],
+};
+```
+
+The features of the text are `FeatureTags`, each turned on, and then `Features`. When a tag is in the
+list more than once, the last entry counts. A complex-script shaper still turns on the features its
+script needs, unless `Features` turns them off.
+
+## Features for part of the text
+
+`TextRun.Features` turns features on or off for a range of graphemes. The features of the run merge
+with those of the options by tag, and the entry of the run wins. `null`, the default, keeps the
+features of the options.
+
+```csharp
+TextOptions options = new(font)
+{
+    Features = [new ShapingFeature(Tag.Parse("liga"), false)],
+    TextRuns =
+    [
+        // Graphemes 4 to 8 have ligatures, and old-style figures too.
+        new TextRun
+        {
+            Start = 4,
+            End = 9,
+            Features =
+            [
+                new ShapingFeature(Tag.Parse("liga"), true),
+                new ShapingFeature(Tag.Parse("onum"), true),
+            ],
+        },
+    ],
+};
+```
+
+The library shapes the text in separate pieces where the features or the language change, as a
+caller of HarfBuzz shapes a buffer for each. A ligature does not form across that boundary.
+
+## Language system
+
+A font can have features for a language, such as Turkish forms of *i* in `locl`. Set
+`TextOptions.Language` to the OpenType language system tag, which is four characters with trailing
+spaces. `TextRun.Language` sets it for a range of graphemes:
+
+```csharp
+options.Language = Tag.Parse("TRK ");
+options.TextRuns = [new TextRun { Start = 0, End = 5, Language = Tag.Parse("ROM ") }];
+```
+
+`null`, the default, uses the default language system of the font. A run with a `null` language uses
+the language of the options. When a font has no language system for the tag, the default language
+system applies.
 
 ## Kerning
 
@@ -110,3 +170,7 @@ older `kern` table.
 ```csharp
 options.KerningMode = KerningMode.None;
 ```
+
+A `kern` entry in `Features` overrides `KerningMode`, as `font-feature-settings` overrides
+`font-kerning` in CSS. `-kern` turns kerning off, the `kern` table too, and `+kern` turns it on when
+`KerningMode` is `None`. Put the entry in `TextRun.Features` to change kerning for part of the text.

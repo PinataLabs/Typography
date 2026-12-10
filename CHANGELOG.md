@@ -31,6 +31,15 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+### Added
+
+- **`TextOptions.Features`, `TextOptions.Language`, `TextRun.Features` and `TextRun.Language`.** Layout can turn an
+  OpenType feature off, such as `liga`, as well as on, and can set the OpenType language system, such as `TRK ` for the
+  Turkish forms of `locl`. A text run sets them for a range of graphemes: its features merge with those of the options
+  by tag, and the last entry for a tag counts. The text is shaped in separate pieces where the features or the language
+  change, as a caller of HarfBuzz shapes a buffer for each, so a ligature does not form across that boundary. A `kern`
+  entry overrides `KerningMode`. `FeatureTags` still turns features on (#253).
+
 ## [1.0.1] - 2026-12-10
 
 ### Added
