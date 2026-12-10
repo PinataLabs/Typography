@@ -199,7 +199,10 @@ Nothing throws when a glyph is drawn.
   nearest instance.
 - The library reads only the version 1 segment maps of an `avar` version 2 table.
 - The library does not read `STAT`. The style range of a face comes from `fvar` and `OS/2`.
-- Color glyphs do not vary. The library reads the COLR layers of version 0, which have no variation data.
+- Color glyphs do not vary. COLR version 0 layers have no variation data, and the paints of a COLR
+  version 1 glyph draw at the default instance until the library applies their deltas
+  ([#295](https://github.com/PinataLabs/Typography/issues/295)). The outlines of the clips come
+  from the instance.
 - The library does not hint CFF2 outlines. See [Hinting](../rendering/hinting.md).
 - GPOS `Device` tables that give deltas for pixel sizes stay ignored. Only `VariationIndex` tables apply.
 - `FontProgram` draws a TrueType variable font at its default instance, and does not load CFF2 fonts.

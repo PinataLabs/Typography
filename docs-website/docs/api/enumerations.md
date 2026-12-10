@@ -100,12 +100,15 @@ All three apply the Unicode Bidirectional Algorithm, so each run of text keeps i
 
 ### ColorFontSupport
 
-Default: `MicrosoftColrFormat`.
+A flags enumeration. Default: `MicrosoftColrFormat | ColrV1`.
 
 | Value | Description |
 | --- | --- |
 | `None` | Do not use color glyphs. |
-| `MicrosoftColrFormat` | Use COLR and CPAL color glyphs. |
+| `MicrosoftColrFormat` | Use the layers of COLR version 0 color glyphs. |
+| `ColrV1` | Use the paint graphs of COLR version 1 color glyphs. |
+
+See [Color fonts](../rendering/color-fonts.md#turn-color-glyphs-on-or-off).
 
 ### TextAttributes
 
@@ -136,6 +139,27 @@ A flags enumeration. Default for a `TextRun`: `None`.
 | `Standard` | An ordinary glyph. |
 | `ColrLayer` | One layer of a color glyph. |
 | `Hyphen` | A hyphen that the layout added at the end of a line that breaks after a soft hyphen. Its text index is that of the soft hyphen. |
+| `ColrPaint` | A COLR version 1 color glyph. An `IPaintGlyphRenderer` gets its paint graph. See [Color fonts](../rendering/color-fonts.md#paint-colr-version-1-glyphs). |
+
+### GradientExtend
+
+How a COLR version 1 gradient continues outside its color stops. The values are the COLR `Extend` values.
+
+| Value | Description |
+| --- | --- |
+| `Pad` | The first color continues before the first stop, and the last color after the last stop. |
+| `Repeat` | The gradient starts again from the first stop after the last stop. |
+| `Reflect` | The gradient runs in reverse after the last stop, then forwards again. |
+
+### ColorCompositeMode
+
+How `IPaintGlyphRenderer.PopGroup` composites a group onto what lies below it. The 28 values are the
+COLR `CompositeMode` values, in the same order: the Porter-Duff modes `Clear`, `Source`,
+`Destination`, `SourceOver`, `DestinationOver`, `SourceIn`, `DestinationIn`, `SourceOut`,
+`DestinationOut`, `SourceAtop`, `DestinationAtop`, `Xor` and `Plus`, the separable blend modes
+`Screen`, `Overlay`, `Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`,
+`Difference`, `Exclusion` and `Multiply`, and the non-separable blend modes `Hue`, `Saturation`,
+`Color` and `Luminosity`.
 
 ### FontSlopeKind
 

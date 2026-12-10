@@ -58,6 +58,9 @@ The library does not draw decorations itself. Your renderer must return the deco
 - The emoji font has no COLR table. Fonts with only bitmap or SVG color glyphs are drawn from their
   plain outlines. See [Color fonts](../rendering/color-fonts.md#formats-that-are-not-supported).
 - Your renderer does not implement `IColorGlyphRenderer`, or ignores `SetColor`.
+- The font has COLR version 1 glyphs and no version 0 layers for them, and your renderer does not
+  implement `IPaintGlyphRenderer`. See
+  [Color fonts](../rendering/color-fonts.md#when-a-renderer-gets-no-paint-calls).
 - `TextOptions.ColorFontSupport` is `None`.
 
 ## The build of the repository fails with an SDK error

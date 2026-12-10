@@ -41,7 +41,7 @@ mutable. Do not change one while another thread uses it.
 | `LayoutMode` | `LayoutMode` | `HorizontalTopBottom` | Horizontal lines or vertical columns. See [Vertical text](../text/vertical-text.md). |
 | `KerningMode` | `KerningMode` | `Standard` | Whether to apply kerning. |
 | `HintingMode` | `HintingMode` | `None` | Whether to apply TrueType hinting. See [Hinting](../rendering/hinting.md). |
-| `ColorFontSupport` | `ColorFontSupport` | `MicrosoftColrFormat` | Whether to use color glyphs. See [Color fonts](../rendering/color-fonts.md). |
+| `ColorFontSupport` | `ColorFontSupport` | `MicrosoftColrFormat \| ColrV1` | Whether to use color glyphs. See [Color fonts](../rendering/color-fonts.md). |
 | `ColorPalette` | `ColorPalette` | `Default` | The CPAL palette for color glyphs: `Default`, `Light`, `Dark` or `FromIndex(n)`. See [Color fonts](../rendering/color-fonts.md#choose-a-palette). |
 | `FeatureTags` | `IReadOnlyList<Tag>` | empty | More OpenType features to apply. See [OpenType features](../text/opentype-features.md). |
 | `TextRuns` | `IReadOnlyList<TextRun>` | empty | Runs that style parts of the text. |
