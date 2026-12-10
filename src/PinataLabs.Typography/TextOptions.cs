@@ -19,6 +19,7 @@ public class TextOptions
     private float lineSpacing = 1F;
     private Font? font;
     private IReadOnlyList<ShapingFeature> features = [];
+    private IReadOnlyDictionary<Tag, HyphenationPatterns> hyphenationPatterns = new Dictionary<Tag, HyphenationPatterns>();
     private ResolvedFeatures? resolvedFeatures;
 
     /// <summary>
@@ -171,7 +172,16 @@ public class TextOptions
     /// default has no entry: the package ships no patterns, so the caller loads them with
     /// <see cref="HyphenationPatterns.Load"/>.
     /// </summary>
-    public IReadOnlyDictionary<Tag, HyphenationPatterns> HyphenationPatterns { get; set; } = new Dictionary<Tag, HyphenationPatterns>();
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public IReadOnlyDictionary<Tag, HyphenationPatterns> HyphenationPatterns
+    {
+        get => this.hyphenationPatterns;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value, nameof(this.HyphenationPatterns));
+            this.hyphenationPatterns = value;
+        }
+    }
 
     /// <summary>
     /// Gets or sets the base (paragraph) direction of the text.

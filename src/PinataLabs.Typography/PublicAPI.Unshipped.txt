@@ -72,7 +72,7 @@ PinataLabs.Typography.TextOptions.Hyphens.get -> PinataLabs.Typography.Hyphens
 PinataLabs.Typography.TextOptions.Hyphens.set -> void
 PinataLabs.Typography.Hyphens.Auto = 2 -> PinataLabs.Typography.Hyphens
 PinataLabs.Typography.HyphenationPatterns
-PinataLabs.Typography.HyphenationPatterns.Hyphenate(System.ReadOnlySpan<char> word) -> System.Collections.Generic.IReadOnlyList<int>!
+PinataLabs.Typography.HyphenationPatterns.Hyphenate(System.ReadOnlySpan<char> word) -> int[]!
 PinataLabs.Typography.HyphenationPatterns.LeftMin.get -> int
 PinataLabs.Typography.HyphenationPatterns.RightMin.get -> int
 PinataLabs.Typography.TextOptions.HyphenationPatterns.get -> System.Collections.Generic.IReadOnlyDictionary<PinataLabs.Typography.Tables.AdvancedTypographic.Tag, PinataLabs.Typography.HyphenationPatterns!>!

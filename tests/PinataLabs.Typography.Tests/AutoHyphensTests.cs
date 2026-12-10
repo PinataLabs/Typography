@@ -205,6 +205,10 @@ public class AutoHyphensTests
         await Assert.That(new TextOptions(DejaVu).Hyphens).IsEqualTo(Hyphens.Manual);
     }
 
+    [Test]
+    public async Task HyphenationPatterns_ThrowsForNull()
+        => await Assert.That(() => new TextOptions(DejaVu) { HyphenationPatterns = null! }).Throws<ArgumentNullException>();
+
     // A language that has no patterns in the options, with Auto, lays the text out as Manual does.
     [Test]
     public async Task AutoWithoutPatterns_LaysOutAsManual()

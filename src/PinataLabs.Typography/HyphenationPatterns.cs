@@ -142,7 +142,7 @@ public sealed class HyphenationPatterns
     /// index. The result leaves <see cref="LeftMin"/> characters before the first hyphen and <see cref="RightMin"/>
     /// after the last, except in a word that the patterns list as an exception.
     /// </returns>
-    public IReadOnlyList<int> Hyphenate(ReadOnlySpan<char> word)
+    public int[] Hyphenate(ReadOnlySpan<char> word)
     {
         // The code points of the word, and the index of each in the word.
         List<int> letters = new(word.Length + 2) { '.' };
@@ -163,10 +163,10 @@ public sealed class HyphenationPatterns
         if (this.exceptions.TryGetValue(lowered, out int[]? known))
         {
             // The exception counts code points.
-            List<int> result = new(known.Length);
-            foreach (int point in known)
+            int[] result = new int[known.Length];
+            for (int i = 0; i < known.Length; i++)
             {
-                result.Add(indices[point + 1]);
+                result[i] = indices[known[i] + 1];
             }
 
             return result;
@@ -203,7 +203,7 @@ public sealed class HyphenationPatterns
             }
         }
 
-        return points;
+        return [.. points];
     }
 
     private void AddPattern(string token)

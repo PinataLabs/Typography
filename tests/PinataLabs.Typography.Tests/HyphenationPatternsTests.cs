@@ -109,7 +109,7 @@ public class HyphenationPatternsTests
     [Test]
     public async Task Hyphenate_ReturnsIndicesIntoTheWord()
     {
-        IReadOnlyList<int> points = Load(LiangPatterns).Hyphenate("hyphenation");
+        int[] points = Load(LiangPatterns).Hyphenate("hyphenation");
 
         await Assert.That(points.ToArray()).IsEquivalentTo(new[] { 2, 6, 7 });
     }
@@ -134,7 +134,7 @@ public class HyphenationPatternsTests
     // The word with a hyphen at each place where it may break.
     private static string Hyphenate(HyphenationPatterns patterns, string word)
     {
-        int[] points = patterns.Hyphenate(word).ToArray();
+        int[] points = patterns.Hyphenate(word);
         string result = word;
         foreach (int point in Enumerable.Reverse(points))
         {
