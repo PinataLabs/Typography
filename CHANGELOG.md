@@ -36,6 +36,13 @@ Unicode conformance suites to that version.
 - The `cmap` table of format 13, which maps each range of code points to one glyph, as last resort fonts such as Adobe
   Blank and Last Resort do. Such a font gave `.notdef` for every character (#252).
 
+### Changed
+
+- A font with more than one `cmap` subtable reads them in the order that HarfBuzz picks its one subtable: (3,0), (3,10),
+  (0,6), (0,4), (3,1), the other Unicode encodings, then Macintosh. A subtable at (3,10) or (0,6) is no longer behind a
+  (3,1) subtable of the same font, so the format 13 subtable of a last resort font wins as it does in HarfBuzz. The library still goes on to the next
+  subtable for a character that the first lacks, which HarfBuzz does not (#252).
+
 ### Fixed
 
 - A context or chained context lookup with a NULL rule set offset, or with a coverage index or class past its rule

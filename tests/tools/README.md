@@ -1208,6 +1208,25 @@ python tests/tools/generate_khmer_reference.py
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 
+## cmap subtable order reference
+
+`generate_cmap_subtable_order_reference.py` builds the `CMapSubTableOrder*.ttf` fonts in
+`tests/PinataLabs.Typography.Tests/Fonts` and writes `CMapSubTableOrder.harfbuzz.json` next to them. HarfBuzz reads one
+`cmap` subtable, the first of (3,0), (3,10), (0,6), (0,4), (3,1), (0,3), (0,2), (0,1), (0,0) and (1,0) that the font
+has, whatever the order of the records, and a subtable of format 13 ranks as one of format 12. Each font has two
+subtables that map the same characters to different glyphs, such as a format 13 last resort subtable at (3,10) and a
+format 4 subtable at (3,1). `CMapSubTableOrderTests` checks that the library gives the glyphs of the subtable that
+HarfBuzz reads. The library goes on to the next subtable for a character that the first lacks, which HarfBuzz does not,
+so the texts hold only characters that the subtable of HarfBuzz maps.
+
+To write the reference again, install fontTools and uharfbuzz and run this from the repository root:
+
+```
+python tests/tools/generate_cmap_subtable_order_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+
 ## Shaper feature overrides reference
 
 `generate_shaper_feature_overrides_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/ShaperFeatureOverrides.ttf`

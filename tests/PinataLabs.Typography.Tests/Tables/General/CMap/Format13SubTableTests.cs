@@ -1,6 +1,7 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Linq;
 using System.Threading.Tasks;
 using PinataLabs.Typography.Tables.General;
 using PinataLabs.Typography.Unicode;
@@ -39,8 +40,20 @@ public class Format13SubTableTests
         await Assert.That(glyphId).IsEqualTo((ushort)(5 + 0x5A - 0x41));
     }
 
+    // A group of format 13 that maps to glyph 0 maps its characters to .notdef, so the font has no glyph for them.
+    [Test]
+    public async Task AvailableCodePointsAreThoseOfTheGroupsWithAGlyph()
+    {
+        CMapTable table = CMapTable.Load(WriteCMap(format: 13, (0x30, 0x32, 0), (0x41, 0x43, 5)));
+
+        await Assert.That(table.GetAvailableCodePoints().Select(c => c.Value).ToArray()).IsEquivalentTo([0x41, 0x42, 0x43]);
+    }
+
     // A cmap table with one (3,10) subtable of two groups: U+0041..U+005A from glyph 5, U+1F600..U+10FFFF from glyph 7.
     private static BigEndianBinaryReader WriteCMap(ushort format)
+        => WriteCMap(format, (0x41, 0x5A, 5), (0x1F600, 0x10FFFF, 7));
+
+    private static BigEndianBinaryReader WriteCMap(ushort format, params (uint Start, uint End, uint Glyph)[] groups)
     {
         BigEndianBinaryWriter writer = new();
         writer.WriteUInt16(0);
@@ -51,10 +64,10 @@ public class Format13SubTableTests
 
         writer.WriteUInt16(format);
         writer.WriteUInt16(0);
-        writer.WriteUInt32(16 + (2 * 12));
+        writer.WriteUInt32((uint)(16 + (groups.Length * 12)));
         writer.WriteUInt32(0);
-        writer.WriteUInt32(2);
-        foreach ((uint start, uint end, uint glyph) in new[] { (0x41u, 0x5Au, 5u), (0x1F600u, 0x10FFFFu, 7u) })
+        writer.WriteUInt32((uint)groups.Length);
+        foreach ((uint start, uint end, uint glyph) in groups)
         {
             writer.WriteUInt32(start);
             writer.WriteUInt32(end);

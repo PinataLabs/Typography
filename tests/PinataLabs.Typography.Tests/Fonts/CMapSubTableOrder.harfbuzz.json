@@ -1,0 +1,23 @@
+{
+  "harfbuzz": "15.0.0",
+  "rows": [
+    ["CMapSubTableOrderFormat13Over4.ttf","A",[[3,0,0]]],
+    ["CMapSubTableOrderFormat13Over4.ttf","B",[[3,0,0]]],
+    ["CMapSubTableOrderFormat13Over4.ttf","C",[[3,0,0]]],
+    ["CMapSubTableOrderFormat13Over4.ttf","AB",[[3,0,0],[3,600,0]]],
+    ["CMapSubTableOrderFormat13Over4Unicode.ttf","A",[[3,0,0]]],
+    ["CMapSubTableOrderFormat13Over4Unicode.ttf","B",[[3,0,0]]],
+    ["CMapSubTableOrderFormat13Over4Unicode.ttf","C",[[3,0,0]]],
+    ["CMapSubTableOrderFormat13Over4Unicode.ttf","AB",[[3,0,0],[3,600,0]]],
+    ["CMapSubTableOrderFormat13Over12.ttf","A",[[3,0,0]]],
+    ["CMapSubTableOrderFormat13Over12.ttf","B",[[3,0,0]]],
+    ["CMapSubTableOrderFormat13Over12.ttf","C",[[3,0,0]]],
+    ["CMapSubTableOrderFormat13Over12.ttf","AB",[[3,0,0],[3,600,0]]],
+    ["CMapSubTableOrderUnicode4Over31.ttf","A",[[1,0,0]]],
+    ["CMapSubTableOrderWindows10OverUnicode6.ttf","A",[[1,0,0]]],
+    ["CMapSubTableOrderWindows31OverUnicode3.ttf","A",[[1,0,0]]],
+    ["CMapSubTableOrderFormat12Over13Unicode.ttf","A",[[1,0,0]]],
+    ["CMapSubTableOrderFormat12Over13Unicode.ttf","B",[[2,0,0]]],
+    ["CMapSubTableOrderFormat12Over13Unicode.ttf","AB",[[1,0,0],[2,600,0]]]
+  ]
+}

@@ -22,7 +22,7 @@ internal sealed class CMapTable : Table
     public CMapTable(IEnumerable<CMapSubTable> tables, IReadOnlyList<EncodingRecord>? encodingRecords = null)
     {
         this.EncodingRecords = encodingRecords ?? [];
-        this.Tables = tables.OrderBy(t => GetPreferredPlatformOrder(t.Platform)).ToArray();
+        this.Tables = tables.OrderBy(t => GetPreferredOrder(t.Platform, t.Encoding)).ToArray();
         this.format14SubTables = this.Tables.OfType<Format14SubTable>().ToArray();
     }
 
@@ -33,12 +33,24 @@ internal sealed class CMapTable : Table
     /// </summary>
     internal IReadOnlyList<EncodingRecord> EncodingRecords { get; }
 
-    private static int GetPreferredPlatformOrder(PlatformIDs platform)
-        => platform switch
+    // The order in which HarfBuzz picks the one subtable that it reads: symbol, Windows UCS-4, Unicode full repertoire and
+    // BMP, Windows Unicode BMP, the other Unicode encodings, then Macintosh. A format 13 subtable of a last resort font
+    // takes part in the same order, so it beats a subtable of format 4 that comes before it in the font.
+    private static int GetPreferredOrder(PlatformIDs platform, ushort encoding)
+        => (platform, encoding) switch
         {
-            PlatformIDs.Windows => 0,
-            PlatformIDs.Unicode => 1,
-            PlatformIDs.Macintosh => 2,
+            (PlatformIDs.Windows, 0) => 0,
+            (PlatformIDs.Windows, 10) => 1,
+            (PlatformIDs.Unicode, 6) => 2,
+            (PlatformIDs.Unicode, 4) => 3,
+            (PlatformIDs.Windows, 1) => 4,
+            (PlatformIDs.Unicode, 3) => 5,
+            (PlatformIDs.Unicode, 2) => 6,
+            (PlatformIDs.Unicode, 1) => 7,
+            (PlatformIDs.Unicode, 0) => 8,
+            (PlatformIDs.Windows, _) => 9,
+            (PlatformIDs.Unicode, _) => 10,
+            (PlatformIDs.Macintosh, _) => 11,
             _ => int.MaxValue
         };
 
