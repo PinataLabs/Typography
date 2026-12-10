@@ -7,3 +7,43 @@ PinataLabs.Typography.TextRun.Features.get -> System.Collections.Generic.IReadOn
 PinataLabs.Typography.TextRun.Features.set -> void
 PinataLabs.Typography.TextRun.Language.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag?
 PinataLabs.Typography.TextRun.Language.set -> void
+abstract PinataLabs.Typography.FontMetrics.GetColorPaletteEntryNames(System.Globalization.CultureInfo? culture = null) -> System.Collections.Generic.IReadOnlyList<string?>!
+abstract PinataLabs.Typography.FontMetrics.GetColorPalettes(System.Globalization.CultureInfo? culture = null) -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.FontColorPalette!>!
+override PinataLabs.Typography.ColorPalette.Equals(object? obj) -> bool
+override PinataLabs.Typography.ColorPalette.GetHashCode() -> int
+override PinataLabs.Typography.ColorPalette.ToString() -> string!
+override PinataLabs.Typography.FontColorPalette.ToString() -> string!
+PinataLabs.Typography.ColorPalette
+PinataLabs.Typography.ColorPalette.ColorPalette() -> void
+PinataLabs.Typography.ColorPalette.Equals(PinataLabs.Typography.ColorPalette other) -> bool
+PinataLabs.Typography.ColorPalette.Index.get -> int?
+PinataLabs.Typography.ColorPalette.PreferredType.get -> PinataLabs.Typography.ColorPaletteTypes
+PinataLabs.Typography.ColorPaletteTypes
+PinataLabs.Typography.ColorPaletteTypes.None = 0 -> PinataLabs.Typography.ColorPaletteTypes
+PinataLabs.Typography.ColorPaletteTypes.UsableWithDarkBackground = 2 -> PinataLabs.Typography.ColorPaletteTypes
+PinataLabs.Typography.ColorPaletteTypes.UsableWithLightBackground = 1 -> PinataLabs.Typography.ColorPaletteTypes
+PinataLabs.Typography.FontColorPalette
+PinataLabs.Typography.FontColorPalette.Colors.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.GlyphColor>!
+PinataLabs.Typography.FontColorPalette.Index.get -> int
+PinataLabs.Typography.FontColorPalette.Name.get -> string?
+PinataLabs.Typography.FontColorPalette.Types.get -> PinataLabs.Typography.ColorPaletteTypes
+PinataLabs.Typography.TextOptions.ColorPalette.get -> PinataLabs.Typography.ColorPalette
+PinataLabs.Typography.TextOptions.ColorPalette.set -> void
+static PinataLabs.Typography.ColorPalette.Dark.get -> PinataLabs.Typography.ColorPalette
+static PinataLabs.Typography.ColorPalette.Default.get -> PinataLabs.Typography.ColorPalette
+static PinataLabs.Typography.ColorPalette.FromIndex(int index) -> PinataLabs.Typography.ColorPalette
+static PinataLabs.Typography.ColorPalette.Light.get -> PinataLabs.Typography.ColorPalette
+static PinataLabs.Typography.ColorPalette.operator !=(PinataLabs.Typography.ColorPalette left, PinataLabs.Typography.ColorPalette right) -> bool
+static PinataLabs.Typography.ColorPalette.operator ==(PinataLabs.Typography.ColorPalette left, PinataLabs.Typography.ColorPalette right) -> bool
+PinataLabs.Typography.FontMetrics.GetFeatures(PinataLabs.Typography.Unicode.ScriptClass script, PinataLabs.Typography.Tables.AdvancedTypographic.Tag? language = null, System.Globalization.CultureInfo? culture = null) -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.OpenTypeFeature!>!
+PinataLabs.Typography.FontMetrics.GetFeatures(System.Globalization.CultureInfo? culture) -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.OpenTypeFeature!>!
+PinataLabs.Typography.FontMetrics.GetFeatures() -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.OpenTypeFeature!>!
+PinataLabs.Typography.OpenTypeFeature
+PinataLabs.Typography.OpenTypeFeature.InGpos.get -> bool
+PinataLabs.Typography.OpenTypeFeature.InGsub.get -> bool
+PinataLabs.Typography.OpenTypeFeature.ParameterLabels.get -> System.Collections.Generic.IReadOnlyList<string!>!
+PinataLabs.Typography.OpenTypeFeature.SampleText.get -> string?
+PinataLabs.Typography.OpenTypeFeature.Tag.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag
+PinataLabs.Typography.OpenTypeFeature.Tooltip.get -> string?
+PinataLabs.Typography.OpenTypeFeature.UiName.get -> string?
+override PinataLabs.Typography.OpenTypeFeature.ToString() -> string!

@@ -69,6 +69,24 @@ jobs:
       - name: Show .NET info
         run: dotnet --info
 
+      # HarfBuzzShapingSuiteTests runs HarfBuzz's shaping suites, which are not committed because the licences of
+      # their fonts are not checked one by one. The cache keeps one download per OS until the script, and with it the
+      # pinned HarfBuzz tag, changes. The script does nothing when the cache restored the data. On CI the tests fail
+      # when the data is missing, so a failed download cannot pass as a skipped suite.
+      - name: Cache HarfBuzz shaping suites
+        uses: actions/cache@v6
+        with:
+          path: tests/HarfBuzzShapingData
+          key: ${{ runner.os }}-harfbuzz-shaping-${{ hashFiles('tests/tools/fetch_harfbuzz_shaping_tests.py') }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+
+      - name: Fetch HarfBuzz shaping suites
+        run: python tests/tools/fetch_harfbuzz_shaping_tests.py
+
       - name: Set up JDK 17
         if: env.SONAR_TOKEN != ''
         uses: actions/setup-java@v6
@@ -102,7 +120,7 @@ jobs:
           /d:sonar.token="$SONAR_TOKEN"
           /d:sonar.host.url="https://sonarcloud.io"
           /d:sonar.cs.vscoveragexml.reportsPaths="**/*coverage.xml"
-          /d:sonar.exclusions="docs-website/**,tests/tools/glyph_names/**,**/*.ttf,**/*.otf,**/*.ttc,**/*.woff,**/*.woff2,**/*.png,**/*.fuzz"
+          /d:sonar.exclusions="docs-website/**,tests/tools/glyph_names/**,tests/HarfBuzzShapingData/**,**/*.ttf,**/*.otf,**/*.ttc,**/*.woff,**/*.woff2,**/*.png,**/*.fuzz"
           /d:sonar.coverage.exclusions="tests/**,samples/**,src/PinataLabs.Typography.UnicodeTrieGenerator/**"
 
       - name: Build

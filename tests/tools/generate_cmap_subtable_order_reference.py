@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+# Copyright (c) PinataLabs.
+# Licensed under the Apache License, Version 2.0.
+"""Builds the CMapSubTableOrder*.ttf fonts and writes CMapSubTableOrder.harfbuzz.json, which of two cmap subtables
+HarfBuzz reads when both map a character.
+
+Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
+
+    python tests/tools/generate_cmap_subtable_order_reference.py
+
+HarfBuzz 15.0.0 reads one subtable of the cmap table, the first of these that the font has, and none of the others:
+(3,0), (3,10), (0,6), (0,4), (3,1), (0,3), (0,2), (0,1), (0,0), then Macintosh (1,0). The order of the records in the
+font does not matter, and a subtable of format 13 ranks as one of format 12 does. Each font has the glyphs of A and B,
+a glyph for a last resort and two subtables.
+
+Each font name has the prefix CMapSubTableOrder. The subtables of each font:
+
+* Format13Over4: (3,1) of format 4 with A and B, and (3,10) of format 13 that maps U+0020 to U+007E to the last resort
+  glyph. The records of a font are sorted, so (3,10) comes after (3,1), and a reader that takes the subtables in the
+  order of the font reads the real glyphs.
+* Format13Over4Unicode: the same with the format 13 subtable at (0,6).
+* Format13Over12: (0,4) of format 12 with A and B, and (3,10) of format 13.
+* Format12Over13Unicode: (3,10) of format 12 with A and B, and (0,6) of format 13.
+* Unicode4Over31: (0,4) of format 12 that maps A to A, and (3,1) that maps A to B.
+* Windows10OverUnicode6: (0,6) of format 12 that maps A to B, and (3,10) that maps A to A.
+* Windows31OverUnicode3: (0,3) of format 4 that maps A to B, and (3,1) that maps A to A.
+
+HarfBuzz gives .notdef for a character that the subtable it reads does not map, where the library goes on to the next
+subtable, so the texts of a font hold only characters that the subtable of HarfBuzz maps.
+
+The reference holds the font, each text and the glyph ID and place of each glyph, as HarfBuzz gives them.
+CMapSubTableOrderTests reads it. The output is deterministic for one HarfBuzz version. The reference records the
+version that wrote it.
+"""
+
+import os
+
+os.environ["SOURCE_DATE_EPOCH"] = "0"
+
+from fontTools.ttLib import TTFont, newTable
+from fontTools.ttLib.tables import _c_m_a_p
+
+from harfbuzz_reference import FONTS, build_font, load_font, shape_line, write_reference
+
+REFERENCE = os.path.join(FONTS, "CMapSubTableOrder.harfbuzz.json")
+
+# The glyph IDs of build_font: .notdef, A, B, then the extra glyph.
+A, B, LAST = 1, 2, 3
+
+REAL = {0x41: A, 0x42: B}
+LAST_RESORT = {c: LAST for c in range(0x20, 0x7F)}
+
+# Font, then the subtables as (platform, encoding, format, mapping), then the texts.
+FONT_SPECS = [
+    ("CMapSubTableOrderFormat13Over4.ttf", [(3, 1, 4, REAL), (3, 10, 13, LAST_RESORT)], ["A", "B", "C", "AB"]),
+    ("CMapSubTableOrderFormat13Over4Unicode.ttf", [(0, 6, 13, LAST_RESORT), (3, 1, 4, REAL)], ["A", "B", "C", "AB"]),
+    ("CMapSubTableOrderFormat13Over12.ttf", [(0, 4, 12, REAL), (3, 10, 13, LAST_RESORT)], ["A", "B", "C", "AB"]),
+    ("CMapSubTableOrderUnicode4Over31.ttf", [(0, 4, 12, {0x41: A}), (3, 1, 4, {0x41: B})], ["A"]),
+    ("CMapSubTableOrderWindows10OverUnicode6.ttf", [(0, 6, 12, {0x41: B}), (3, 10, 12, {0x41: A})], ["A"]),
+    ("CMapSubTableOrderWindows31OverUnicode3.ttf", [(0, 3, 4, {0x41: B}), (3, 1, 4, {0x41: A})], ["A"]),
+    ("CMapSubTableOrderFormat12Over13Unicode.ttf", [(3, 10, 12, REAL), (0, 6, 13, LAST_RESORT)], ["A", "B", "AB"]),
+]
+
+
+def build(file_name, subtables):
+    path = build_font(file_name, [0x41, 0x42], extra_glyphs=["last"])
+    font = TTFont(path)
+    cmap = newTable("cmap")
+    cmap.tableVersion = 0
+    cmap.tables = []
+    names = font.getGlyphOrder()
+    for platform, encoding, table_format, mapping in subtables:
+        table = _c_m_a_p.CmapSubtable.newSubtable(table_format)
+        table.platformID, table.platEncID, table.language = platform, encoding, 0
+        table.cmap = {code_point: names[glyph] for code_point, glyph in mapping.items()}
+        cmap.tables.append(table)
+    font["cmap"] = cmap
+    font.save(path)
+    return load_font(path)
+
+
+def main():
+    rows = []
+    for file_name, subtables, texts in FONT_SPECS:
+        hb_font = build(file_name, subtables)
+        rows.extend([file_name, text, shape_line(hb_font, text)[0]] for text in texts)
+    write_reference(REFERENCE, rows)
+
+
+if __name__ == "__main__":
+    main()

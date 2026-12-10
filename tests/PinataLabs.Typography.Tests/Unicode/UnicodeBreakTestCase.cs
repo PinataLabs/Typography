@@ -8,9 +8,10 @@ using System.IO;
 namespace PinataLabs.Typography.Tests.Unicode;
 
 /// <summary>
-/// One line of LineBreakTest.txt: a text as code points, and the code point indexes where it may break.
+/// One line of a UAX #14 or UAX #29 break test file, such as LineBreakTest.txt: a text as code points, and the code
+/// point indexes where it may break.
 /// </summary>
-internal readonly record struct LineBreakTestCase(int LineNumber, int[] CodePoints, int[] BreakPoints)
+internal readonly record struct UnicodeBreakTestCase(int LineNumber, int[] CodePoints, int[] BreakPoints)
 {
     public string Text
     {
@@ -26,11 +27,14 @@ internal readonly record struct LineBreakTestCase(int LineNumber, int[] CodePoin
         }
     }
 
+    // The format of LineBreakTest.txt, WordBreakTest.txt and SentenceBreakTest.txt:
     // https://www.unicode.org/Public/UCD/latest/ucd/auxiliary/LineBreakTest.html
-    public static List<LineBreakTestCase> Read()
+    // https://www.unicode.org/Public/UCD/latest/ucd/auxiliary/WordBreakTest.html
+    // https://www.unicode.org/Public/UCD/latest/ucd/auxiliary/SentenceBreakTest.html
+    public static List<UnicodeBreakTestCase> Read(string fileName)
     {
-        string[] lines = File.ReadAllLines(Path.Combine(TestEnvironment.UnicodeTestDataFullPath, "LineBreakTest.txt"));
-        List<LineBreakTestCase> cases = [];
+        string[] lines = File.ReadAllLines(Path.Combine(TestEnvironment.UnicodeTestDataFullPath, fileName));
+        List<UnicodeBreakTestCase> cases = [];
         for (int lineNumber = 1; lineNumber <= lines.Length; lineNumber++)
         {
             // Remove the comment, and ignore a line that is then blank.
@@ -57,7 +61,7 @@ internal readonly record struct LineBreakTestCase(int LineNumber, int[] CodePoin
                 }
             }
 
-            cases.Add(new LineBreakTestCase(lineNumber, [.. codePoints], [.. breakPoints]));
+            cases.Add(new UnicodeBreakTestCase(lineNumber, [.. codePoints], [.. breakPoints]));
         }
 
         return cases;

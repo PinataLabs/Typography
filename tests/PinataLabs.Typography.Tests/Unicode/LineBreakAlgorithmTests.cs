@@ -14,12 +14,12 @@ public class LineBreakAlgorithmTests
     [Test]
     public async Task EveryBoundaryOfTheLineBreakTestSuiteIsAnsweredAsTheSuiteSays()
     {
-        List<LineBreakTestCase> cases = LineBreakTestCase.Read();
+        List<UnicodeBreakTestCase> cases = UnicodeBreakTestCase.Read("LineBreakTest.txt");
         await Assert.That(cases.Count).IsGreaterThan(19000);
 
         List<string> failures = [];
         int boundaries = 0;
-        foreach (LineBreakTestCase test in cases)
+        foreach (UnicodeBreakTestCase test in cases)
         {
             string text = test.Text;
             int index = 0;
@@ -53,7 +53,7 @@ public class LineBreakAlgorithmTests
     public async Task ABoundaryIsAnsweredAsTheEnumeratorAnswersItInTheJoinedText(LineBreakTailoring tailoring)
     {
         List<string> failures = [];
-        foreach (LineBreakTestCase test in LineBreakTestCase.Read())
+        foreach (UnicodeBreakTestCase test in UnicodeBreakTestCase.Read("LineBreakTest.txt"))
         {
             string text = test.Text;
             List<int> breaks = [];

@@ -22,6 +22,8 @@
     <File Path="tests/UnicodeTestData/BidiTest.txt" />
     <File Path="tests/UnicodeTestData/GraphemeBreakTest.txt" />
     <File Path="tests/UnicodeTestData/LineBreakTest.txt" />
+    <File Path="tests/UnicodeTestData/SentenceBreakTest.txt" />
+    <File Path="tests/UnicodeTestData/WordBreakTest.txt" />
     <File Path="tests/UnicodeTestData/README.md" />
   </Folder>
   <Folder Name="/tools/">
