@@ -192,11 +192,11 @@ public class LineBreakEnumeratorTests
     [Test]
     public async Task LineBreakTestSuitePasses()
     {
-        List<LineBreakTestCase> cases = LineBreakTestCase.Read();
+        List<UnicodeBreakTestCase> cases = UnicodeBreakTestCase.Read("LineBreakTest.txt");
         await Assert.That(cases.Count).IsGreaterThan(19000);
 
         List<string> failures = [];
-        foreach (LineBreakTestCase test in cases)
+        foreach (UnicodeBreakTestCase test in cases)
         {
             List<int> found = [];
             foreach (LineBreak lineBreak in new LineBreakEnumerator(test.Text.AsSpan()))
