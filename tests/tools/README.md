@@ -1591,3 +1591,15 @@ To write the files again, install fontTools 4.68 or later, Node.js and harfbuzzj
 npm install --prefix <folder> --no-save --no-package-lock harfbuzzjs@1.6.4
 HARFBUZZJS=<folder>/node_modules/harfbuzzjs python tests/tools/generate_ligature_carets_reference.py
 ```
+
+## Caret positions fonts
+
+`generate_caret_positions_fonts.py` builds `CaretPositions.ttf` and `CaretPositionsNoCarets.ttf` in
+`tests/PinataLabs.Typography.Tests/Fonts/` (issue #299, part C of #262). The two fonts have the same glyphs and the same GSUB
+`liga` feature, for `f f i` (Latin, left to right) and `dalet he` (Hebrew, right to left). Only `CaretPositions.ttf` has a GDEF
+ligature caret list, with carets that are not at even shares of the advance, so a test tells the carets from the even split.
+Both have vhea and vmtx. The script needs fontTools 4.68 or later and no other tool:
+
+```
+python tests/tools/generate_caret_positions_fonts.py
+```

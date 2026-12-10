@@ -279,15 +279,15 @@ internal static class TextLayout
             LineBox box;
             if (layoutMode.IsHorizontal())
             {
-                glyphs.AddRange(LayoutLineHorizontal(textBox, textLine, maxScaledAdvance, options, index, ref boxLocation, ref penLocation, out box));
+                glyphs.AddRange(LayoutLineHorizontal(textBox, textLine, maxScaledAdvance, options, index, i, ref boxLocation, ref penLocation, out box));
             }
             else if (layoutMode.IsVertical())
             {
-                glyphs.AddRange(LayoutLineVertical(textBox, textLine, maxScaledAdvance, options, index, ref boxLocation, ref penLocation, out box));
+                glyphs.AddRange(LayoutLineVertical(textBox, textLine, maxScaledAdvance, options, index, i, ref boxLocation, ref penLocation, out box));
             }
             else
             {
-                glyphs.AddRange(LayoutLineVerticalMixed(textBox, textLine, maxScaledAdvance, options, index, ref boxLocation, ref penLocation, out box));
+                glyphs.AddRange(LayoutLineVerticalMixed(textBox, textLine, maxScaledAdvance, options, index, i, ref boxLocation, ref penLocation, out box));
             }
 
             if (lineBoxes is not null)
@@ -305,6 +305,7 @@ internal static class TextLayout
         float maxScaledAdvance,
         TextOptions options,
         int index,
+        int lineIndex,
         ref Vector2 boxLocation,
         ref Vector2 penLocation,
         out LineBox lineBox)
@@ -418,7 +419,9 @@ internal static class TextLayout
                     GlyphLayoutMode.Horizontal,
                     i == 0,
                     data.GraphemeIndex,
-                    data.MetricClusters[m]));
+                    data.MetricClusters[m],
+                    data.BidiLevel,
+                    lineIndex));
             }
 
             boxLocation.X += data.ScaledAdvance;
@@ -443,6 +446,7 @@ internal static class TextLayout
         float maxScaledAdvance,
         TextOptions options,
         int index,
+        int lineIndex,
         ref Vector2 boxLocation,
         ref Vector2 penLocation,
         out LineBox lineBox)
@@ -557,7 +561,9 @@ internal static class TextLayout
                     GlyphLayoutMode.Vertical,
                     i == 0,
                     data.GraphemeIndex,
-                    data.MetricClusters[m]));
+                    data.MetricClusters[m],
+                    data.BidiLevel,
+                    lineIndex));
             }
 
             penLocation.Y += data.ScaledAdvance;
@@ -581,6 +587,7 @@ internal static class TextLayout
         float maxScaledAdvance,
         TextOptions options,
         int index,
+        int lineIndex,
         ref Vector2 boxLocation,
         ref Vector2 penLocation,
         out LineBox lineBox)
@@ -708,7 +715,9 @@ internal static class TextLayout
                         GlyphLayoutMode.VerticalRotated,
                         i == 0,
                         data.GraphemeIndex,
-                        data.MetricClusters[m]));
+                        data.MetricClusters[m],
+                        data.BidiLevel,
+                        lineIndex));
                 }
             }
             else
@@ -727,7 +736,9 @@ internal static class TextLayout
                         GlyphLayoutMode.Vertical,
                         i == 0,
                         data.GraphemeIndex,
-                        data.MetricClusters[m]));
+                        data.MetricClusters[m],
+                        data.BidiLevel,
+                        lineIndex));
                 }
             }
 
@@ -827,11 +838,13 @@ internal static class TextLayout
 
         // Enumerate through each grapheme in the text.
         var graphemeEnumerator = new SpanGraphemeEnumerator(text);
+        HashSet<int> ligatureComponents = [];
         for (graphemeIndex = 0; graphemeEnumerator.MoveNext(); graphemeIndex++)
         {
             // Now enumerate through each codepoint in the grapheme. A line breaks only at the first codepoint of the
             // grapheme that is laid out, and the codepoints skipped before it do not count.
             bool isGraphemeStart = true;
+            bool hasGlyph = false;
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
@@ -841,6 +854,8 @@ internal static class TextLayout
                     codePointIndex++;
                     continue;
                 }
+
+                hasGlyph = true;
 
                 // The glyphs at an offset can have different clusters. A decomposed glyph keeps its own on its own entry,
                 // and the entry of the others has the cluster that its last glyph has.
@@ -1173,6 +1188,13 @@ internal static class TextLayout
 
                 codePointIndex++;
             }
+
+            // A grapheme whose codepoints all have no glyph is in the glyph of an earlier one, which a ligature of the
+            // font forms. A default-ignorable grapheme has no glyph of its own either, but it is in no ligature.
+            if (!hasGlyph && !GlyphMetrics.ShouldSkipGlyphRendering(CodePoint.DecodeFromUtf16At(graphemeEnumerator.Current, 0, out _)))
+            {
+                ligatureComponents.Add(graphemeIndex);
+            }
         }
 
         // Add the final line.
@@ -1197,7 +1219,7 @@ internal static class TextLayout
             }
         }
 
-        return new TextBox(options, textLines);
+        return new TextBox(options, textLines, ligatureComponents);
 
         // Ends the line. The next line starts with the split, the glyphs that the line gave up, or is empty when the split
         // is the line itself. The line breaks before the first glyph of the split, or else before the position.
@@ -1291,9 +1313,10 @@ internal static class TextLayout
 
     internal sealed class TextBox
     {
-        public TextBox(TextOptions options, IReadOnlyList<TextLine> textLines)
+        public TextBox(TextOptions options, IReadOnlyList<TextLine> textLines, HashSet<int> ligatureComponents)
         {
             this.TextLines = textLines;
+            this.LigatureComponents = ligatureComponents;
             for (int i = 0; i < this.TextLines.Count - 1; i++)
             {
                 this.TextLines[i].Justify(options);
@@ -1301,6 +1324,12 @@ internal static class TextLayout
         }
 
         public IReadOnlyList<TextLine> TextLines { get; }
+
+        /// <summary>
+        /// Gets the indices of the graphemes that have no glyph because a ligature of the font forms them into the glyph
+        /// of the grapheme before them.
+        /// </summary>
+        public HashSet<int> LigatureComponents { get; }
 
         /// <summary>
         /// Gets the advance of the longest line, or 0 when no codepoint of the text has a glyph to lay out.
@@ -1713,6 +1742,14 @@ internal static class TextLayout
                 }
             }
 
+            // Keep the level that orders each glyph, for the caret of its grapheme.
+            for (int i = 0; i < this.data.Count; i++)
+            {
+                GlyphLayoutData g = this.data[i];
+                g.BidiLevel = LevelOf(g);
+                this.data[i] = g;
+            }
+
             // Build up the collection of ordered runs.
             OrderedBidiRun orderedRun = new(LevelOf(this.data[0]));
             OrderedBidiRun? current = orderedRun;
@@ -1920,6 +1957,12 @@ internal static class TextLayout
             public int Cluster { get; }
 
             public bool JoinsNext { get; }
+
+            /// <summary>
+            /// Gets or sets the level that orders the glyph visually. It is 0 until <see cref="TextLine.OrderVisually"/> sets it, and
+            /// an odd level means that the glyph is drawn in the reverse of the order of the text.
+            /// </summary>
+            public int BidiLevel { get; set; }
 
             public readonly bool IsNewLine => CodePoint.IsNewLine(this.CodePoint);
 
