@@ -285,6 +285,86 @@ public class ManualHyphensTests
         await Assert.That((hyphen.PenLocation.X + hyphen.AdvanceX) * options.Dpi).IsEqualTo(options.WrappingLength).Within(.01F);
     }
 
+    // A renderer that styles glyphs by their run, as a brush run does, styles the hyphen as its word.
+    [Test]
+    public async Task Renderer_SeesTheHyphenWithTheTextRunOfItsWord()
+    {
+        TextOptions options = new(DejaVu)
+        {
+            WrappingLength = Width("hyphen‐", DejaVu) + 1,
+            TextRuns = [new BrushRun { Start = 0, End = 7 }],
+        };
+        GlyphRenderer renderer = new();
+
+        TextRenderer.RenderTextTo(renderer, $"hyphen{Shy}ation", options);
+
+        GlyphRendererParameters hyphen = renderer.GlyphKeys.Single(k => k.GlyphType == GlyphType.Hyphen);
+        GlyphRendererParameters word = renderer.GlyphKeys.First(k => k.CodePoint == new CodePoint('n'));
+        await Assert.That(hyphen.TextRun).IsTypeOf<BrushRun>();
+        await Assert.That(hyphen.TextRun).IsSameReferenceAs(word.TextRun);
+    }
+
+    // The x and its acute accent are one grapheme. A line that breaks anywhere and gives up the word before an unfitting
+    // hyphen gives up the whole grapheme, not the accent alone.
+    [Test]
+    [Arguments(WordBreaking.BreakAll)]
+    [Arguments(WordBreaking.BreakWord)]
+    public async Task BreakAnywhere_LineThatDoesNotFitWithItsHyphen_KeepsTheGraphemeOfTheWordTogether(WordBreaking wordBreaking)
+    {
+        string text = $"abcdx́{Shy}fg";
+        TextOptions options = new(DejaVu) { WordBreaking = wordBreaking, WrappingLength = Width("abcdx́", DejaVu) + (Width("‐", DejaVu) * .5F) };
+
+        await Assert.That(Text(GetLines(text, options))).IsEqualTo($"abcd|x́{Shy}fg");
+    }
+
+    // Carter One has no combining acute, so the accent of the x comes from the fallback font, which has no x and no
+    // hyphen. The hyphen is of the font of the x, the letter of the word, which has U+002D and not U+2010.
+    [Test]
+    public async Task WordEndingInAMarkFromAFallbackFont_TakesTheHyphenOfTheFontOfItsLetter()
+    {
+        Font carterOne = Fonts.Add(TestFonts.CarterOneFile).CreateFont(24);
+        FontFamily accents = Fonts.Add(TestFonts.GposLookupOrderFile);
+        TextOptions options = new(carterOne) { FallbackFontFamilies = [accents] };
+        options.WrappingLength = TextMeasurer.MeasureAdvance("abx́-", options).Width + 1;
+
+        GlyphLayout[][] lines = GetLines($"abx́{Shy}cd", options);
+
+        await Assert.That(Text(lines)).IsEqualTo("abx́-|cd");
+        await Assert.That(lines[0][^1].Glyph.GlyphMetrics.GlyphType).IsEqualTo(GlyphType.Hyphen);
+    }
+
+    // The big hyphen of "AB" does not fit, and neither does the small one of "c". With no break that fits, the line
+    // breaks where it would without hyphens, after "c", and overflows by the hyphen of "c".
+    [Test]
+    public async Task LineWithNoBreakThatFitsWithItsHyphen_BreaksAsWithoutHyphens()
+    {
+        Font big = DejaVu.Family.CreateFont(72);
+        Font small = DejaVu.Family.CreateFont(12);
+        string text = $"AB{Shy}c{Shy}ef";
+        TextOptions options = new(small)
+        {
+            TextRuns = [new TextRun { Start = 0, End = 3, Font = big }],
+            WrappingLength = Width("AB", big) + Width("c", small) + (Width("‐", small) * .5F),
+        };
+
+        await Assert.That(Text(GetLines(text, options))).IsEqualTo($"AB{Shy}c‐|ef");
+
+        options.Hyphens = Hyphens.None;
+        await Assert.That(Text(GetLines(text, options))).IsEqualTo($"AB{Shy}c{Shy}|ef");
+    }
+
+    // WordBreaking.BreakAll breaks before the em space, right after the soft hyphen, and the line fits with its hyphen.
+    // The em space does not start the next line, which takes no part in whether the line ends with a hyphen.
+    [Test]
+    public async Task BreakAll_BreakBeforeASpaceAfterASoftHyphen_DrawsTheHyphenThatTheLineWasFittedWith()
+    {
+        string text = $"abcd{Shy} ef";
+        TextOptions options = new(DejaVu) { WordBreaking = WordBreaking.BreakAll, WrappingLength = Width("abcd‐", DejaVu) + 1 };
+
+        await Assert.That(Text(GetLines(text, options))).IsEqualTo("abcd‐|ef");
+        await AssertLinesFit(text, options);
+    }
+
     // Hyphens.None lays the text out exactly as 1.0.x did. The expected glyphs were recorded from the layout before
     // manual hyphens existed: the code point, then the pen location in inches, of each glyph in drawing order.
     [Test]
@@ -364,4 +444,8 @@ public class ManualHyphensTests
 
     private static string Text(GlyphLayout[][] lines)
         => string.Join("|", lines.Select(line => string.Concat(line.Select(x => x.CodePoint.ToString()))));
+
+    private sealed class BrushRun : TextRun
+    {
+    }
 }
