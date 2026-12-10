@@ -31,6 +31,9 @@
   <ItemGroup>
     <Compile Include="..\PinataLabs.Typography.Fuzz\FontProgramOracle.cs" Link="FontPrograms\Fuzz\FontProgramOracle.cs" />
     <Compile Include="..\PinataLabs.Typography.Fuzz\FontSubsetterOracle.cs" Link="FontPrograms\Fuzz\FontSubsetterOracle.cs" />
+    <Compile Include="..\PinataLabs.Typography.Fuzz\ColrPaintOracle.cs" Link="FontPrograms\Fuzz\ColrPaintOracle.cs" />
+    <Compile Include="..\PinataLabs.Typography.Fuzz\ColrTableBytes.cs" Link="FontPrograms\Fuzz\ColrTableBytes.cs" />
+    <Compile Include="..\PinataLabs.Typography.Fuzz\ColrHostileTables.cs" Link="FontPrograms\Fuzz\ColrHostileTables.cs" />
     <Compile Include="..\PinataLabs.Typography.Fuzz\ItemVariationStoreOracle.cs" Link="FontPrograms\Fuzz\ItemVariationStoreOracle.cs" />
     <Compile Include="..\PinataLabs.Typography.Fuzz\MetricsVariationOracle.cs" Link="FontPrograms\Fuzz\MetricsVariationOracle.cs" />
     <Compile Include="..\PinataLabs.Typography.Fuzz\TupleVariationStoreOracle.cs" Link="FontPrograms\Fuzz\TupleVariationStoreOracle.cs" />

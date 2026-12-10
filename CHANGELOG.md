@@ -153,6 +153,9 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A COLR version 0 base glyph record that names layer records past the end of the table has no layers. It threw
+  `ArgumentOutOfRangeException` when the glyph was laid out. The records are found by binary search, as the COLR
+  chapter requires them sorted by glyph ID. A font whose records are not sorted is sorted when the table loads (#292).
 - A context or chained context lookup with a NULL rule set offset, or with a coverage index or class past its rule
   sets, matches nothing at that glyph, as in HarfBuzz. A NULL offset of format 1 was read as a rule set at the start
   of the subtable, and the others threw `NullReferenceException` or `IndexOutOfRangeException` (#252).

@@ -23,6 +23,8 @@ namespace PinataLabs.Typography.Fuzz;
 /// table of glyphs of Teko-Variable.ttf, one of its glyphs, and synthetic 'gvar' and 'cvar' tables that have what Teko lacks:
 /// intermediate regions, shared point numbers, point numbers in words, two axes and 32-bit offsets.
 /// For the <c>font-subsetter</c> target it writes the font seeds of the <c>program</c> target, and not the Type 1 fonts.
+/// For the <c>colr-paint</c> target it writes the COLR table of the test font that has every paint format, and hand-built tables
+/// of a paint that names itself, glyphs that name each other, layers that lead back to an ancestor, and graphs that fan out.
 /// </summary>
 internal static class SeedCorpus
 {
@@ -117,8 +119,22 @@ internal static class SeedCorpus
         WriteMetricsVariations(fonts, metricsVariation);
         string tupleStore = Path.Combine(corpusRoot, TupleVariationStoreOracle.Target);
         WriteTupleVariationStores(fonts, tupleStore);
-        Console.WriteLine($"Wrote seeds to {program}, {type1Plain}, {variationStore}, {metricsVariation}, {tupleStore} and {subsetter}.");
+        string colrPaint = Path.Combine(corpusRoot, ColrPaintOracle.Target);
+        WriteColrPaints(fonts, colrPaint);
+        Console.WriteLine($"Wrote seeds to {program}, {type1Plain}, {variationStore}, {metricsVariation}, {tupleStore}, {subsetter} and {colrPaint}.");
         return 0;
+    }
+
+    // Each seed is a whole COLR table: the table of the test font that has every paint format, and the tables whose graphs the
+    // limits of the traversal are for.
+    private static void WriteColrPaints(string fonts, string directory)
+    {
+        Directory.CreateDirectory(directory);
+        WriteSeed(directory, "colrpaint", GetTable(File.ReadAllBytes(Path.Combine(fonts, "ColrPaint.ttf")), "COLR"));
+        foreach ((string name, byte[] table) in ColrHostileTables.All())
+        {
+            WriteSeed(directory, name, table);
+        }
     }
 
     // Each seed is a whole table, which holds the offsets of its store and mappings.

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Laid-out text, hit testing, carets and selection
