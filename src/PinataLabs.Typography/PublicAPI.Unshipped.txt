@@ -1,4 +1,12 @@
 #nullable enable
+PinataLabs.Typography.TextOptions.Features.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.ShapingFeature>!
+PinataLabs.Typography.TextOptions.Features.set -> void
+PinataLabs.Typography.TextOptions.Language.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag?
+PinataLabs.Typography.TextOptions.Language.set -> void
+PinataLabs.Typography.TextRun.Features.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.ShapingFeature>?
+PinataLabs.Typography.TextRun.Features.set -> void
+PinataLabs.Typography.TextRun.Language.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag?
+PinataLabs.Typography.TextRun.Language.set -> void
 abstract PinataLabs.Typography.FontMetrics.GetColorPaletteEntryNames(System.Globalization.CultureInfo? culture = null) -> System.Collections.Generic.IReadOnlyList<string?>!
 abstract PinataLabs.Typography.FontMetrics.GetColorPalettes(System.Globalization.CultureInfo? culture = null) -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.FontColorPalette!>!
 override PinataLabs.Typography.ColorPalette.Equals(object? obj) -> bool

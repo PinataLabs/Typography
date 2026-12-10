@@ -851,7 +851,7 @@ internal sealed class IndicShaper : DefaultShaper
     // As in HarfBuzz, the font has a feature for the run when the language system of its language lists it and the caller
     // left it on.
     private bool HasFeature(GSubTable gSubTable, in Tag featureTag, GlyphSubstitutionCollection collection)
-        => gSubTable.TryGetFeatureLookups(in featureTag, this.ScriptClass, collection.TextOptions.Language, this.DisabledFeatureTags, out _);
+        => gSubTable.TryGetFeatureLookups(in featureTag, this.ScriptClass, this.textOptions.Language, this.DisabledFeatureTags, out _);
 
     private bool WouldSubstitute(GlyphSubstitutionCollection collection, in Tag featureTag, ReadOnlySpan<GlyphShapingData> buffer)
     {

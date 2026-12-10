@@ -1806,7 +1806,11 @@ public class TextLayoutTests
     private static async Task AssertInterCharacterGap(string fontFile, string text, TextDirection direction, Tag[] disabledFeatures, char first, char last, bool together)
     {
         Font font = new FontCollection().Add(fontFile).CreateFont(24);
-        TextOptions options = new(font) { TextDirection = direction, DisabledFeatureTags = disabledFeatures };
+        TextOptions options = new(font)
+        {
+            TextDirection = direction,
+            Features = [.. disabledFeatures.Select(tag => new ShapingFeature(tag, false))]
+        };
         options.WrappingLength = TextMeasurer.MeasureAdvance(text.AsSpan(0, text.LastIndexOf(' ')), options).Width + 20;
 
         GlyphLayout[] line = GetLines(text, options)[0];

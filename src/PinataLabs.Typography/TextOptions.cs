@@ -18,6 +18,8 @@ public class TextOptions
     private float dpi = 72F;
     private float lineSpacing = 1F;
     private Font? font;
+    private IReadOnlyList<ShapingFeature> features = [];
+    private ResolvedFeatures? resolvedFeatures;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TextOptions"/> class.
@@ -53,8 +55,8 @@ public class TextOptions
         this.FeatureTags = new List<Tag>(options.FeatureTags);
         this.TextRuns = new List<TextRun>(options.TextRuns);
         this.Script = options.Script;
+        this.Features = new List<ShapingFeature>(options.Features);
         this.Language = options.Language;
-        this.DisabledFeatureTags = options.DisabledFeatureTags;
     }
 
     /// <summary>
@@ -213,6 +215,42 @@ public class TextOptions
     public IReadOnlyList<Tag> FeatureTags { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the OpenType features that the shaping turns on or off, such as <c>-liga</c> or <c>+tnum</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The features of a grapheme are <see cref="FeatureTags"/>, each turned on, then these, then the
+    /// <see cref="TextRun.Features"/> of the run that covers it. When a tag is listed more than once, the last entry
+    /// counts. A shaper still turns on the features that its script needs unless one of these turns them off.
+    /// </para>
+    /// <para>
+    /// <see cref="KerningMode"/> applies first, and a <c>kern</c> entry here or in <see cref="TextRun.Features"/> overrides
+    /// it: <c>-kern</c> turns kerning off, also the <c>kern</c> table, and <c>+kern</c> turns it on when
+    /// <see cref="KerningMode"/> is <see cref="KerningMode.None"/>. CSS takes the same order for
+    /// <c>font-feature-settings</c> and <c>font-kerning</c>. A <c>kern</c> tag in <see cref="FeatureTags"/> does not
+    /// override it.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public IReadOnlyList<ShapingFeature> Features
+    {
+        get => this.features;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value, nameof(this.Features));
+            this.features = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the tag of the OpenType language system of the text, such as <c>Tag.Parse("TRK ")</c>. The lookups of
+    /// the language system of the font for the script apply, and the default language system when the font has none for
+    /// this tag. <see langword="null"/>, the default, is the default language system. <see cref="TextRun.Language"/>
+    /// overrides it for a run.
+    /// </summary>
+    public Tag? Language { get; set; }
+
+    /// <summary>
     /// Gets or sets an optional collection of text runs to apply to the body of text.
     /// </summary>
     /// <remarks>
@@ -238,15 +276,28 @@ public class TextOptions
     internal ScriptClass? Script { get; set; }
 
     /// <summary>
-    /// Gets or sets the tag of the OpenType language system of the text. The lookups of the language system of the font
-    /// for the script apply, and the default language system when the font has none for this tag.
+    /// Gets the features that the shaping turns on and off, and the kerning mode that follows from them. The options of
+    /// <see cref="ForShaping"/> keep them, and other options resolve them on each call.
     /// </summary>
-    internal Tag? Language { get; set; }
+    internal ResolvedFeatures ResolvedFeatures => this.resolvedFeatures ?? ResolvedFeatures.Of(this);
 
     /// <summary>
-    /// Gets or sets the tags of the features that no shaper applies, whatever the script, even when the font lists them.
+    /// Gets a copy of these options that shapes text with other features and language, and keeps the features resolved.
+    /// The copy shares the lists of these options, such as <see cref="TextRuns"/>, and nothing changes them while it
+    /// shapes.
     /// </summary>
-    internal IReadOnlyList<Tag> DisabledFeatureTags { get; set; } = [];
+    /// <param name="features">The features of the copy.</param>
+    /// <param name="language">The language of the copy.</param>
+    /// <param name="resolvedFeatures">The features of the copy, resolved.</param>
+    /// <returns>The copy.</returns>
+    internal TextOptions ForShaping(IReadOnlyList<ShapingFeature> features, Tag? language, ResolvedFeatures resolvedFeatures)
+    {
+        TextOptions copy = (TextOptions)this.MemberwiseClone();
+        copy.features = features;
+        copy.Language = language;
+        copy.resolvedFeatures = resolvedFeatures;
+        return copy;
+    }
 
     /// <summary>
     /// Gets the script of a character for the shapers: the script of the text when it has one, and otherwise the

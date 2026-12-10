@@ -439,15 +439,12 @@ internal partial class StreamFontMetrics : FontMetrics
         FallbackMarkPositioner.ZeroMarksBeforeKerning(this, collection, this.positioning);
         this.positioning?.TryUpdatePositions(this, collection);
 
-        // TODO: I don't think we should disable kerning here.
-        if (collection.TextOptions.KerningMode != KerningMode.None)
-        {
-            KerningTable? kern = isTTF
-                ? this.trueTypeFontTables!.Kern
-                : this.compactFontTables!.Kern;
+        // The kerning mode of each run decides whether the kern table kerns it.
+        KerningTable? kern = isTTF
+            ? this.trueTypeFontTables!.Kern
+            : this.compactFontTables!.Kern;
 
-            kern?.UpdatePositions(this, collection, this.positioning);
-        }
+        kern?.UpdatePositions(this, collection, this.positioning);
 
         FallbackMarkPositioner.PlaceMarksAfterKerning(this, collection, this.positioning);
     }

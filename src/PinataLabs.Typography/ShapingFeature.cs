@@ -7,8 +7,9 @@ using PinataLabs.Typography.Tables.AdvancedTypographic;
 namespace PinataLabs.Typography;
 
 /// <summary>
-/// A feature of the font that a caller of <see cref="TextShaper.Shape"/> turns on or off for a run, such as <c>smcp</c> or
-/// <c>liga</c>. It applies to the whole run. A shaper turns on the features that its script needs, and a caller turns off
+/// A feature of the font that a caller turns on or off, such as <c>smcp</c> or <c>liga</c>: for a run of
+/// <see cref="TextShaper.Shape"/>, or in layout with <see cref="TextOptions.Features"/> and <see cref="TextRun.Features"/>.
+/// It applies to the whole run. A shaper turns on the features that its script needs, and a caller turns off
 /// the ones that it does not want. When a run lists a feature more than once, the last entry counts.
 /// </summary>
 public readonly struct ShapingFeature : IEquatable<ShapingFeature>

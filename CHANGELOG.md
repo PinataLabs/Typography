@@ -33,6 +33,13 @@ Unicode conformance suites to that version.
 
 ### Added
 
+- **`TextOptions.Features`, `TextOptions.Language`, `TextRun.Features` and `TextRun.Language`.** Layout can turn an
+  OpenType feature off, such as `liga`, as well as on, and can set the OpenType language system, such as `TRK ` for the
+  Turkish forms of `locl`. A text run sets them for a range of graphemes: its features merge with those of the options
+  by tag, and the last entry for a tag counts. The text is shaped in separate pieces where the features or the language
+  change, as a caller of HarfBuzz shapes a buffer for each, so a ligature does not form across that boundary. A `kern`
+  entry in `Features` overrides `KerningMode`; a `kern` tag in `FeatureTags` does not, as in 1.0.1.
+  `FeatureTags` still turns features on (#253).
 - The `cmap` table of format 13, which maps each range of code points to one glyph, as last resort fonts such as Adobe
   Blank and Last Resort do. Such a font gave `.notdef` for every character (#252).
 - **`WordBreakEnumerator` and `SentenceBreakEnumerator`.** They find the word and sentence boundaries of UAX #29 in a

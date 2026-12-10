@@ -153,7 +153,8 @@ internal class GPosTable : Table
 
             // As in HarfBuzz, the script of the GSUB table chooses the shaper for both tables.
             Tag substitutionScript = fontMetrics.GetGSubTable().GetScriptTag(current);
-            BaseShaper shaper = ShaperFactory.Create(current, substitutionScript, collection.TextOptions, collection[index].IsInUprightRun);
+            TextOptions options = runs.Options;
+            BaseShaper shaper = ShaperFactory.Create(current, substitutionScript, options, collection[index].IsInUprightRun);
 
             if (shaper.MarkZeroingMode == MarkZeroingMode.PreGPos)
             {
@@ -172,11 +173,11 @@ internal class GPosTable : Table
                 features.AddRange(stage.Features);
             }
 
-            bool withRequiredFeature = collection.TextOptions.KerningMode != KerningMode.None
-                || !this.RequiredFeatureIsKerning(current, collection.TextOptions.Language);
+            bool withRequiredFeature = options.ResolvedFeatures.KerningMode != KerningMode.None
+                || !this.RequiredFeatureIsKerning(current, options.Language);
 
             IReadOnlyList<PlannedFeature> enabledFeatures = LookupFeatures.WithoutDisabled(features, shaper.DisabledFeatureTags);
-            if (LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, enabledFeatures, current, collection.TextOptions.Language, withRequiredFeature, positioning: true, out List<(ushort Index, LookupFeatures Features)>? lookups))
+            if (LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, enabledFeatures, current, options.Language, withRequiredFeature, positioning: true, out List<(ushort Index, LookupFeatures Features)>? lookups))
             {
                 // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
                 collection.SetRun(index, count);

@@ -161,6 +161,7 @@ internal static class TextLayout
 
         // Incrementally build out collection of glyphs.
         IReadOnlyList<TextRun> textRuns = BuildTextRuns(text, options);
+        TextRun.SetShapingOptions(textRuns, options);
 
         // First do multiple font runs using the individual text runs.
         bool complete = true;

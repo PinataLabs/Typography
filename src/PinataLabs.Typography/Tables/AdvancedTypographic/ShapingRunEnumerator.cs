@@ -7,12 +7,12 @@ using PinataLabs.Typography.Unicode;
 namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 
 /// <summary>
-/// Splits the glyphs of a collection into the runs that a caller of HarfBuzz shapes in a buffer each: runs of one script,
-/// one direction, in vertical mixed text one orientation, and, for positioning, one font. A character of the scripts
-/// Common, Inherited or Unknown joins the script before it, or the script after it at the start of the text. Han,
-/// Hiragana and Katakana are one script run in Japanese text, as <see cref="GetScriptRunEnd"/> says. A caller
-/// itemizes text by script first, so each piece of a script run keeps the script of the run, also a piece of digits that
-/// runs the other way or of characters that a fallback font draws.
+/// Splits the glyphs of a collection into the runs that a caller of HarfBuzz shapes in a buffer each: runs of one script
+/// and one set of features and language, one direction, in vertical mixed text one orientation, and, for positioning, one
+/// font. A character of the scripts Common, Inherited or Unknown joins the script before it, or the script after it at
+/// the start of the text. Han, Hiragana and Katakana are one script run in Japanese text, as
+/// <see cref="GetScriptRunEnd"/> says. A caller itemizes text by script first, so each piece of a script run keeps the
+/// script of the run, also a piece of digits that runs the other way or of characters that a fallback font draws.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,6 +22,12 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 /// <see cref="GlyphShapingData.IsInUprightRun"/>, before it shapes the runs, so a mark after a ligature of two grapheme
 /// clusters, a glyph that a shaper moves, and a mark of a fallback font keep the orientation of their grapheme cluster.
 /// A glyph of another font ends a run, also a default-ignorable one.
+/// </para>
+/// <para>
+/// The features and the language of a glyph are those of the options of its text run, <see cref="GetOptions"/>. Text runs
+/// whose features and language shape alike share one instance of the options, so a script run ends where the instance
+/// changes. A caller of HarfBuzz shapes text of other features or another language in a buffer of its own, which it
+/// itemizes by script on its own, so the normalizer, GSUB and GPOS all see the same script runs.
 /// </para>
 /// <para>
 /// The end of a run is kept as the number of glyphs after it, as <see cref="IGlyphShapingCollection.RunEnd"/> is, so a
@@ -79,6 +85,11 @@ internal struct ShapingRunEnumerator
     /// Gets the script of the run.
     /// </summary>
     public ScriptClass Script { get; private set; }
+
+    /// <summary>
+    /// Gets the options that shape the run: its features and its language.
+    /// </summary>
+    public readonly TextOptions Options => GetOptions(this.collection, this.Start);
 
     /// <summary>
     /// Gets the runs that a font positions: each run also has the glyphs of one font. HarfBuzz shapes the glyphs of each
@@ -144,7 +155,8 @@ internal struct ShapingRunEnumerator
     /// Gets the end of the script run that starts at a glyph. A character of the scripts Common, Inherited or Unknown
     /// joins the script before it, or the script after it at the start of the run. Any other character of another
     /// script ends the run, also a combining mark, as in a caller of HarfBuzz that itemizes text by script. A glyph of a run
-    /// that the normalizer split keeps the script of that run, <see cref="GlyphShapingData.RunScript"/>.
+    /// that the normalizer split keeps the script of that run, <see cref="GlyphShapingData.RunScript"/>. A glyph of other
+    /// options than the first, <see cref="GetOptions"/>, ends the run too.
     /// </summary>
     /// <remarks>
     /// Han, Hiragana and Katakana are one run in Japanese text, so that a lookup of a Japanese font between a kanji and a
@@ -159,11 +171,12 @@ internal struct ShapingRunEnumerator
     public static int GetScriptRunEnd(IGlyphShapingCollection collection, int start, out ScriptClass script)
     {
         script = GetScript(collection, start);
+        TextOptions options = GetOptions(collection, start);
 
         // The last character of the run that has a script of its own, once the run has one.
         int last = start;
         int end = start + 1;
-        while (end < collection.Count)
+        while (end < collection.Count && GetOptions(collection, end) == options)
         {
             ScriptClass next = GetScript(collection, end);
             if (!HasOwnScript(script))
@@ -197,6 +210,16 @@ internal struct ShapingRunEnumerator
     }
 
     /// <summary>
+    /// Gets the options that shape a glyph: those of its text run, which have the features and the language of the run,
+    /// or those of the collection.
+    /// </summary>
+    /// <param name="collection">The glyphs.</param>
+    /// <param name="index">The index of the glyph.</param>
+    /// <returns>The options.</returns>
+    public static TextOptions GetOptions(IGlyphShapingCollection collection, int index)
+        => collection[index].TextRun.ShapingOptions ?? collection.TextOptions;
+
+    /// <summary>
     /// Gets a value indicating whether the script is one of its own: not Common, Inherited or Unknown.
     /// </summary>
     /// <param name="script">The script.</param>
@@ -207,7 +230,8 @@ internal struct ShapingRunEnumerator
     // Whether the character at end, of Han or kana, continues the run of Han or kana whose last character is at last.
     private static bool AreInOneJapaneseRun(IGlyphShapingCollection collection, ScriptClass script, int last, ScriptClass next, int end)
     {
-        Tag? language = collection.TextOptions.Language;
+        // The options of the run do not change in it, so neither does its language.
+        Tag? language = GetOptions(collection, end).Language;
         if (language is not null)
         {
             return language == JapaneseLanguage || next == script;

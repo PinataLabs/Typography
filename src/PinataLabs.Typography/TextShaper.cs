@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Unicode;
 
@@ -15,8 +14,6 @@ namespace PinataLabs.Typography;
 /// </summary>
 public static class TextShaper
 {
-    private static readonly Tag Kern = Tag.Parse("kern");
-
     /// <summary>
     /// Shapes a run of text.
     /// </summary>
@@ -115,39 +112,20 @@ public static class TextShaper
         return false;
     }
 
+    // ResolvedFeatures reads -kern in the features as no kerning, the kern table too. The shapers of each script run
+    // take the features that ForShaping resolves once.
     private static TextOptions CreateTextOptions(Font font, ShapingOptions options, ScriptClass? script)
     {
-        // The last entry of a feature wins, and the features keep the order of their first entry.
-        List<Tag> tags = [];
-        Dictionary<Tag, bool> enabled = [];
-        foreach (ShapingFeature feature in options.Features)
-        {
-            if (enabled.TryAdd(feature.Tag, feature.Enabled))
-            {
-                tags.Add(feature.Tag);
-            }
-            else
-            {
-                enabled[feature.Tag] = feature.Enabled;
-            }
-        }
-
-        List<Tag> on = [];
-        List<Tag> off = [];
-        foreach (Tag tag in tags)
-        {
-            (enabled[tag] ? on : off).Add(tag);
-        }
-
-        return new TextOptions(font)
+        TextOptions textOptions = new(font)
         {
             // Layers of a color glyph would each be a glyph of the run.
             ColorFontSupport = ColorFontSupport.None,
-            KerningMode = off.Contains(Kern) ? KerningMode.None : KerningMode.Standard,
-            FeatureTags = on,
+            KerningMode = KerningMode.Standard,
+            Features = options.Features,
             Script = script,
             Language = options.Language,
-            DisabledFeatureTags = off,
         };
+
+        return textOptions.ForShaping(textOptions.Features, textOptions.Language, ResolvedFeatures.Of(textOptions));
     }
 }
