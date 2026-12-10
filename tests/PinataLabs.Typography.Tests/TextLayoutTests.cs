@@ -1703,6 +1703,42 @@ public class TextLayoutTests
         await Assert.That(Math.Round(justified.Sum(x => x.AdvanceX) * options.Dpi, 3)).IsEqualTo(Math.Round(options.WrappingLength, 3));
     }
 
+    // CSS Text 3 text-justify: justification must not open gaps between the joined letters of a cursive script. In
+    // "بيت دار", the first line, the beh joins the yeh and the yeh joins the teh, while the dal, the alef and the reh
+    // join nothing after them. In "سلام بَيت", the seen joins the lam-alef ligature, which does not join the meem, and
+    // the fatha sits inside the join of the beh and the yeh. InterCharacter puts its gaps only where letters do not
+    // join, and the line still fills its width. Latin letters do not join, so each gap between them takes padding.
+    [Test]
+    [Arguments("\u0628\u064A\u062A \u062F\u0627\u0631 \u0633\u0644\u0645", TextDirection.RightToLeft, '\u0628', '\u062A', true)]
+    [Arguments("\u0628\u064A\u062A \u062F\u0627\u0631 \u0633\u0644\u0645", TextDirection.RightToLeft, '\u062F', '\u0631', false)]
+    [Arguments("\u0633\u0644\u0627\u0645 \u0628\u064E\u064A\u062A \u062F\u0627\u0631", TextDirection.RightToLeft, '\u0633', '\u0644', true)]
+    [Arguments("\u0633\u0644\u0627\u0645 \u0628\u064E\u064A\u062A \u062F\u0627\u0631", TextDirection.RightToLeft, '\u0644', '\u0645', false)]
+    [Arguments("\u0633\u0644\u0627\u0645 \u0628\u064E\u064A\u062A \u062F\u0627\u0631", TextDirection.RightToLeft, '\u0628', '\u062A', true)]
+    [Arguments("abc def ghi", TextDirection.LeftToRight, 'a', 'c', false)]
+    public async Task InterCharacterJustification_OpensGapsOnlyBetweenLettersThatDoNotJoin(string text, TextDirection direction, char first, char last, bool joined)
+    {
+        Font font = new FontCollection().Add(TestFonts.ArabicFontFile).CreateFont(24);
+        TextOptions options = new(font) { TextDirection = direction };
+        options.WrappingLength = TextMeasurer.MeasureAdvance(text.AsSpan(0, text.LastIndexOf(' ')), options).Width + 20;
+
+        GlyphLayout[] line = GetLines(text, options)[0];
+        options.TextJustification = TextJustification.InterCharacter;
+        GlyphLayout[] justified = GetLines(text, options)[0];
+
+        float span = Math.Abs(X(line, last) - X(line, first));
+        float justifiedSpan = Math.Abs(X(justified, last) - X(justified, first));
+        if (joined)
+        {
+            await Assert.That(justifiedSpan).IsEqualTo(span).Within(0.001F);
+        }
+        else
+        {
+            await Assert.That(justifiedSpan).IsGreaterThan(span + 0.001F);
+        }
+
+        await Assert.That(justified.Sum(x => x.AdvanceX) * options.Dpi).IsEqualTo(options.WrappingLength).Within(0.001F);
+    }
+
     // A joiner that starts a wrapped line has no character before it on the line. TextLayout draws it in the run of the
     // character after it, as BidiParagraph.GetVisualRuns does, not at the level it takes from the space before it. The
     // line is just wider than the text after the space, and the space overflows it. A wrapped line does not start with a
