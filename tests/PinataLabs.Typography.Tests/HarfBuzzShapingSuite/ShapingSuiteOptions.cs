@@ -155,12 +155,24 @@ internal sealed class ShapingSuiteOptions
 
                     break;
                 case "font-size":
-                    // One size, or a horizontal and a vertical size.
-                    float[] sizes = [.. value.Split(',').Select(v => float.Parse(v, NumberStyles.Float, CultureInfo.InvariantCulture))];
-                    fontSize = (sizes[0], sizes[^1]);
+                    // One size, or a horizontal and a vertical size, or upem for the units of the font.
+                    if (value == "upem")
+                    {
+                        fontSize = null;
+                        break;
+                    }
+
+                    string[] sizeParts = value.Split(',');
+                    if (sizeParts.Length > 2 || !TryParseNumber(sizeParts[0], out float sizeX) || !TryParseNumber(sizeParts[^1], out float sizeY))
+                    {
+                        skip = $"--font-size={value}: the runner reads a size or two sizes separated by a comma.";
+                        return false;
+                    }
+
+                    fontSize = (sizeX, sizeY);
                     break;
                 case "direction":
-                    switch (char.ToLowerInvariant(value[0]))
+                    switch (value.Length > 0 ? char.ToLowerInvariant(value[0]) : ' ')
                     {
                         case 'l':
                             direction = TextDirection.LeftToRight;
@@ -198,8 +210,14 @@ internal sealed class ShapingSuiteOptions
                 case "variations":
                     foreach (string variation in value.Split(',', StringSplitOptions.RemoveEmptyEntries))
                     {
-                        string[] parts = variation.Split('=');
-                        variations.Add(new(Tag.Parse(parts[0].PadRight(4)), float.Parse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture)));
+                        string[] parts = variation.Split(['=', ' '], 2, StringSplitOptions.TrimEntries);
+                        if (parts.Length != 2 || parts[0].Length == 0 || !TryParseNumber(parts[1], out float axisValue))
+                        {
+                            skip = $"--variations={variation}: the runner reads a variation as tag=value.";
+                            return false;
+                        }
+
+                        variations.Add(new(ToTag(parts[0]), axisValue));
                     }
 
                     break;
@@ -221,6 +239,12 @@ internal sealed class ShapingSuiteOptions
             removeDefaultIgnorables);
         return true;
     }
+
+    private static bool TryParseNumber(string text, out float value)
+        => float.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+
+    // HarfBuzz reads the first four characters of a tag, and pads a shorter tag with spaces.
+    private static Tag ToTag(string text) => Tag.Parse((text.Length > 4 ? text[..4] : text).PadRight(4));
 
     // HarfBuzz reads the first four letters of a script, in any case, as its ISO 15924 code.
     private static ScriptClass? FindScript(string value)
@@ -248,13 +272,31 @@ internal sealed class ShapingSuiteOptions
             return false;
         }
 
-        bool enabled = text[0] != '-';
+        text = text.Trim();
+        bool enabled = !text.StartsWith('-');
         string tag = text.TrimStart('+', '-');
         int equals = tag.IndexOf('=');
         if (equals >= 0)
         {
-            int value = int.Parse(tag[(equals + 1)..], CultureInfo.InvariantCulture);
+            string valueText = tag[(equals + 1)..].Trim();
             tag = tag[..equals];
+
+            // hb_feature_from_string reads on and off as 1 and 0.
+            int value;
+            if (valueText == "on")
+            {
+                value = 1;
+            }
+            else if (valueText == "off")
+            {
+                value = 0;
+            }
+            else if (!int.TryParse(valueText, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+            {
+                skip = $"--features={text}: the runner reads a value that is on, off or a number.";
+                return false;
+            }
+
             if (value > 1)
             {
                 skip = $"--features={text}: ShapingFeature is on or off, and has no alternate index.";
@@ -264,7 +306,13 @@ internal sealed class ShapingSuiteOptions
             enabled = value == 1;
         }
 
-        feature = new(Tag.Parse(tag.PadRight(4)), enabled);
+        if (tag.Length == 0)
+        {
+            skip = $"--features={text}: the feature has no tag.";
+            return false;
+        }
+
+        feature = new(ToTag(tag), enabled);
         return true;
     }
 

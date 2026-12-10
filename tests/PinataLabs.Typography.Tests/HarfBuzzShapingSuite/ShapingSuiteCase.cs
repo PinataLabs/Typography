@@ -27,12 +27,13 @@ internal sealed record ShapingSuiteCase(string Key, string FontPath, string Opti
 
     /// <summary>
     /// Reads the cases of a <c>.tests</c> file. A file whose <c>@shaper</c> or <c>@shapers</c> header does not name the
-    /// OpenType shaper gives its cases with the reason that they are skipped.
+    /// OpenType shaper gives its cases with the reason that they are skipped, as does a line with unicodes that a string
+    /// cannot hold.
     /// </summary>
     /// <param name="suite">The name of the suite, such as <c>in-house</c>.</param>
     /// <param name="path">The full path of the file.</param>
-    /// <returns>Each case, and the reason it is skipped by the header, or <see langword="null"/>.</returns>
-    public static IEnumerable<(ShapingSuiteCase Case, string? HeaderSkip)> Read(string suite, string path)
+    /// <returns>Each case, and the reason it is skipped, or <see langword="null"/>.</returns>
+    public static IEnumerable<(ShapingSuiteCase Case, string? Skip)> Read(string suite, string path)
     {
         string directory = Path.GetDirectoryName(path)!;
         string? headerSkip = null;
@@ -59,21 +60,41 @@ internal sealed record ShapingSuiteCase(string Key, string FontPath, string Opti
 
             string key = $"{suite}/{Path.GetFileName(path)}:{i + 1}";
             string fontPath = Path.GetFullPath(Path.Combine(directory, fields[0]));
-            yield return (new(key, fontPath, fields[1], ReadUnicodes(fields[2]), fields[3]), headerSkip);
+            string? lineSkip = TryReadUnicodes(fields[2], out string text, out string? unicodesSkip) ? headerSkip : unicodesSkip;
+            yield return (new(key, fontPath, fields[1], text, fields[3]), lineSkip);
         }
     }
 
-    // Gives the text of a list such as U+0041,U+0301.
-    private static string ReadUnicodes(string unicodes)
+    // Reads a list of code points as hb-shape reads --unicodes: hexadecimal numbers that may start with U+ or 0x, separated
+    // by commas or white space. A value that is not a Unicode scalar value, which a string cannot hold as one code point,
+    // skips the case with the reason.
+    private static bool TryReadUnicodes(string unicodes, out string text, out string? skip)
     {
-        StringBuilder text = new();
-        foreach (string unicode in unicodes.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        StringBuilder builder = new();
+        text = string.Empty;
+        skip = null;
+        foreach (string unicode in unicodes.Split([',', ' ', '	'], StringSplitOptions.RemoveEmptyEntries))
         {
-            string hex = unicode.StartsWith("U+", StringComparison.OrdinalIgnoreCase) ? unicode[2..] : unicode;
-            text.Append(char.ConvertFromUtf32(int.Parse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
+            string hex = unicode.StartsWith("U+", StringComparison.OrdinalIgnoreCase) || unicode.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                ? unicode[2..]
+                : unicode;
+            if (!uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint value))
+            {
+                skip = $"The unicodes have '{unicode}', which is not a hexadecimal number.";
+                return false;
+            }
+
+            if (!Rune.IsValid(value))
+            {
+                skip = $"The unicodes have {unicode}, which is not a Unicode scalar value, so a string cannot hold it as one code point.";
+                return false;
+            }
+
+            builder.Append(char.ConvertFromUtf32((int)value));
         }
 
-        return text.ToString();
+        text = builder.ToString();
+        return true;
     }
 
     // Only the shapers of a file matter: the runner has one set of font functions and one face loader.

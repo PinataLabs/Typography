@@ -64,9 +64,9 @@ public class HarfBuzzShapingSuiteTests
         List<(string Key, Outcome Outcome, string Detail)> results = [];
         foreach (string file in Directory.GetFiles(Path.Combine(DataPath, suite, "tests"), "*.tests").Order(StringComparer.Ordinal))
         {
-            foreach ((ShapingSuiteCase test, string? headerSkip) in ShapingSuiteCase.Read(suite, file))
+            foreach ((ShapingSuiteCase test, string? caseSkip) in ShapingSuiteCase.Read(suite, file))
             {
-                string? skip = headerSkip
+                string? skip = caseSkip
                     ?? (disabled.Contains(Path.GetFileName(file)) ? "HarfBuzz lists the file in text-rendering-tests/DISABLED." : null);
                 results.Add(skip is null ? Run(test, fonts) : (test.Key, Outcome.Skip, skip));
             }
@@ -97,22 +97,22 @@ public class HarfBuzzShapingSuiteTests
             return (test.Key, Outcome.Skip, "--remove-default-ignorables: TextShaper.Shape keeps default ignorables as glyphs.");
         }
 
-        string fontKey = test.FontPath + "|" + string.Join(',', options.Variations);
-        if (!fonts.TryGetValue(fontKey, out LoadedFont? font))
-        {
-            font = new LoadedFont(test.FontPath, options.Variations);
-            fonts[fontKey] = font;
-        }
-
-        if (font.AatSkip is not null)
-        {
-            return (test.Key, Outcome.Skip, font.AatSkip);
-        }
-
         string actual;
         bool threw = false;
         try
         {
+            string fontKey = test.FontPath + "|" + string.Join(',', options.Variations);
+            if (!fonts.TryGetValue(fontKey, out LoadedFont? font))
+            {
+                font = new LoadedFont(test.FontPath, options.Variations);
+                fonts[fontKey] = font;
+            }
+
+            if (font.AatSkip is not null)
+            {
+                return (test.Key, Outcome.Skip, font.AatSkip);
+            }
+
             actual = Print(test, options, font, TextShaper.Shape(font.Font, test.Text, options.Options));
         }
         catch (Exception ex)
@@ -248,7 +248,7 @@ public class HarfBuzzShapingSuiteTests
     }
 
     // A font of the suite, loaded when a case first shapes with it.
-    private sealed class LoadedFont
+    internal sealed class LoadedFont
     {
         private readonly string path;
         private readonly FontVariation[] variations;
@@ -309,14 +309,22 @@ public class HarfBuzzShapingSuiteTests
         }
 
         // HarfBuzz shapes with morx when a font has it and no GSUB, and positions with kerx or trak when it has no GPOS.
-        // The library reads none of these tables.
-        private static string? GetAatSkip(byte[] data)
+        // The library reads none of these tables. A file that is not a single sfnt font, or whose table directory is cut
+        // short, has no skip: the library decides what to do with it.
+        internal static string? GetAatSkip(byte[] data)
         {
+            const int headerSize = 12;
+            const int recordSize = 16;
+            if (data.Length < headerSize || !IsSfntVersion(BinaryPrimitives.ReadUInt32BigEndian(data)))
+            {
+                return null;
+            }
+
+            int count = Math.Min(BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(4)), (data.Length - headerSize) / recordSize);
             HashSet<string> tables = [];
-            int count = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(4));
             for (int i = 0; i < count; i++)
             {
-                tables.Add(Encoding.ASCII.GetString(data, 12 + (16 * i), 4));
+                tables.Add(Encoding.ASCII.GetString(data, headerSize + (recordSize * i), 4));
             }
 
             if ((tables.Contains("morx") || tables.Contains("mort")) && !tables.Contains("GSUB"))
@@ -331,5 +339,8 @@ public class HarfBuzzShapingSuiteTests
 
             return null;
         }
+
+        // 0x00010000, OTTO, true and typ1 start a single font. ttcf starts a collection, which the runner does not load.
+        private static bool IsSfntVersion(uint version) => version is 0x00010000 or 0x4F54544F or 0x74727565 or 0x74797031;
     }
 }
