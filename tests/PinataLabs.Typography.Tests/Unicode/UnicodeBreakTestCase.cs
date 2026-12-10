@@ -27,7 +27,10 @@ internal readonly record struct UnicodeBreakTestCase(int LineNumber, int[] CodeP
         }
     }
 
+    // The format of LineBreakTest.txt, WordBreakTest.txt and SentenceBreakTest.txt:
     // https://www.unicode.org/Public/UCD/latest/ucd/auxiliary/LineBreakTest.html
+    // https://www.unicode.org/Public/UCD/latest/ucd/auxiliary/WordBreakTest.html
+    // https://www.unicode.org/Public/UCD/latest/ucd/auxiliary/SentenceBreakTest.html
     public static List<UnicodeBreakTestCase> Read(string fileName)
     {
         string[] lines = File.ReadAllLines(Path.Combine(TestEnvironment.UnicodeTestDataFullPath, fileName));
