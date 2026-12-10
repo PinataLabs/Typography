@@ -122,6 +122,19 @@ Unicode conformance suites to that version.
   `IGlyphRendererExtensions.Render(IGlyphRenderer, LaidOutText)`.** They draw a laid-out text without laying it out
   again, with the options that it was laid out with: its `Origin`, `Dpi`, `HintingMode` and `ColorFontSupport`. A caller
   that draws what it has measured pays for one layout instead of two (#297).
+- **`LaidOutText.GetCaretPosition` and `CaretPosition`.** `GetCaretPosition(stringIndex, trailing)` gives the place of a
+  text caret as a segment, `Start` to `End`, with the `LineIndex` of its line and `IsRightToLeft` for the direction of
+  its grapheme. The segment spans the line box across a horizontal line, and runs across the column in a vertical one.
+  The index is a UTF-16 index, and the caret stops at grapheme boundaries, so an index inside a grapheme moves back to
+  its start, as in DirectWrite's `HitTestTextPosition`. The leading edge of a grapheme is the edge where reading begins,
+  so it is the right edge in right-to-left text. At the boundary of two runs of different directions the position after
+  one grapheme and the position before the next are two places, and the caller picks one. Inside a ligature a caret
+  stops where the GDEF ligature carets of the font put it, and divides the advance evenly when the font has none. An
+  index of `TextLength` is the trailing edge of the last grapheme, and an index outside the text throws
+  `ArgumentOutOfRangeException`. For text that ends in a hard line break the index of `TextLength` is on the empty line
+  after the break, where an editor types, at the start edge of its paragraph and with a `LineIndex` equal to the length
+  of `Lines`. A character that the font deletes has no width and sits at the edge of the grapheme before it, and the
+  hyphen that a break adds is no part of the letter before it (#299, part C of #262; ADR 0003).
 
 ### Changed
 

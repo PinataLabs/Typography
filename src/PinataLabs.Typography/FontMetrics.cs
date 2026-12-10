@@ -375,8 +375,14 @@ public abstract class FontMetrics
     /// </summary>
     /// <param name="glyphId">The ID of the ligature glyph.</param>
     /// <param name="vertical"><see langword="true"/> to read a format 2 caret from the y axis of its point, as vertical text advances along it.</param>
+    /// <param name="alongTheOutline">
+    /// <see langword="true"/> to give a vertical format 2 caret as the y coordinate of its point, in the space of the glyph
+    /// outline, as a format 1 or 3 caret is. <see langword="false"/> to give it as HarfBuzz does, which is the distance of
+    /// the point from the vertical origin of the glyph, and is a different measure from the other two formats. A horizontal
+    /// caret is the same either way.
+    /// </param>
     /// <returns>The carets, which are empty when the font has none for the glyph.</returns>
-    internal abstract float[] GetLigatureCarets(ushort glyphId, bool vertical);
+    internal abstract float[] GetLigatureCarets(ushort glyphId, bool vertical, bool alongTheOutline = false);
 
     /// <summary>
     /// Gets what the Arabic fallback shaper needs from the font. The font builds it once.

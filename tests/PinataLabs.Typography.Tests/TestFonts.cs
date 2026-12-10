@@ -48,6 +48,12 @@ public static class TestFonts
 
     public static string ShortMetricsFontToolsReference => GetFullPath("ShortMetrics.fonttools.json");
 
+    // Built by tests/tools/generate_caret_positions_fonts.py. The two fonts have the same ligatures, and only the first has
+    // GDEF ligature carets.
+    public static string CaretPositionsFile => GetFullPath("CaretPositions.ttf");
+
+    public static string CaretPositionsNoCaretsFile => GetFullPath("CaretPositionsNoCarets.ttf");
+
     // Built by tests/tools/generate_missing_os2_fonts.py, which also writes the HarfBuzz reference.
     // The face is the file name without "NoOs2-", such as "Regular.ttf".
     public static string NoOs2File(string face) => GetFullPath($"NoOs2-{face}");
