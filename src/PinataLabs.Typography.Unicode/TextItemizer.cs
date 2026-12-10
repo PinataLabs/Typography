@@ -59,7 +59,7 @@ public static class TextItemizer
     /// </param>
     /// <param name="language">
     /// The BCP 47 language tag of the text, such as <c>ja</c> or <c>zh-Hans</c>, or <see langword="null"/> or empty for
-    /// text of no language. Han, Hiragana and Katakana are one run when the primary subtag is <c>ja</c>, in any case, or
+    /// text of no language. Han, Hiragana and Katakana are one run when the primary subtag is <c>ja</c>, in any case and ended by <c>-</c> or the <c>_</c> of a POSIX locale, or
     /// when there is no language.
     /// </param>
     /// <returns>The runs, which cover all of the text but the characters that rule X9 removes, other than U+200C and U+200D.</returns>
@@ -103,7 +103,7 @@ public static class TextItemizer
     /// <param name="lineLength">The number of code units in the line.</param>
     /// <param name="language">
     /// The BCP 47 language tag of the text, such as <c>ja</c> or <c>zh-Hans</c>, or <see langword="null"/> or empty for
-    /// text of no language. Han, Hiragana and Katakana are one run when the primary subtag is <c>ja</c>, in any case, or
+    /// text of no language. Han, Hiragana and Katakana are one run when the primary subtag is <c>ja</c>, in any case and ended by <c>-</c> or the <c>_</c> of a POSIX locale, or
     /// when there is no language.
     /// </param>
     /// <returns>The runs of the line.</returns>
@@ -137,5 +137,5 @@ public static class TextItemizer
     // make it a paragraph with kana, so text of no language joins them as Japanese text does.
     private static bool JoinsHanAndKana(string? language)
         => string.IsNullOrEmpty(language)
-        || (language.StartsWith("ja", StringComparison.OrdinalIgnoreCase) && (language.Length == 2 || language[2] == '-'));
+        || (language.StartsWith("ja", StringComparison.OrdinalIgnoreCase) && (language.Length == 2 || language[2] is '-' or '_'));
 }

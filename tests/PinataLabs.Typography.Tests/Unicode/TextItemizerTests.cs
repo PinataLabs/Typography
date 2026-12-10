@@ -195,6 +195,7 @@ public class TextItemizerTests
     [Arguments("ja")]
     [Arguments("ja-JP")]
     [Arguments("JA-jp")]
+    [Arguments("ja_JP")]
     public async Task HanAndKanaOfJapaneseTextAreOneHanRun(string language)
         => await AssertRuns(Japanese, BidiParagraphDirection.Auto, language, new ItemizedRun(0, 7, ScriptClass.Han, 0));
 
