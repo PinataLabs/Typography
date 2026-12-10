@@ -49,6 +49,15 @@ public class ScriptRunContextTests
         ["ZHS"] = Tag.Parse("ZHS "),
     };
 
+    // The BCP 47 language that a caller of TextItemizer gives for each kind of row of text of no language or of a language.
+    private static readonly Dictionary<string, string?> ItemizerLanguages = new()
+    {
+        [ScriptRuns] = null,
+        [ParagraphRuns] = null,
+        ["JAN"] = "ja",
+        ["ZHS"] = "zh-Hans",
+    };
+
     private static readonly JsonElement[][] Rows = JsonSerializer.Deserialize<Reference>(
         File.ReadAllText(TestFonts.ScriptRunContextHarfBuzzReference),
         Options)!.Rows;
@@ -163,6 +172,94 @@ public class ScriptRunContextTests
 
         await Assert.That(different).IsEmpty();
     }
+
+    // Issue #248. TextItemizer splits each paragraph of a row into the Han and kana runs that the shaper splits it into,
+    // with the script that the shaper gives each run. TextItemizer itemizes each paragraph on its own, so the shaper is
+    // given each paragraph on its own too.
+    [Test]
+    public async Task TextItemizerGivesTheHanAndKanaRunsThatTheShaperGives()
+    {
+        Font font = new FontCollection().Add(TestFonts.ScriptRunContextFile).CreateFont(12);
+        List<string> different = [];
+        int compared = 0;
+        foreach (JsonElement[] row in Rows.Where(row => ItemizerLanguages.ContainsKey(row[2].GetString()!) && row[1].GetString()!.Any(IsHanOrKana)))
+        {
+            string text = row[1].GetString()!;
+            string kind = row[2].GetString()!;
+            foreach (BidiParagraph paragraph in BidiParagraph.ResolveAll(text, BidiParagraphDirection.LeftToRight))
+            {
+                string expected = DescribeRuns(ShaperScriptRuns(font, text.Substring(paragraph.Start, paragraph.Length), paragraph.Start, kind));
+                string actual = DescribeRuns(TextItemizer.Itemize(paragraph, paragraph.Start, paragraph.Length, ItemizerLanguages[kind])
+                    .Select(run => (run.Start, run.Length, run.Script)));
+                if (expected != actual)
+                {
+                    different.Add($"{row[0].GetString()} {kind} expected [{expected}] actual [{actual}]");
+                }
+
+                compared++;
+            }
+        }
+
+        await Assert.That(compared).IsGreaterThanOrEqualTo(12);
+        await Assert.That(different).IsEmpty();
+    }
+
+    // Issue #248. A caller that itemizes text with TextItemizer and shapes each run with the script of the run gets the
+    // kern pair of U+6F22 and U+3042 in Japanese text and in text of no language, and not in Chinese text, as HarfBuzz
+    // gives the runs of the shaper.
+    [Test]
+    [Arguments("HanBeforeKana", ScriptRuns)]
+    [Arguments("HanBeforeKana", "JAN")]
+    [Arguments("HanBeforeKana", "ZHS")]
+    [Arguments("KanaBeforeHan", ScriptRuns)]
+    [Arguments("KanaBeforeHan", "JAN")]
+    [Arguments("KanaBeforeHan", "ZHS")]
+    public async Task ShapingTheRunsOfTextItemizerGivesThePlacesThatHarfBuzzGives(string name, string kind)
+    {
+        Font font = new FontCollection().Add(TestFonts.ScriptRunContextFile).CreateFont(12);
+        JsonElement[] row = Rows.Single(row => row[0].GetString() == name && row[2].GetString() == kind);
+        string text = row[1].GetString()!;
+        Tag? language = Languages.TryGetValue(kind, out Tag tag) ? tag : null;
+
+        List<(int Id, int X, int Y)> places = [];
+        int pen = 0;
+        foreach (ItemizedRun run in TextItemizer.Itemize(text, BidiParagraphDirection.Auto, ItemizerLanguages[kind]))
+        {
+            ShapingOptions options = new() { Script = run.Script, Language = language };
+            foreach (ShapedGlyph glyph in TextShaper.Shape(font, text.AsSpan(run.Start, run.Length), options))
+            {
+                places.Add((glyph.GlyphId, pen + glyph.XOffset, glyph.YOffset));
+                pen += glyph.XAdvance;
+            }
+        }
+
+        await Assert.That(GlyphPlaces.Describe(places)).IsEqualTo(GlyphPlaces.Describe(row[3]));
+    }
+
+    private static bool IsHanOrKana(char c) => c is (>= '\u3040' and <= '\u30FF') or (>= '\u4E00' and <= '\u9FFF');
+
+    // The script runs that ShapingRunEnumerator.GetScriptRunEnd splits a text into, as the shaper splits it. Each
+    // character of the rows is one UTF-16 code unit and one glyph.
+    private static IEnumerable<(int Start, int Length, ScriptClass Script)> ShaperScriptRuns(Font font, string text, int offset, string kind)
+    {
+        TextOptions options = new(font) { Language = Languages.TryGetValue(kind, out Tag language) ? language : null };
+        GlyphSubstitutionCollection collection = new(options);
+        TextRun textRun = new() { Start = 0, End = text.Length, Font = font };
+        for (int i = 0; i < text.Length; i++)
+        {
+            collection.AddGlyph(1, new CodePoint(text[i]), TextDirection.LeftToRight, textRun, i, i, i);
+        }
+
+        for (int start = 0; start < collection.Count;)
+        {
+            int end = ShapingRunEnumerator.GetScriptRunEnd(collection, start, out ScriptClass script);
+            yield return (offset + start, end - start, script);
+            start = end;
+        }
+    }
+
+    private static string DescribeRuns(IEnumerable<(int Start, int Length, ScriptClass Script)> runs)
+        => string.Join(' ', runs.OrderBy(run => run.Start).Select(run => $"{run.Start}+{run.Length} {run.Script}"));
 
     // The place of each glyph: the sum of the advances before it, and its offset.
     private static IEnumerable<(int Id, int X, int Y)> Places(ShapedGlyph[] glyphs)
