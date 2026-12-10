@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tests.Fakes;
 using PinataLabs.Typography.Unicode;
 
@@ -1703,22 +1704,72 @@ public class TextLayoutTests
         await Assert.That(Math.Round(justified.Sum(x => x.AdvanceX) * options.Dpi, 3)).IsEqualTo(Math.Round(options.WrappingLength, 3));
     }
 
-    // CSS Text 3 text-justify: justification must not open gaps between the joined letters of a cursive script. In
-    // "بيت دار", the first line, the beh joins the yeh and the yeh joins the teh, while the dal, the alef and the reh
-    // join nothing after them. In "سلام بَيت", the seen joins the lam-alef ligature, which does not join the meem, and
-    // the fatha sits inside the join of the beh and the yeh. InterCharacter puts its gaps only where letters do not
-    // join, and the line still fills its width. Latin letters do not join, so each gap between them takes padding.
+    // CSS Text 3 text-justify: justification opens gaps only between grapheme clusters, and never between the joined
+    // letters of a cursive script. In "بيت دار", the first line, the beh joins the yeh and the yeh joins the teh, while
+    // the dal, the alef and the reh join nothing after them. In "سلام بَيت", the seen joins the lam-alef ligature, which
+    // does not join the meem, and the fatha sits inside the join of the beh and the yeh. A letter that joins the letter
+    // after it joins nothing else beside it: a bracket or a Latin letter that rule L2 puts next to it takes a gap. A
+    // mark stays on its base, the fatha that a lam-alef ligature skips as well, and the line still fills its width.
     [Test]
     [Arguments("\u0628\u064A\u062A \u062F\u0627\u0631 \u0633\u0644\u0645", TextDirection.RightToLeft, '\u0628', '\u062A', true)]
     [Arguments("\u0628\u064A\u062A \u062F\u0627\u0631 \u0633\u0644\u0645", TextDirection.RightToLeft, '\u062F', '\u0631', false)]
     [Arguments("\u0633\u0644\u0627\u0645 \u0628\u064E\u064A\u062A \u062F\u0627\u0631", TextDirection.RightToLeft, '\u0633', '\u0644', true)]
     [Arguments("\u0633\u0644\u0627\u0645 \u0628\u064E\u064A\u062A \u062F\u0627\u0631", TextDirection.RightToLeft, '\u0644', '\u0645', false)]
     [Arguments("\u0633\u0644\u0627\u0645 \u0628\u064E\u064A\u062A \u062F\u0627\u0631", TextDirection.RightToLeft, '\u0628', '\u062A', true)]
+    [Arguments("\u0633\u0644\u064E\u0627\u0645 \u062F\u0627\u0631 \u0633\u0644\u0645", TextDirection.RightToLeft, '\u0644', '\u064E', true)]
+    [Arguments("\u0633\u0644\u064E\u0627\u0645 \u062F\u0627\u0631 \u0633\u0644\u0645", TextDirection.RightToLeft, '\u0644', '\u0645', false)]
+    [Arguments("\u0633\u0644\u0627\u064E\u0645 \u062F\u0627\u0631 \u0633\u0644\u0645", TextDirection.RightToLeft, '\u0644', '\u064E', true)]
+    [Arguments("\u062F\u064E\u0627\u0631 \u0628\u064A\u062A \u0633\u0644\u0645", TextDirection.RightToLeft, '\u062F', '\u064E', true)]
+    [Arguments("\u062F\u064E\u0627\u0631 \u0628\u064A\u062A \u0633\u0644\u0645", TextDirection.RightToLeft, '\u064E', '\u0627', false)]
+    [Arguments("(\u0628\u064A\u062A) \u062F\u0627\u0631", TextDirection.LeftToRight, '\u0628', ')', false)]
+    [Arguments("(\u0628\u064A\u062A) \u062F\u0627\u0631", TextDirection.LeftToRight, '(', '\u062A', false)]
+    [Arguments("\u0628\u064A\u062Aabc \u062F\u0627\u0631", TextDirection.LeftToRight, '\u0628', 'a', false)]
     [Arguments("abc def ghi", TextDirection.LeftToRight, 'a', 'c', false)]
-    public async Task InterCharacterJustification_OpensGapsOnlyBetweenLettersThatDoNotJoin(string text, TextDirection direction, char first, char last, bool joined)
+    public async Task InterCharacterJustification_OpensGapsOnlyBetweenClustersThatDoNotJoin(string text, TextDirection direction, char first, char last, bool together)
+        => await AssertInterCharacterGap(TestFonts.ArabicFontFile, text, direction, [], first, last, together);
+
+    // A letter that the caller draws without its joining form joins nothing, so it takes a gap.
+    [Test]
+    public async Task InterCharacterJustification_OpensGapsAfterLettersWhoseJoiningFormIsDisabled()
+        => await AssertInterCharacterGap(
+            TestFonts.ArabicFontFile,
+            "\u0628\u064A\u062A \u062F\u0627\u0631 \u0633\u0644\u0645",
+            TextDirection.RightToLeft,
+            [Tag.Parse("init"), Tag.Parse("medi")],
+            '\u0628',
+            '\u064A',
+            false);
+
+    // A combining mark is in the grapheme cluster of its base, so it takes no gap from it.
+    [Test]
+    public async Task InterCharacterJustification_KeepsACombiningMarkOnItsBase()
+        => await AssertInterCharacterGap(TestFonts.OpenSansFile, "aq\u0301b cd ef", TextDirection.LeftToRight, [], 'q', '\u0301', true);
+
+    // The font has no glyph for the syllable, so the shaper draws it as the glyphs of its jamo, two of them at the
+    // offset of the first. They are one grapheme cluster, so no gap opens between them.
+    [Test]
+    public async Task InterCharacterJustification_KeepsTheGlyphsOfOneGraphemeClusterTogether()
     {
-        Font font = new FontCollection().Add(TestFonts.ArabicFontFile).CreateFont(24);
-        TextOptions options = new(font) { TextDirection = direction };
+        const string text = "\u1100\u1161\uD7CB \u1100\u1161\uD7CB \u1100\u1161\uD7CB";
+        Font font = new FontCollection().Add(TestFonts.NotoSansKRRegular).CreateFont(24);
+        TextOptions options = new(font);
+        options.WrappingLength = TextMeasurer.MeasureAdvance(text.AsSpan(0, text.LastIndexOf(' ')), options).Width + 20;
+
+        GlyphLayout[] line = GetLines(text, options)[0];
+        options.TextJustification = TextJustification.InterCharacter;
+        GlyphLayout[] justified = GetLines(text, options)[0];
+
+        int space = Array.FindIndex(line, x => x.CodePoint == new CodePoint(' '));
+        await Assert.That(space).IsGreaterThan(1);
+        float span = line[space - 1].PenLocation.X - line[0].PenLocation.X;
+        await Assert.That(justified[space - 1].PenLocation.X - justified[0].PenLocation.X).IsEqualTo(span).Within(0.001F);
+        await Assert.That(justified.Sum(x => x.AdvanceX) * options.Dpi).IsEqualTo(options.WrappingLength).Within(0.001F);
+    }
+
+    private static async Task AssertInterCharacterGap(string fontFile, string text, TextDirection direction, Tag[] disabledFeatures, char first, char last, bool together)
+    {
+        Font font = new FontCollection().Add(fontFile).CreateFont(24);
+        TextOptions options = new(font) { TextDirection = direction, DisabledFeatureTags = disabledFeatures };
         options.WrappingLength = TextMeasurer.MeasureAdvance(text.AsSpan(0, text.LastIndexOf(' ')), options).Width + 20;
 
         GlyphLayout[] line = GetLines(text, options)[0];
@@ -1727,7 +1778,7 @@ public class TextLayoutTests
 
         float span = Math.Abs(X(line, last) - X(line, first));
         float justifiedSpan = Math.Abs(X(justified, last) - X(justified, first));
-        if (joined)
+        if (together)
         {
             await Assert.That(justifiedSpan).IsEqualTo(span).Within(0.001F);
         }
