@@ -71,7 +71,7 @@ TextRenderer.RenderTextTo(renderer, laidOut);
 | `GlyphBounds(CodePoint codePoint, in FontRectangle bounds, int graphemeIndex, int stringIndex)` | Makes a value with an index into the text. |
 | `Codepoint` | The code point that the glyph came from. |
 | `Bounds` | The rectangle that the method measured. |
-| `StringIndex` | The UTF-16 index in the text of the first character of the glyph's cluster. A mark, each layer of a color glyph, and each glyph of a ligature take the index of the first character of their cluster, as `ShapedGlyph.Cluster` does. |
+| `StringIndex` | The UTF-16 index in the text of the first character of the glyph's cluster. A mark, each layer of a COLR version 0 color glyph, and each glyph of a ligature take the index of the first character of their cluster, as `ShapedGlyph.Cluster` does. |
 | `GraphemeIndex` | The index in the text of the grapheme cluster that the glyph came from, as `TextRun.Start` counts. |
 
 `GlyphBounds` does not override `Equals`, so two values are equal only when the code point, the bounds and both

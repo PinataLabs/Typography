@@ -34,7 +34,7 @@ public class PaintRecorderTests
     public async Task ASolidFillIsClippedToTheGlyphOutline()
     {
         // Glyph 4 of ColrPaint.ttf, at U+E000, fills the outline of glyph 1, a box, with palette entry 0.
-        PaintRecorder recorder = Record("");
+        PaintRecorder recorder = Record("\uE000");
 
         await Assert.That(string.Join('\n', recorder.Lines)).IsEqualTo(
             """

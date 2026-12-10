@@ -126,7 +126,7 @@ the value can be a cache key.
 | `GlyphColor` | `GlyphColor` | The color of a color layer. |
 | `LayoutMode` | `GlyphLayoutMode` | `Horizontal`, `Vertical` or `VerticalRotated`. |
 | `TextRun` | `TextRun` | The run that the glyph is in. |
-| `ColorPaletteIndex` | `int` | The CPAL palette that colors a `ColrPaint` glyph, as the library resolves `TextOptions.ColorPalette` for the font. It is 0 for other glyphs. |
+| `ColorPaletteIndex` | `int` | The CPAL palette that colors a `ColrPaint` glyph, as the library resolves `TextOptions.ColorPalette` for the font. It is 0 for other glyphs, and 0 when the font has no CPAL table. Every `PaintColor` of such a font has `IsForeground` set. |
 
 Equality compares `GlyphId`, `FontMetrics` by reference, `PointSize`, `Dpi`, `GlyphType`, `GlyphColor`,
 `ColorPaletteIndex`, `LayoutMode`, and the `TextAttributes` and `TextDecorations` of the run.

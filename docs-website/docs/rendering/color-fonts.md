@@ -103,8 +103,15 @@ BeginGlyph(bounds, parameters)                  -> parameters.GlyphType is ColrP
   PopClip()                                      (only when the glyph has a clip box)
   EnabledDecorations()
   SetDecoration(...)                             (once for each decoration you asked for)
-EndGlyph()                                       (always, even when BeginGlyph returned false)
+EndGlyph()                                       (even when BeginGlyph returned false)
 ```
+
+Two kinds of glyph differ from this order:
+
+- For a default-ignorable code point, such as a zero-width joiner, the library makes no call at
+  all. It returns before `BeginGlyph`, so there is no `EndGlyph` either.
+- A glyph that is whitespace only gets `BeginGlyph`, the decoration calls and `EndGlyph`, with no
+  paint calls between them.
 
 | Method | What to do |
 | --- | --- |
@@ -129,7 +136,7 @@ The library turns each paint of the COLR table into calls as follows:
 | `PaintSolid` | `FillSolid` |
 | `PaintLinearGradient`, `PaintRadialGradient`, `PaintSweepGradient` | `FillLinearGradient`, `FillRadialGradient` or `FillSweepGradient` |
 | `PaintTransform`, `PaintTranslate`, `PaintScale`, `PaintRotate`, `PaintSkew` and their variants | No call. The library multiplies its current matrix, and paints the child with it. |
-| `PaintComposite` | `PushGroup`, the backdrop paint, `PushGroup`, the source paint, `PopGroup(mode)`, `PopGroup(ColorCompositeMode.SourceOver)` |
+| `PaintComposite` | `PushGroup`, the backdrop paint, `PushGroup`, the source paint, `PopGroup(mode)`, `PopGroup(ColorCompositeMode.SourceOver)`. A composite mode above 27 gives no calls. When a limit stops the walk while it paints the backdrop, the source group and `PopGroup(mode)` are left out, and the final `PopGroup(ColorCompositeMode.SourceOver)` still comes. |
 | `PaintColrLayers` | Each layer, from bottom to top |
 | `PaintColrGlyph` | The paint graph of the other glyph, inside a clip to its clip box when it has one |
 
@@ -266,7 +273,7 @@ Render one glyph of a COLR version 1 font with it:
 
 ```csharp
 PaintRecorder recorder = new();
-TextRenderer.RenderTextTo(recorder, "", new TextOptions(colrFont));
+TextRenderer.RenderTextTo(recorder, "\uE035", new TextOptions(colrFont));
 
 foreach (string line in recorder.Lines)
 {
@@ -306,6 +313,11 @@ The library computes the bounds of a glyph without a clip box once, from its pai
 the union of the outlines of each `PaintGlyph`, transformed and cut to the clips around them. A
 fill outside any `PaintGlyph` uses the box of the base glyph outline. A glyph whose paint graph
 gives no bounds uses the box of its base glyph outline.
+
+These computed bounds read the outlines of the `PaintGlyph` paints at the default instance. In a
+variable font instance, the drawing can exceed the bounds until the library applies the deltas
+([#295](https://github.com/PinataLabs/Typography/issues/295)). See
+[Variable fonts](#variable-fonts).
 
 `TextMeasurer.TryMeasureCharacterBounds` returns one entry for a painted glyph. A COLR version 0
 glyph gives one entry for each layer.
