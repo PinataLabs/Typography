@@ -854,11 +854,17 @@ internal partial class StreamFontMetrics : FontMetrics
         if (!this.colorGlyphCache.TryGetValue(key, out metrics))
         {
             Span<LayerRecord> layers = colr.GetLayers(key.Id);
-            GlyphMetrics[] created = layers.Length == 0 ? [] : new GlyphMetrics[layers.Length];
-            for (int i = 0; i < layers.Length; i++)
+            GlyphMetrics[] created = [];
+            if (layers.Length > 0)
             {
-                LayerRecord layer = layers[i];
-                created[i] = this.CreateGlyphMetrics(codePoint, layer.GlyphId, GlyphType.ColrLayer, key.Attributes, textDecorations, key.IsVerticalLayout, layer.PaletteIndex);
+                GlyphMetrics glyph = this.CreateGlyphMetrics(codePoint, key.Id, GlyphType.Standard, key.Attributes, textDecorations, key.IsVerticalLayout);
+                created = new GlyphMetrics[layers.Length];
+                for (int i = 0; i < layers.Length; i++)
+                {
+                    LayerRecord layer = layers[i];
+                    created[i] = this.CreateGlyphMetrics(codePoint, layer.GlyphId, GlyphType.ColrLayer, key.Attributes, textDecorations, key.IsVerticalLayout, layer.PaletteIndex);
+                    created[i].TakePlacementOf(glyph);
+                }
             }
 
             metrics = this.colorGlyphCache.GetOrAdd(key, created);
