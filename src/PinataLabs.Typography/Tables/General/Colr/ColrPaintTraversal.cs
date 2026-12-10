@@ -27,8 +27,12 @@ namespace PinataLabs.Typography.Tables.General.Colr;
 /// </para>
 /// <para>
 /// The walk owns the transform stack. A transform paint multiplies the current matrix and paints its child, and the
-/// painter gets the matrix with each clip and gradient. The walk starts with the identity matrix. The deltas of the
-/// <c>Var</c> formats are not applied: a <c>Var</c> paint paints as the font gives it for the default instance.
+/// painter gets the matrix with each clip and gradient. The walk starts with the identity matrix.
+/// </para>
+/// <para>
+/// A <see cref="ColrVariation"/> gives the deltas of the instance. Each field of a <c>Var</c> format, of a <c>VarColorLine</c>
+/// stop and of a clip box of format 2 takes its delta before it is used, so the clip boxes, the transforms, the gradients and the
+/// colors that the painter gets are those of the instance. The default has no deltas, and paints as the default instance.
 /// </para>
 /// </remarks>
 internal static class ColrPaintTraversal
@@ -85,11 +89,12 @@ internal static class ColrPaintTraversal
     /// <param name="glyphId">The base glyph.</param>
     /// <param name="glyphCount">The number of glyphs of the font, which is where a glyph ID stops being valid.</param>
     /// <param name="painter">The painter that gets the calls.</param>
+    /// <param name="variation">The deltas of the instance, which the <c>Var</c> paints and the clip boxes of format 2 take. The default has none.</param>
     /// <returns>What the traversal did.</returns>
-    public static ColrTraversalResult Paint(ColrTable table, ushort glyphId, int glyphCount, IColrPainter painter)
+    public static ColrTraversalResult Paint(ColrTable table, ushort glyphId, int glyphCount, IColrPainter painter, ColrVariation variation = default)
     {
         Span<long> path = stackalloc long[PathCapacity];
-        var walker = new Walker(table, glyphCount, painter, path);
+        var walker = new Walker(table, glyphCount, painter, path, variation);
         bool hasPaint = walker.VisitGlyph(glyphId);
         return new ColrTraversalResult(hasPaint, walker.Edges, walker.StopsRead, walker.IsTruncated);
     }
@@ -104,12 +109,14 @@ internal static class ColrPaintTraversal
         private readonly IColrPainter painter;
         private readonly Span<long> path;
         private readonly ColrColorLine colorLine;
+        private readonly ColrVariation variation;
         private int pathLength;
         private int depth;
         private Matrix3x2 matrix;
 
-        public Walker(ColrTable table, int glyphCount, IColrPainter painter, Span<long> path)
+        public Walker(ColrTable table, int glyphCount, IColrPainter painter, Span<long> path, ColrVariation variation)
         {
+            this.variation = variation;
             this.table = table;
             this.data = table.Data.Span;
             this.glyphCount = glyphCount;
@@ -139,7 +146,7 @@ internal static class ColrPaintTraversal
             }
 
             this.path[this.pathLength++] = key;
-            bool hasClip = this.table.TryGetClipBox(glyph, out ColrClipBox box);
+            bool hasClip = this.table.TryGetClipBox(glyph, out ColrClipBox box, this.variation);
             if (hasClip)
             {
                 this.painter.PushClipBox(box, this.matrix);
@@ -256,7 +263,7 @@ internal static class ColrPaintTraversal
                     break;
                 case ColrPaintFormat.Solid:
                 case ColrPaintFormat.VarSolid:
-                    this.painter.FillSolid(new ColrColor(ColrBytes.UInt16(this.data, offset + 1), ColrBytes.F2Dot14(this.data, offset + 3)));
+                    this.painter.FillSolid(new ColrColor(ColrBytes.UInt16(this.data, offset + 1), this.variation.F2Dot14(this.data, offset + 3, this.VarIndexBase(format, offset), 0)));
                     break;
                 case ColrPaintFormat.LinearGradient:
                 case ColrPaintFormat.VarLinearGradient:
@@ -353,10 +360,23 @@ internal static class ColrPaintTraversal
             }
         }
 
+        // The formats that have a varIndexBase are the odd ones from 3 on, but PaintColrGlyph. The base is the last field of a
+        // paint, and PaintVarTransform keeps its own in its affine table.
+        private static bool IsVariable(ColrPaintFormat format)
+            => ((byte)format & 1) == 1 && format is not (ColrPaintFormat.ColrLayers or ColrPaintFormat.ColrGlyph);
+
+        // The varIndexBase of a paint, or NoVariation when the format has none or the instance has no deltas to look up.
+        private uint VarIndexBase(ColrPaintFormat format, int offset)
+            => IsVariable(format) && !this.variation.IsEmpty
+                ? ColrBytes.UInt32(this.data, offset + PaintSize(format) - 4)
+                : ColrVariation.NoVariation;
+
         private bool TryReadTransform(ColrPaintFormat format, int offset, out Matrix3x2 transform)
         {
             ReadOnlySpan<byte> d = this.data;
+            ColrVariation v = this.variation;
             int p = offset + 4;
+            uint b = this.VarIndexBase(format, offset);
             transform = default;
             switch (format)
             {
@@ -369,49 +389,52 @@ internal static class ColrPaintTraversal
                     }
 
                     int t = (int)position;
+
+                    // The base is the last field of the affine table, and the six fields of the matrix take the deltas in order.
+                    b = format == ColrPaintFormat.VarTransform && !v.IsEmpty ? ColrBytes.UInt32(d, t + 24) : ColrVariation.NoVariation;
                     transform = new Matrix3x2(
-                        ColrBytes.Fixed(d, t),
-                        ColrBytes.Fixed(d, t + 4),
-                        ColrBytes.Fixed(d, t + 8),
-                        ColrBytes.Fixed(d, t + 12),
-                        ColrBytes.Fixed(d, t + 16),
-                        ColrBytes.Fixed(d, t + 20));
+                        v.Fixed(d, t, b, 0),
+                        v.Fixed(d, t + 4, b, 1),
+                        v.Fixed(d, t + 8, b, 2),
+                        v.Fixed(d, t + 12, b, 3),
+                        v.Fixed(d, t + 16, b, 4),
+                        v.Fixed(d, t + 20, b, 5));
                     return true;
                 case ColrPaintFormat.Translate:
                 case ColrPaintFormat.VarTranslate:
-                    transform = Matrix3x2.CreateTranslation(ColrBytes.Int16(d, p), ColrBytes.Int16(d, p + 2));
+                    transform = Matrix3x2.CreateTranslation(v.Int16(d, p, b, 0), v.Int16(d, p + 2, b, 1));
                     return true;
                 case ColrPaintFormat.Scale:
                 case ColrPaintFormat.VarScale:
-                    transform = Matrix3x2.CreateScale(ColrBytes.F2Dot14(d, p), ColrBytes.F2Dot14(d, p + 2));
+                    transform = Matrix3x2.CreateScale(v.F2Dot14(d, p, b, 0), v.F2Dot14(d, p + 2, b, 1));
                     return true;
                 case ColrPaintFormat.ScaleAroundCenter:
                 case ColrPaintFormat.VarScaleAroundCenter:
-                    transform = Matrix3x2.CreateScale(ColrBytes.F2Dot14(d, p), ColrBytes.F2Dot14(d, p + 2), Center(d, p + 4));
+                    transform = Matrix3x2.CreateScale(v.F2Dot14(d, p, b, 0), v.F2Dot14(d, p + 2, b, 1), this.Center(p + 4, b, 2));
                     return true;
                 case ColrPaintFormat.ScaleUniform:
                 case ColrPaintFormat.VarScaleUniform:
-                    transform = Matrix3x2.CreateScale(ColrBytes.F2Dot14(d, p));
+                    transform = Matrix3x2.CreateScale(v.F2Dot14(d, p, b, 0));
                     return true;
                 case ColrPaintFormat.ScaleUniformAroundCenter:
                 case ColrPaintFormat.VarScaleUniformAroundCenter:
-                    transform = Matrix3x2.CreateScale(ColrBytes.F2Dot14(d, p), Center(d, p + 2));
+                    transform = Matrix3x2.CreateScale(v.F2Dot14(d, p, b, 0), this.Center(p + 2, b, 1));
                     return true;
                 case ColrPaintFormat.Rotate:
                 case ColrPaintFormat.VarRotate:
-                    transform = Matrix3x2.CreateRotation(Radians(d, p));
+                    transform = Matrix3x2.CreateRotation(this.Radians(p, b, 0));
                     return true;
                 case ColrPaintFormat.RotateAroundCenter:
                 case ColrPaintFormat.VarRotateAroundCenter:
-                    transform = Matrix3x2.CreateRotation(Radians(d, p), Center(d, p + 2));
+                    transform = Matrix3x2.CreateRotation(this.Radians(p, b, 0), this.Center(p + 2, b, 1));
                     return true;
                 case ColrPaintFormat.Skew:
                 case ColrPaintFormat.VarSkew:
-                    transform = Matrix3x2.CreateSkew(-Radians(d, p), Radians(d, p + 2));
+                    transform = Matrix3x2.CreateSkew(-this.Radians(p, b, 0), this.Radians(p + 2, b, 1));
                     return true;
                 case ColrPaintFormat.SkewAroundCenter:
                 case ColrPaintFormat.VarSkewAroundCenter:
-                    transform = Matrix3x2.CreateSkew(-Radians(d, p), Radians(d, p + 2), Center(d, p + 4));
+                    transform = Matrix3x2.CreateSkew(-this.Radians(p, b, 0), this.Radians(p + 2, b, 1), this.Center(p + 4, b, 2));
                     return true;
                 default:
                     return false;
@@ -419,9 +442,11 @@ internal static class ColrPaintTraversal
         }
 
         // The angles of the table are in units of 180 degrees, counter-clockwise with y up.
-        private static float Radians(ReadOnlySpan<byte> d, int position) => ColrBytes.F2Dot14(d, position) * MathF.PI;
+        private float Radians(int position, uint varIndexBase, int field) => this.variation.F2Dot14(this.data, position, varIndexBase, field) * MathF.PI;
 
-        private static Vector2 Center(ReadOnlySpan<byte> d, int position) => new(ColrBytes.Int16(d, position), ColrBytes.Int16(d, position + 2));
+        // A center is two fields, x and then y, from the field of x.
+        private Vector2 Center(int position, uint varIndexBase, int field)
+            => new(this.variation.Int16(this.data, position, varIndexBase, field), this.variation.Int16(this.data, position + 2, varIndexBase, field + 1));
 
         private void FillGradient(ColrPaintFormat format, int offset)
         {
@@ -438,7 +463,7 @@ internal static class ColrPaintTraversal
             }
 
             this.StopsRead += stopCount;
-            if (!this.colorLine.TryRead(this.data, line, format is ColrPaintFormat.VarLinearGradient or ColrPaintFormat.VarRadialGradient or ColrPaintFormat.VarSweepGradient))
+            if (!this.colorLine.TryRead(this.data, line, format is ColrPaintFormat.VarLinearGradient or ColrPaintFormat.VarRadialGradient or ColrPaintFormat.VarSweepGradient, this.variation))
             {
                 return;
             }
@@ -457,14 +482,16 @@ internal static class ColrPaintTraversal
             }
 
             ReadOnlySpan<byte> d = this.data;
+            ColrVariation v = this.variation;
             int p = offset + 4;
+            uint b = this.VarIndexBase(format, offset);
             float start = this.colorLine.Start;
             float end = this.colorLine.End;
             switch (format)
             {
                 case ColrPaintFormat.LinearGradient:
                 case ColrPaintFormat.VarLinearGradient:
-                    if (TryProjectLinear(d, p, out Vector2 p0, out Vector2 direction))
+                    if (this.TryProjectLinear(p, b, out Vector2 p0, out Vector2 direction))
                     {
                         this.painter.FillLinearGradient(p0 + (direction * start), p0 + (direction * end), stops, this.colorLine.Extend, this.matrix);
                     }
@@ -472,10 +499,10 @@ internal static class ColrPaintTraversal
                     break;
                 case ColrPaintFormat.RadialGradient:
                 case ColrPaintFormat.VarRadialGradient:
-                    var c0 = new Vector2(ColrBytes.Int16(d, p), ColrBytes.Int16(d, p + 2));
-                    float r0 = ColrBytes.UInt16(d, p + 4);
-                    var c1 = new Vector2(ColrBytes.Int16(d, p + 6), ColrBytes.Int16(d, p + 8));
-                    float r1 = ColrBytes.UInt16(d, p + 10);
+                    var c0 = new Vector2(v.Int16(d, p, b, 0), v.Int16(d, p + 2, b, 1));
+                    float r0 = v.UInt16(d, p + 4, b, 2);
+                    var c1 = new Vector2(v.Int16(d, p + 6, b, 3), v.Int16(d, p + 8, b, 4));
+                    float r1 = v.UInt16(d, p + 10, b, 5);
                     this.painter.FillRadialGradient(
                         Vector2.Lerp(c0, c1, start),
                         Lerp(r0, r1, start),
@@ -486,11 +513,11 @@ internal static class ColrPaintTraversal
                         this.matrix);
                     break;
                 default:
-                    var center = new Vector2(ColrBytes.Int16(d, p), ColrBytes.Int16(d, p + 2));
+                    var center = new Vector2(v.Int16(d, p, b, 0), v.Int16(d, p + 2, b, 1));
 
                     // A sweep gradient has its angles in units of 180 degrees, counted from the angle -1, so the value 0 is 180 degrees.
-                    float startAngle = (ColrBytes.F2Dot14(d, p + 4) + 1) * 180f;
-                    float endAngle = (ColrBytes.F2Dot14(d, p + 6) + 1) * 180f;
+                    float startAngle = (v.F2Dot14(d, p + 4, b, 2) + 1) * 180f;
+                    float endAngle = (v.F2Dot14(d, p + 6, b, 3) + 1) * 180f;
                     this.painter.FillSweepGradient(center, Lerp(startAngle, endAngle, start), Lerp(startAngle, endAngle, end), stops, this.colorLine.Extend, this.matrix);
                     break;
             }
@@ -500,25 +527,27 @@ internal static class ColrPaintTraversal
         // gradient that this gives has two points: the color line through p0 that is perpendicular to p0 to p2, and the
         // projection of p1 onto it. When p2 is p0 the third point sets no direction, and the gradient runs from p0 to p1, as
         // hb_paint_reduce_linear_anchors of HarfBuzz has it. The gradient has no direction when the projection is p0.
-        private static bool TryProjectLinear(ReadOnlySpan<byte> d, int position, out Vector2 p0, out Vector2 direction)
+        private bool TryProjectLinear(int position, uint varIndexBase, out Vector2 p0, out Vector2 direction)
         {
-            double x0 = ColrBytes.Int16(d, position);
-            double y0 = ColrBytes.Int16(d, position + 2);
-            double d01x = ColrBytes.Int16(d, position + 4) - x0;
-            double d01y = ColrBytes.Int16(d, position + 6) - y0;
-            double d02x = ColrBytes.Int16(d, position + 8) - x0;
-            double d02y = ColrBytes.Int16(d, position + 10) - y0;
+            ReadOnlySpan<byte> d = this.data;
+            ColrVariation v = this.variation;
+            double x0 = v.Int16(d, position, varIndexBase, 0);
+            double y0 = v.Int16(d, position + 2, varIndexBase, 1);
+            double d01x = v.Int16(d, position + 4, varIndexBase, 2) - x0;
+            double d01y = v.Int16(d, position + 6, varIndexBase, 3) - y0;
+            double d02x = v.Int16(d, position + 8, varIndexBase, 4) - x0;
+            double d02y = v.Int16(d, position + 10, varIndexBase, 5) - y0;
 
             p0 = new Vector2((float)x0, (float)y0);
             direction = default;
             double lengthSquared = (d02x * d02x) + (d02y * d02y);
-            if (lengthSquared == 0)
+            if (lengthSquared < 1e-6)
             {
                 direction = new Vector2((float)d01x, (float)d01y);
                 return d01x != 0 || d01y != 0;
             }
 
-            // The coordinates are integers, so a cross product of zero is exact: p1 lies on the line to p2.
+            // Without deltas the coordinates are integers, so a cross product of zero is exact: p1 lies on the line to p2.
             double cross = (d02x * d01y) - (d02y * d01x);
             if (cross == 0)
             {

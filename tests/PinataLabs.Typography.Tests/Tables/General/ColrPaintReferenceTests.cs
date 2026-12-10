@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.General;
 using PinataLabs.Typography.Tables.General.Colr;
 
@@ -32,19 +33,40 @@ public class ColrPaintReferenceTests
             .Where(glyph => glyph.Value.GetProperty("name").GetString() != "noclip_bare_solid")
             .Select<JsonProperty, Func<string>>(glyph => () => glyph.Name);
 
+    // Each glyph at each instance of the reference, which the generator paints with HarfBuzz at two sets of axis values. The
+    // glyphs that have deltas paint other calls there, and the others paint the calls of the default instance.
+    public static IEnumerable<Func<(int Instance, string Glyph)>> InstanceGlyphs()
+        => Reference.RootElement.GetProperty("instances").EnumerateArray().SelectMany((instance, index) => instance.GetProperty("glyphs").EnumerateObject()
+            .Where(glyph => glyph.Value.GetProperty("name").GetString() != "noclip_bare_solid")
+            .Select<JsonProperty, Func<(int Instance, string Glyph)>>(glyph => () => (index, glyph.Name)));
+
     [Test]
     [MethodDataSource(nameof(Glyphs))]
     public async Task EachGlyphIsPaintedAsHarfBuzzPaintsIt(string glyphId)
     {
         JsonElement expected = Reference.RootElement.GetProperty("glyphs").GetProperty(glyphId);
+        await CheckPainted(expected, glyphId, StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf")));
+    }
+
+    [Test]
+    [MethodDataSource(nameof(InstanceGlyphs))]
+    public async Task EachGlyphIsPaintedAsHarfBuzzPaintsItAtAnInstance(int instance, string glyphId)
+    {
+        JsonElement reference = Reference.RootElement.GetProperty("instances")[instance];
+        FontVariation[] variations = [.. reference.GetProperty("variations").EnumerateObject().Select(axis => new FontVariation(Tag.Parse(axis.Name), (float)axis.Value.GetDouble()))];
+        StreamFontMetrics metrics = (StreamFontMetrics)new FontCollection().Add(TestFonts.GetPath("ColrPaint.ttf")).CreateFont(100, FontStyle.Regular, variations).FontMetrics;
+
+        await Assert.That(metrics.IsDefaultInstance).IsFalse();
+        await CheckPainted(reference.GetProperty("glyphs").GetProperty(glyphId), glyphId, metrics);
+    }
+
+    private static async Task CheckPainted(JsonElement expected, string glyphId, StreamFontMetrics metrics)
+    {
         int[][] palette = [.. Reference.RootElement.GetProperty("palette").EnumerateArray().Select(color => color.EnumerateArray().Select(c => c.GetInt32()).ToArray())];
 
-        using Stream stream = File.OpenRead(TestFonts.GetPath("ColrPaint.ttf"));
-        FontReader reader = new(stream);
-        ColrTable table = reader.GetTable<ColrTable>();
         RecordingColrPainter painter = new(palette);
 
-        ColrTraversalResult result = ColrPaintTraversal.Paint(table, ushort.Parse(glyphId), reader.GetTable<MaximumProfileTable>().GlyphCount, painter);
+        ColrTraversalResult result = ColrPaintTraversal.Paint(metrics.Colr!, ushort.Parse(glyphId), metrics.GlyphCount, painter, metrics.ColrVariation);
 
         List<string> differences = [];
         JsonElement events = expected.GetProperty("events");

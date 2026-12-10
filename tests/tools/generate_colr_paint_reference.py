@@ -46,8 +46,10 @@ os.environ["SOURCE_DATE_EPOCH"] = "0"
 import uharfbuzz as hb
 from fontTools.colorLib.builder import buildCOLR, buildCPAL, populateCOLRv0
 from fontTools.fontBuilder import FontBuilder
+from fontTools.varLib import builder as vb
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables import otTables as ot
+from fontTools.ttLib.tables.TupleVariation import TupleVariation
 
 from harfbuzz_reference import FONTS, ROOT
 
@@ -63,14 +65,42 @@ PALETTE = [(1.0, 0.0, 0.0, 1.0), (0.0, 1.0, 0.0, 0.5), (0.0, 0.0, 1.0, 1.0), (1.
 # paints palette 0, and the reference holds that palette only.
 PALETTE_INVERTED = [(1.0 - r, 1.0 - g, 1.0 - b, a) for r, g, b, a in PALETTE]
 FOREGROUND = 0xFFFF
+# Two axes, and the instances that HarfBuzz paints. The axis A runs from 0 at its default to 1000, and the axis B from -500 to 500
+# around its default 0. The regions of the ItemVariationStore are A up, B down, and both, so that the instance with A at 500 and B
+# at -250 (the scalars 0.5, 0.5 and 0.25) has deltas that are not whole numbers, and rounds the way HarfBuzz rounds a clip box.
+AXES = [("VARA", 0, 0, 1000, "Axis A"), ("VARB", -500, 0, 500, "Axis B")]
+INSTANCES = [{"VARA": 1000}, {"VARA": 500, "VARB": -250}]
+REGIONS = [{"VARA": (0.0, 1.0, 1.0)}, {"VARB": (-1.0, -1.0, 0.0)}, {"VARA": (0.0, 1.0, 1.0), "VARB": (-1.0, -1.0, 0.0)}]
 GHOST_GLYPH = 60000
 CLIP_BOX = (-100, -100, 1100, 1100)
 EXTENDS = {"pad": ot.ExtendMode.PAD, "repeat": ot.ExtendMode.REPEAT, "reflect": ot.ExtendMode.REFLECT}
 
 
+# The deltas of the COLR ItemVariationStore. A Var paint takes `var=True` for no deltas, or a list of rows, one for each of its
+# variable fields in field order, which `deltas` puts in the store. A row is the delta of the field for each of the REGIONS,
+# in the unit of the field: 1/16384 for an F2Dot14, 1/65536 for a Fixed, and a font unit for the rest.
+STORE_ROWS = []
+
+
+def deltas(*rows):
+    """Adds rows to the store and gives the varIndexBase of the first."""
+    base = len(STORE_ROWS)
+    STORE_ROWS.extend(tuple(row) if row else (0,) * len(REGIONS) for row in rows)
+    return base
+
+
+def var_index(var, fields):
+    """Gives the varIndexBase of a Var paint that has `fields` variable fields."""
+    if var is True:
+        return NO_DELTAS
+    if len(var) != fields:
+        raise SystemExit("A paint has %d variable fields, and %d rows of deltas." % (fields, len(var)))
+    return deltas(*var)
+
+
 def solid(index, alpha=1.0, var=False):
     paint = {"Format": P.PaintVarSolid if var else P.PaintSolid, "PaletteIndex": index, "Alpha": alpha}
-    return {**paint, "VarIndexBase": NO_DELTAS} if var else paint
+    return {**paint, "VarIndexBase": var_index(var, 1)} if var else paint
 
 
 def layers(*paints):
@@ -83,11 +113,12 @@ def glyph(name, paint):
 
 def stop(offset, index, alpha=1.0, var=False):
     entry = {"StopOffset": offset, "PaletteIndex": index, "Alpha": alpha}
-    return {**entry, "VarIndexBase": NO_DELTAS} if var else entry
+    return {**entry, "VarIndexBase": var_index(var, 2)} if var else entry
 
 
 def color_line(extend, stops, var=False):
-    return {"Extend": EXTENDS[extend], "ColorStop": [stop(*s, var=var) for s in stops]}
+    """A stop that has a fourth item, its two rows of deltas for the offset and the alpha, takes them in a VarColorLine."""
+    return {"Extend": EXTENDS[extend], "ColorStop": [stop(*s[:3], var=s[3] if len(s) > 3 else var) for s in stops]}
 
 
 # The stops of the color lines: red to half green, three stops from red to blue, out of order and outside 0 to 1, one stop.
@@ -101,29 +132,29 @@ SAME_STOPS = [(0.5, 0), (0.5, 2)]
 
 def linear(stops, extend="pad", var=False, points=(100, 100, 900, 100, 100, 500)):
     x0, y0, x1, y1, x2, y2 = points
-    return {"Format": P.PaintVarLinearGradient if var else P.PaintLinearGradient, "ColorLine": color_line(extend, stops, var),
-            "x0": x0, "y0": y0, "x1": x1, "y1": y1, "x2": x2, "y2": y2, **({"VarIndexBase": NO_DELTAS} if var else {})}
+    return {"Format": P.PaintVarLinearGradient if var else P.PaintLinearGradient, "ColorLine": color_line(extend, stops, bool(var)),
+            "x0": x0, "y0": y0, "x1": x1, "y1": y1, "x2": x2, "y2": y2, **({"VarIndexBase": var_index(var, 6)} if var else {})}
 
 
 def radial(stops, extend="pad", var=False):
-    return {"Format": P.PaintVarRadialGradient if var else P.PaintRadialGradient, "ColorLine": color_line(extend, stops, var),
-            "x0": 400, "y0": 450, "r0": 50, "x1": 600, "y1": 550, "r1": 400, **({"VarIndexBase": NO_DELTAS} if var else {})}
+    return {"Format": P.PaintVarRadialGradient if var else P.PaintRadialGradient, "ColorLine": color_line(extend, stops, bool(var)),
+            "x0": 400, "y0": 450, "r0": 50, "x1": 600, "y1": 550, "r1": 400, **({"VarIndexBase": var_index(var, 6)} if var else {})}
 
 
 def sweep(stops, extend="pad", var=False):
-    return {"Format": P.PaintVarSweepGradient if var else P.PaintSweepGradient, "ColorLine": color_line(extend, stops, var),
-            "centerX": 500, "centerY": 500, "startAngle": 45.0, "endAngle": 270.0, **({"VarIndexBase": NO_DELTAS} if var else {})}
+    return {"Format": P.PaintVarSweepGradient if var else P.PaintSweepGradient, "ColorLine": color_line(extend, stops, bool(var)),
+            "centerX": 500, "centerY": 500, "startAngle": 45.0, "endAngle": 270.0, **({"VarIndexBase": var_index(var, 4)} if var else {})}
 
 
 def transform(fields, name, var, paint):
     kind = ("PaintVar" if var else "Paint") + name
-    return {"Format": getattr(P, kind), **fields, **({"VarIndexBase": NO_DELTAS} if var else {}), "Paint": paint}
+    return {"Format": getattr(P, kind), **fields, **({"VarIndexBase": var_index(var, len(fields))} if var else {}), "Paint": paint}
 
 
 def affine(var):
     fields = {"xx": 1.25, "yx": 0.25, "xy": -0.5, "yy": 0.75, "dx": 40, "dy": -30}
     return {"Format": P.PaintVarTransform if var else P.PaintTransform,
-            "Transform": {**fields, **({"VarIndexBase": NO_DELTAS} if var else {})}}
+            "Transform": {**fields, **({"VarIndexBase": var_index(var, 6)} if var else {})}}
 
 
 def transform_cases(leaf):
@@ -223,6 +254,63 @@ def build_cases():
     return cases
 
 
+def build_var_cases():
+    """Gives the glyphs that have deltas, as a map from name, and the clip boxes of format 2 with real deltas that they need.
+    Each Var format has a glyph here that has a real varIndexBase, and the font has more of them than the glyphs of the other
+    cases, so these glyphs follow all of them and the glyph IDs of the others stay."""
+    box = glyph("box", solid(0))
+    cases = {}
+    clips = {}
+
+    # The alpha of a solid, 0.25 up at A and 0.125 down at B (F2Dot14 units).
+    cases["varied_solid"] = glyph("box", solid(2, 0.5, var=[(4096, -2048, 1000)]))
+
+    # A linear gradient whose points, third point and stops all have deltas. The stops are (offset, color, alpha, rows).
+    cases["varied_linear"] = glyph("box", linear(
+        [(0.0, 0, 1.0, [None, (-4096, 0, 2048)]), (0.5, 3, 0.75, [(3277, -1638, 0), (-2048, 0, 0)]), (1.0, 2, 1.0, [(-1638, 0, 819), None])],
+        var=[(100, 0, 20), (0, 60, 0), (-200, 40, 0), (150, 0, 80), (0, 30, 0), (-100, 0, 0)]))
+    # The deltas move a stop past its neighbour, so the color line sorts differently from the default instance.
+    cases["varied_linear_reorder"] = glyph("box", linear(
+        [(0.0, 0, 1.0, [None, None]), (0.4, 3, 1.0, [(6554, 0, 0), None]), (0.6, 2, 1.0, [None, None]), (1.0, 1, 1.0, [None, None])],
+        "reflect", var=[None] * 6))
+    cases["varied_radial"] = glyph("box", radial(
+        [(0.0, 0, 1.0, [(1638, 0, 0), None]), (0.5, 3, 0.75, [None, (-2048, 0, 0)]), (1.0, 2, 1.0, [None, None])], "repeat",
+        var=[(50, 0, 10), (0, -30, 0), (20, -10, 5), (-100, 0, 0), (60, 0, -20), (-100, 50, 0)]))
+    cases["varied_sweep"] = glyph("box", sweep(
+        [(0.0, 0, 1.0, [None, None]), (0.5, 3, 0.75, [(-1638, 0, 0), (1024, 0, 0)]), (1.0, 2, 1.0, [None, None])], "reflect",
+        var=[(30, 0, 0), (0, -20, 0), (1024, -512, 0), (-2048, 0, 1024)]))
+
+    # The Var transforms, each over a child that is a fill under a clip. A Fixed delta is in 1/65536, so 65536 is one font unit
+    # of translation and 16384 is a quarter of a scale.
+    leaf = glyph("box", linear(TWO_STOPS))
+    cases["varied_transform"] = {**affine(var=[(16384, 0, -8192), (0, 8192, 0), (-8192, 0, 4096), (0, -16384, 0), (20 * 65536, 0, 4 * 65536), (-10 * 65536, 5 * 65536, 0)]), "Paint": leaf}
+    cases["varied_translate"] = transform({"dx": 120, "dy": -80}, "Translate", [(20, -10, 5), (-30, 0, 10)], leaf)
+    cases["varied_scale"] = transform({"scaleX": 0.5, "scaleY": 1.5}, "Scale", [(-4096, 0, 2048), (2048, 1024, 0)], leaf)
+    cases["varied_scale_center"] = transform({"scaleX": 0.5, "scaleY": 1.5, "centerX": 300, "centerY": 400}, "ScaleAroundCenter",
+                                             [(-4096, 0, 2048), (2048, 1024, 0), (50, 0, 0), (0, -50, 25)], leaf)
+    cases["varied_scale_uniform"] = transform({"scale": 0.75}, "ScaleUniform", [(4096, -2048, 1024)], leaf)
+    cases["varied_scale_uniform_center"] = transform({"scale": 0.75, "centerX": 300, "centerY": 400}, "ScaleUniformAroundCenter",
+                                                     [(-4096, 1024, 0), (50, 0, 20), (0, -60, 0)], leaf)
+    cases["varied_rotate"] = transform({"angle": 30.0}, "Rotate", [(2731, -1365, 683)], leaf)
+    cases["varied_rotate_center"] = transform({"angle": -45.0, "centerX": 300, "centerY": 400}, "RotateAroundCenter",
+                                              [(2731, -1365, 683), (40, 0, 0), (0, 30, -10)], leaf)
+    cases["varied_skew"] = transform({"xSkewAngle": 10.0, "ySkewAngle": -20.0}, "Skew", [(1000, 0, -500), (-1500, 700, 0)], leaf)
+    cases["varied_skew_center"] = transform({"xSkewAngle": -15.0, "ySkewAngle": 5.0, "centerX": 300, "centerY": 400}, "SkewAroundCenter",
+                                            [(1000, 0, -500), (-1500, 700, 0), (30, 0, 0), (0, -30, 15)], leaf)
+
+    # The clip boxes of format 2 with deltas, over the same fill. With A at 500 and B at -250 the deltas are not whole numbers.
+    cases["varied_clip"] = box
+    clips["varied_clip"] = (-100, -100, 1100, 1100, deltas((40, 0, 11), (-20, 15, 0), (100, 0, 21), (-60, 0, 31)))
+
+    # The outline that clips changes with the instance, and so do the bounds of a glyph that has no clip box.
+    cases["noclip_varied_outline"] = glyph("vbox", solid(0))
+    cases["noclip_varied_translate"] = transform({"dx": 120, "dy": -80}, "Translate", [(20, -10, 5), (-30, 0, 10)], glyph("box", solid(1)))
+    cases["noclip_varied_outline_scaled"] = transform({"scale": 0.75, "centerX": 300, "centerY": 400}, "ScaleUniformAroundCenter",
+                                                      [(-4096, 1024, 0), (50, 0, 20), (0, -60, 0)], glyph("vbox", solid(2)))
+    cases["noclip_varied_layers"] = layers(glyph("vbox", solid(0)), transform({"angle": 30.0}, "Rotate", [(2731, -1365, 683)], glyph("tri", solid(1))))
+    return cases, clips
+
+
 # A glyph with a clip box of its own, in format 1 and in format 2.
 CLIP_BOXES = {"clip_one": (0, 0, 800, 900), "clip_two": (10, 20, 700, 800, NO_DELTAS)}
 BOTH_VERSIONS_V0 = [("box", 0), ("bar", 1)]
@@ -241,6 +329,8 @@ def draw_shapes(names):
         # .notdef has an outline, unlike the glyphs of the cases, and `hairline` has one of no width.
         ".notdef": [(-200, -200), (-200, 1300), (1300, 1300), (1300, -200)],
         "hairline": [(100, 100), (100, 900)],
+        # The outline that gvar varies.
+        "vbox": [(100, 100), (100, 900), (900, 900), (900, 100)],
     }
     for name in names:
         pen = TTGlyphPen(None)
@@ -254,27 +344,56 @@ def draw_shapes(names):
     return glyphs
 
 
+def build_store():
+    """Gives the ItemVariationStore and the DeltaSetIndexMap of the COLR table. The map is not the identity: it sends the index
+    i to the row that is i from the end of the store, so a reader that skips the map reads the wrong rows."""
+    count = len(STORE_ROWS)
+    data = vb.buildVarData(list(range(len(REGIONS))), [list(row) for row in reversed(STORE_ROWS)], optimize=False)
+    store = vb.buildVarStore(vb.buildVarRegionList(REGIONS, [axis[0] for axis in AXES]), [data])
+    index_map = ot.DeltaSetIndexMap()
+    index_map.mapping = [count - 1 - i for i in range(count)]
+    return store, index_map
+
+
+def vary_outline(builder):
+    """Gives the glyph `vbox` deltas for each of the three regions, and the other glyphs none."""
+    shifts = {
+        (("VARA", (0.0, 1.0, 1.0)),): [(-50, -30), (-50, 70), (100, 60), (100, -40)],
+        (("VARB", (-1.0, -1.0, 0.0)),): [(10, 0), (0, -20), (-30, 0), (0, 40)],
+        (("VARA", (0.0, 1.0, 1.0)), ("VARB", (-1.0, -1.0, 0.0))): [(20, 20), (0, 0), (-20, 10), (0, -10)],
+    }
+    tuples = [TupleVariation(dict(support), points + [(0, 0)] * 4) for support, points in shifts.items()]
+    builder.setupGvar({"vbox": tuples})
+
+
 def main():
     cases = build_cases()
-    names = [".notdef", "box", "tri", "bar"] + list(cases) + ["hairline"]
+    var_cases, var_clips = build_var_cases()
+    all_cases = {**cases, **var_cases}
+    names = [".notdef", "box", "tri", "bar"] + list(cases) + ["hairline", "vbox"] + list(var_cases)
     builder = FontBuilder(1000, isTTF=True)
     builder.setupGlyphOrder(names)
-    builder.setupCharacterMap({0xE000 + i: name for i, name in enumerate(cases)})
+    # A glyph is at the code point 0xE000 + its ID - 4, which the tests use, so the glyphs after `hairline` and `vbox`, which have no code point, skip two.
+    builder.setupCharacterMap({0xE000 + names.index(name) - 4: name for name in all_cases})
     builder.setupGlyf(draw_shapes(names))
     # The left side bearing is the glyph's xMin, as HarfBuzz takes the x of its extents from it.
-    builder.setupHorizontalMetrics({name: (1000, 0 if name == "bar" else -200 if name == ".notdef" else 100 if name in ("box", "hairline", "tri") else 0) for name in names})
+    builder.setupHorizontalMetrics({name: (1000, 0 if name == "bar" else -200 if name == ".notdef" else 100 if name in ("box", "hairline", "tri", "vbox") else 0) for name in names})
     builder.setupHorizontalHeader(ascent=800, descent=-200)
     builder.setupNameTable({"familyName": "ColrPaint", "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
     builder.setupPost(keepGlyphNames=False)
+    builder.setupFvar(AXES, [])
+    vary_outline(builder)
     font = builder.font
     glyph_map = font.getReverseGlyphMap()
 
-    clip_boxes = {name: CLIP_BOXES.get(name, CLIP_BOX) for name in cases if name not in NO_CLIP_BOX and not name.startswith("noclip_")}
+    clip_boxes = {name: CLIP_BOXES.get(name, var_clips.get(name, CLIP_BOX)) for name in all_cases if name not in NO_CLIP_BOX and not name.startswith("noclip_")}
     # A base glyph record for a glyph ID that the font has no glyph for, which the bounds of a glyph must not give a box.
     # The reverse glyph map is the one that the table is compiled with, so the ghost goes in it.
     glyph_map["ghost"] = GHOST_GLYPH
-    colr = buildCOLR({**cases, "ghost": glyph("box", solid(0))}, version=1, glyphMap=glyph_map, clipBoxes=clip_boxes)
+    store, index_map = build_store()
+    colr = buildCOLR({**all_cases, "ghost": glyph("box", solid(0))}, version=1, glyphMap=glyph_map, clipBoxes=clip_boxes,
+                     varStore=store, varIndexMap=index_map)
     populateCOLRv0(colr.table, {"both_versions": BOTH_VERSIONS_V0}, glyph_map)
     font["COLR"] = colr
     check_formats(colr.table)
@@ -282,21 +401,48 @@ def main():
     path = os.path.join(FONTS, FONT)
     font.save(path)
 
-    rows = {}
     with open(path, "rb") as file:
-        hb_font = hb.Font(hb.Face(file.read()))
-    for name in cases:
-        rows[str(glyph_map[name])] = {"name": name, "extents": extents(hb_font, glyph_map[name]), "events": record(hb_font, glyph_map[name])}
+        face = hb.Face(file.read())
+    default = hb.Font(face)
+    default_rows = {str(glyph_map[name]): row_of(default, name, glyph_map) for name in all_cases}
+    instances = []
+    for variations in INSTANCES:
+        instance = hb.Font(face)
+        instance.set_variations(variations)
+        instances.append({"variations": variations, "rows": {str(glyph_map[name]): row_of(instance, name, glyph_map) for name in all_cases}})
+    check_instances(default_rows, instances, var_cases)
+
     with open(REFERENCE, "w", encoding="utf-8", newline="\n") as file:
         file.write("{\n")
         file.write('  "harfbuzz": %s,\n' % json.dumps(hb.version_string()))
         file.write('  "palette": %s,\n' % json.dumps([[round(c * 255) for c in color] for color in PALETTE], separators=(",", ":")))
-        file.write('  "glyphs": {\n')
-        file.write(",\n".join('    "%s": {"name": "%s", "extents": %s, "events": [\n%s\n    ]}' % (
-            gid, row["name"], json.dumps(row["extents"]), ",\n".join("      " + json.dumps(event, separators=(",", ":")) for event in row["events"]))
-            for gid, row in rows.items()))
-        file.write("\n  }\n}\n")
-    print(os.path.relpath(path, ROOT), os.path.relpath(REFERENCE, ROOT), len(rows), "glyphs")
+        file.write('  "glyphs": {\n%s\n  },\n' % format_rows(default_rows))
+        file.write('  "instances": [\n%s\n  ]\n}\n' % ",\n".join(
+            '    {"variations": %s, "glyphs": {\n%s\n    }}' % (json.dumps(instance["variations"], separators=(",", ":")), format_rows(instance["rows"]))
+            for instance in instances))
+    print(os.path.relpath(path, ROOT), os.path.relpath(REFERENCE, ROOT), len(default_rows), "glyphs", len(STORE_ROWS), "rows of deltas")
+
+
+def row_of(font, name, glyph_map):
+    gid = glyph_map[name]
+    return {"name": name, "extents": extents(font, gid), "events": record(font, gid)}
+
+
+def format_rows(rows):
+    return ",\n".join('    "%s": {"name": "%s", "extents": %s, "events": [\n%s\n    ]}' % (
+        gid, row["name"], json.dumps(row["extents"]), ",\n".join("      " + json.dumps(event, separators=(",", ":")) for event in row["events"]))
+        for gid, row in rows.items())
+
+
+def check_instances(default_rows, instances, var_cases):
+    """Fails when a glyph that has deltas paints as it does at the default instance, which would test nothing."""
+    for gid, row in default_rows.items():
+        if row["name"] not in var_cases:
+            continue
+        for instance in instances:
+            other = instance["rows"][gid]
+            if other["events"] == row["events"] and other["extents"] == row["extents"]:
+                raise SystemExit("%s paints at %s as it does at the default instance." % (row["name"], instance["variations"]))
 
 
 def extents(font, gid):

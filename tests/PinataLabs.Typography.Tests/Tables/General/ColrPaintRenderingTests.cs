@@ -8,6 +8,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using System.Threading.Tasks;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 
 namespace PinataLabs.Typography.Tests.Tables.General;
 
@@ -33,7 +34,19 @@ public class ColrPaintRenderingTests
         [2] = [new(100, 100), new(500, 900), new(900, 100)],
         [3] = [new(0, 400), new(0, 600), new(1000, 600), new(1000, 400)],
         [149] = [new(100, 100), new(100, 900)],
+
+        // The glyph that gvar varies, at the default instance.
+        [150] = [new(100, 100), new(100, 900), new(900, 900), new(900, 100)],
     };
+
+    // The glyph 150 at the instances of the reference, which are the four points of the glyph moved by the gvar deltas of each
+    // region at the scalars of the instance: A at 1000 is the first region at 1, and A at 500 with B at -250 is the three regions at
+    // 0.5, 0.5 and 0.25.
+    private static readonly Vector2[][] VariedOutlines =
+    [
+        [new(50, 70), new(50, 970), new(1000, 960), new(1000, 60)],
+        [new(85, 90), new(75, 925), new(930, 932.5F), new(950, 97.5F)],
+    ];
 
     private static readonly JsonDocument Reference = JsonDocument.Parse(File.ReadAllText(TestFonts.GetPath("ColrPaint.harfbuzz.json")));
 
@@ -46,14 +59,41 @@ public class ColrPaintRenderingTests
             .Where(glyph => glyph.Value.GetProperty("name").GetString() != "noclip_bare_solid")
             .Select<JsonProperty, Func<string>>(glyph => () => glyph.Name);
 
+    // Each glyph at each instance of the reference, which the generator paints with HarfBuzz at two sets of axis values.
+    public static IEnumerable<Func<(int Instance, string Glyph)>> InstanceGlyphs()
+        => Reference.RootElement.GetProperty("instances").EnumerateArray().SelectMany((instance, index) => instance.GetProperty("glyphs").EnumerateObject()
+            .Where(glyph => glyph.Value.GetProperty("name").GetString() != "noclip_bare_solid")
+            .Select<JsonProperty, Func<(int Instance, string Glyph)>>(glyph => () => (index, glyph.Name)));
+
     [Test]
     [MethodDataSource(nameof(Glyphs))]
     public async Task EachGlyphIsPaintedAsHarfBuzzPaintsIt(string glyphId)
     {
         JsonElement expected = Reference.RootElement.GetProperty("glyphs").GetProperty(glyphId);
+        await CheckPainted(PaintFont, expected, glyphId, Shapes);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(InstanceGlyphs))]
+    public async Task EachGlyphIsPaintedAsHarfBuzzPaintsItAtAnInstance(int instance, string glyphId)
+    {
+        JsonElement reference = Reference.RootElement.GetProperty("instances")[instance];
+        Font font = InstanceFont(reference);
+
+        // The one outline that varies is glyph 150, and the clips of the other glyphs are those of the default instance.
+        Dictionary<int, Vector2[]> shapes = new(Shapes) { [150] = VariedOutlines[instance] };
+
+        await CheckPainted(font, reference.GetProperty("glyphs").GetProperty(glyphId), glyphId, shapes);
+    }
+
+    private static Font InstanceFont(JsonElement reference)
+        => new FontCollection().Add(TestFonts.GetPath("ColrPaint.ttf")).CreateFont(100, FontStyle.Regular, [.. reference.GetProperty("variations").EnumerateObject().Select(axis => new FontVariation(Tag.Parse(axis.Name), (float)axis.Value.GetDouble()))]);
+
+    private static async Task CheckPainted(Font font, JsonElement expected, string glyphId, Dictionary<int, Vector2[]> shapes)
+    {
         RecordingPaintGlyphRenderer renderer = new();
 
-        Render(renderer, PaintFont, CharOf(int.Parse(glyphId)), new TextOptions(PaintFont));
+        Render(renderer, font, CharOf(int.Parse(glyphId)), new TextOptions(font));
 
         JsonElement events = expected.GetProperty("events");
         List<string> differences = [];
@@ -65,7 +105,7 @@ public class ColrPaintRenderingTests
         {
             for (int i = 0; i < renderer.Events.Count; i++)
             {
-                Compare(renderer.Events[i], events[i], $"event {i}", differences);
+                Compare(renderer.Events[i], events[i], $"event {i}", shapes, differences);
             }
         }
 
@@ -373,7 +413,7 @@ public class ColrPaintRenderingTests
     private static Matrix3x2 MatrixOf(JsonElement matrix)
         => new((float)matrix[0].GetDouble(), (float)matrix[1].GetDouble(), (float)matrix[2].GetDouble(), (float)matrix[3].GetDouble(), (float)matrix[4].GetDouble(), (float)matrix[5].GetDouble());
 
-    private static void Compare(object[] actual, JsonElement expected, string path, List<string> differences)
+    private static void Compare(object[] actual, JsonElement expected, string path, Dictionary<int, Vector2[]> shapes, List<string> differences)
     {
         string kind = expected[0].GetString()!;
         string actualKind = (string)actual[0];
@@ -392,7 +432,7 @@ public class ColrPaintRenderingTests
         {
             case "clipGlyph":
                 Matrix3x2 glyphMatrix = MatrixOf(expected[2]) * ToDevice;
-                ComparePath((List<Vector2[]>)actual[1], Shapes.TryGetValue(expected[1].GetInt32(), out Vector2[]? shape) ? [[.. shape.Select(p => Vector2.Transform(p, glyphMatrix))]] : [], path, differences);
+                ComparePath((List<Vector2[]>)actual[1], shapes.TryGetValue(expected[1].GetInt32(), out Vector2[]? shape) ? [[.. shape.Select(p => Vector2.Transform(p, glyphMatrix))]] : [], path, differences);
                 break;
             case "clipBox":
                 Matrix3x2 boxMatrix = MatrixOf(expected[5]) * ToDevice;

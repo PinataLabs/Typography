@@ -40,7 +40,68 @@ internal static class ColrHostileTables
         yield return ("layer-fan-out", LayerFanOut());
         yield return ("deep-sibling", DeepSibling());
         yield return ("gradient-fan-out", GradientFanOut());
+        yield return ("varied", Varied(false));
+        yield return ("varied-map", Varied(true));
+        yield return ("varied-out-of-range", VariedOutOfRange());
     }
+
+    /// <summary>
+    /// Glyph 1 has a clip box of format 2 and a PaintVarTranslate over a PaintGlyph of glyph 3 over a PaintVarSolid, whose
+    /// deltas come from a store of one axis and one region that peaks at 1. Their varIndexBase values are 0 for the alpha, 1 for
+    /// the shift (two fields) and 3 for the clip box (four fields). The rows are -0.5 in alpha, then (20, -30) for the shift and
+    /// (10, 20, -30, -40) for the box, so at the coordinate 1 the alpha is 0.5, the shift is (120, 170) and the box is
+    /// (10, 20, 970, 960). With a map, the map sends index i to the row 6 - i and the store holds the rows in reverse, so a reader
+    /// that skips the map reads other rows.
+    /// </summary>
+    /// <param name="withMap">Whether the table has a <c>DeltaSetIndexMap</c>. Without one, the index is the outer index in its high
+    /// 16 bits and the inner index in its low 16 bits.</param>
+    /// <returns>The table.</returns>
+    public static byte[] Varied(bool withMap)
+    {
+        ColrTableBytes table = new();
+        int translate = table.Reserve(12);
+        int glyph = table.Reserve(6);
+        int solid = table.AddVarSolid(1, 1, 0);
+        table.WriteVarTranslate(translate, glyph, 100, 200, 1);
+        table.WriteGlyph(glyph, solid, 3);
+        table.AddBaseGlyph(1, translate);
+        table.AddVariableClip(1, 1, (0, 0, 1000, 1000), 3);
+
+        int[][] rows = [[-8192], [20], [-30], [10], [20], [-30], [-40]];
+        if (withMap)
+        {
+            table.SetVariations(Store([.. Enumerable.Reverse(rows)]), VariationBytes.Map(0, 1, 3, [.. Enumerable.Range(0, rows.Length).Select(i => (0, rows.Length - 1 - i))]));
+        }
+        else
+        {
+            table.SetVariations(Store(rows));
+        }
+
+        return table.ToArray();
+    }
+
+    /// <summary>
+    /// Glyph 1 is a PaintVarTranslate over a PaintGlyph of glyph 3 over a PaintVarSolid, with a clip box of format 2 and a store
+    /// and no map, whose indexes name rows that the store lacks: the solid and the box have an outer index of 5, and the shift is
+    /// 0xFFFFFFFE, which the field number carries to the last index. The paints have no deltas, and nothing throws.
+    /// </summary>
+    /// <returns>The table.</returns>
+    public static byte[] VariedOutOfRange()
+    {
+        ColrTableBytes table = new();
+        int translate = table.Reserve(12);
+        int glyph = table.Reserve(6);
+        int solid = table.AddVarSolid(1, 1, 5U << 16);
+        table.WriteVarTranslate(translate, glyph, 100, 200, 0xFFFFFFFE);
+        table.WriteGlyph(glyph, solid, 3);
+        table.AddBaseGlyph(1, translate);
+        table.AddVariableClip(1, 1, (0, 0, 1000, 1000), 5U << 16);
+        table.SetVariations(Store([[-8192], [20]]));
+        return table.ToArray();
+    }
+
+    // One axis, and one region that starts at 0 and peaks at 1. The rows each have one word delta.
+    private static byte[] Store(int[][] rows) => VariationBytes.Store(1, [[0, 16384, 16384]], new VariationBytes.ItemData([0], 1, rows));
 
     /// <summary>
     /// Glyph 1 is a PaintColrGlyph of glyph 1.

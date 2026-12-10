@@ -4,6 +4,7 @@
 
 using System;
 using System.Linq;
+using PinataLabs.Typography.Tables.Variations;
 
 namespace PinataLabs.Typography.Tables.General.Colr;
 
@@ -15,7 +16,10 @@ namespace PinataLabs.Typography.Tables.General.Colr;
 /// The version 0 records are decoded. Version 1 is borrowed: the table keeps the bytes and reads the lists, and the
 /// paints during <see cref="ColrPaintTraversal"/>, where it is used. A table that has no version 1 list keeps no bytes. A
 /// version 1 header that is truncated makes the table ignore the version 1 data and keep the version 0 records. A list that
-/// does not fit in the table is a list that the table lacks, and the other lists stay.
+/// does not fit in the table is a list that the table lacks, and the other lists stay. The <c>ItemVariationStore</c> and the
+/// <c>DeltaSetIndexMap</c> give the deltas of the <c>Var</c> paints and of the clip boxes of format 2. A store that is
+/// missing or malformed leaves the table with no deltas, so that its paints are those of the default instance, and so does a
+/// map that is malformed, as the indexes that the paints hold mean nothing without it.
 /// </remarks>
 internal sealed class ColrTable : Table
 {
@@ -54,6 +58,11 @@ internal sealed class ColrTable : Table
     private readonly int clipListOffset;
     private readonly int clipCount;
 
+    // The deltas of the Var paints, which are absent when the table has no usable store, and the map of their indexes.
+    private readonly ItemVariationStore variationStore;
+    private readonly DeltaSetIndexMap? variationMap;
+    private readonly bool hasVariations;
+
     private ColrTable(ReadOnlyMemory<byte> data, BaseGlyphRecord[] glyphRecords, LayerRecord[] layers, in Version1Lists lists)
     {
         // The bytes are only for the version 1 lists and paints, so a table without them lets the bytes go.
@@ -66,6 +75,9 @@ internal sealed class ColrTable : Table
         this.layerCount = lists.LayerCount;
         this.clipListOffset = lists.ClipListOffset;
         this.clipCount = lists.ClipCount;
+        this.variationStore = lists.Store;
+        this.variationMap = lists.Map;
+        this.hasVariations = lists.HasVariations;
     }
 
     /// <summary>
@@ -82,6 +94,16 @@ internal sealed class ColrTable : Table
     /// Gets the number of glyphs that have a paint in the version 1 <c>BaseGlyphList</c>.
     /// </summary>
     internal int BaseGlyphPaintCount => this.baseGlyphPaintCount;
+
+    /// <summary>
+    /// Gets a value indicating whether the table has deltas for the <c>Var</c> paints and the clip boxes of format 2.
+    /// </summary>
+    internal bool HasVariations => this.hasVariations;
+
+    /// <summary>
+    /// Gets the number of axes that the regions of the <c>ItemVariationStore</c> have coordinates for, which is 0 without a store.
+    /// </summary>
+    internal int VariationAxisCount => this.hasVariations ? this.variationStore.AxisCount : 0;
 
     /// <summary>
     /// Loads the table.
@@ -110,9 +132,17 @@ internal sealed class ColrTable : Table
         ushort version = ColrBytes.UInt16(span, 0);
         BaseGlyphRecord[] glyphs = ReadBaseGlyphRecords(span);
         LayerRecord[] layers = ReadLayerRecords(span);
-        Version1Lists lists = version == 1 ? ReadVersion1Lists(span) : default;
+        Version1Lists lists = version == 1 ? ReadVersion1Lists(data) : default;
         return new ColrTable(data, glyphs, layers, lists);
     }
+
+    /// <summary>
+    /// Computes the region scalars of the table for the coordinates of an instance, which give the deltas of the paints.
+    /// </summary>
+    /// <param name="coordinates">The normalised F2Dot14 coordinates of the instance, in <c>fvar</c> order.</param>
+    /// <returns>The deltas at these coordinates, which are all 0 for a table without a store.</returns>
+    internal ColrVariation CreateVariation(ReadOnlySpan<short> coordinates)
+        => this.hasVariations ? new ColrVariation(this.variationStore.CreateScalars(coordinates), this.variationMap) : default;
 
     /// <summary>
     /// Gets the version 0 layers of a glyph.
@@ -223,8 +253,9 @@ internal sealed class ColrTable : Table
     /// </summary>
     /// <param name="glyph">The base glyph.</param>
     /// <param name="box">The box in font units.</param>
+    /// <param name="variation">The deltas of the instance, which a box of format 2 takes. The default has none.</param>
     /// <returns><see langword="true"/> if a clip record covers the glyph and its box is valid.</returns>
-    internal bool TryGetClipBox(ushort glyph, out ColrClipBox box)
+    internal bool TryGetClipBox(ushort glyph, out ColrClipBox box, ColrVariation variation = default)
     {
         box = default;
         ReadOnlySpan<byte> span = this.data.Span;
@@ -273,7 +304,22 @@ internal sealed class ColrTable : Table
             return false;
         }
 
-        box = new ColrClipBox(ColrBytes.Int16(span, start + 1), ColrBytes.Int16(span, start + 3), ColrBytes.Int16(span, start + 5), ColrBytes.Int16(span, start + 7));
+        float xMin = ColrBytes.Int16(span, start + 1);
+        float yMin = ColrBytes.Int16(span, start + 3);
+        float xMax = ColrBytes.Int16(span, start + 5);
+        float yMax = ColrBytes.Int16(span, start + 7);
+        if (span[start] == 2)
+        {
+            // A box that has deltas grows to whole font units, as HarfBuzz 15.0.0 gives it: the minimums round down and the
+            // maximums round up, so the box still holds what it held.
+            uint varIndexBase = ColrBytes.UInt32(span, start + 9);
+            xMin = MathF.Floor(xMin + variation.GetDelta(varIndexBase, 0));
+            yMin = MathF.Floor(yMin + variation.GetDelta(varIndexBase, 1));
+            xMax = MathF.Ceiling(xMax + variation.GetDelta(varIndexBase, 2));
+            yMax = MathF.Ceiling(yMax + variation.GetDelta(varIndexBase, 3));
+        }
+
+        box = new ColrClipBox(xMin, yMin, xMax, yMax);
         return true;
     }
 
@@ -324,8 +370,9 @@ internal sealed class ColrTable : Table
     }
 
     // Reads each version 1 list on its own. A list that does not fit in the table is a list that the table lacks.
-    private static Version1Lists ReadVersion1Lists(ReadOnlySpan<byte> span)
+    private static Version1Lists ReadVersion1Lists(ReadOnlyMemory<byte> data)
     {
+        ReadOnlySpan<byte> span = data.Span;
         if (span.Length < Version1HeaderSize)
         {
             return default;
@@ -354,13 +401,45 @@ internal sealed class ColrTable : Table
             TryReadCount(span, clipList, 1, ClipRecordSize, out clipCount);
         }
 
+        bool hasVariations = TryReadVariations(data, out ItemVariationStore store, out DeltaSetIndexMap? map);
         return new Version1Lists(
             (int)baseGlyphList,
             baseGlyphPaintCount,
             (int)layerList,
             layerCount,
             (int)clipList,
-            clipCount);
+            clipCount,
+            store,
+            map,
+            hasVariations);
+    }
+
+    // The map is optional, and the store is what gives the deltas. A store or a map that is malformed leaves no deltas. A map of
+    // no entries is no map, as it is in HVAR.
+    private static bool TryReadVariations(ReadOnlyMemory<byte> data, out ItemVariationStore store, out DeltaSetIndexMap? map)
+    {
+        store = default;
+        map = null;
+        ReadOnlySpan<byte> span = data.Span;
+        uint mapOffset = ColrBytes.UInt32(span, 26);
+        uint storeOffset = ColrBytes.UInt32(span, 30);
+        if (storeOffset == 0 || storeOffset > int.MaxValue || !ItemVariationStore.TryRead(data, (int)storeOffset, out store))
+        {
+            return false;
+        }
+
+        if (mapOffset == 0)
+        {
+            return true;
+        }
+
+        if (mapOffset > int.MaxValue || !DeltaSetIndexMap.TryRead(data, (int)mapOffset, out DeltaSetIndexMap read))
+        {
+            return false;
+        }
+
+        map = read.Count == 0 ? null : read;
+        return true;
     }
 
     // Reads the uint32 count at the position in a list and checks that the entries that follow it fit.
@@ -390,7 +469,16 @@ internal sealed class ColrTable : Table
         return position < span.Length;
     }
 
-    private readonly record struct Version1Lists(int BaseGlyphListOffset, int BaseGlyphPaintCount, int LayerListOffset, int LayerCount, int ClipListOffset, int ClipCount)
+    private readonly record struct Version1Lists(
+        int BaseGlyphListOffset,
+        int BaseGlyphPaintCount,
+        int LayerListOffset,
+        int LayerCount,
+        int ClipListOffset,
+        int ClipCount,
+        ItemVariationStore Store,
+        DeltaSetIndexMap? Map,
+        bool HasVariations)
     {
         public bool HasEntries => this.BaseGlyphPaintCount > 0 || this.LayerCount > 0 || this.ClipCount > 0;
     }

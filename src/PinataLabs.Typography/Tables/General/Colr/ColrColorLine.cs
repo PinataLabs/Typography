@@ -27,7 +27,7 @@ internal sealed class ColrColorLine
 
     private ColrColorStop[] stops = [];
     private ColrColorStop[] scratch = [];
-    private uint[] keys = [];
+    private ulong[] keys = [];
     private int count;
 
     /// <summary>
@@ -74,9 +74,10 @@ internal sealed class ColrColorLine
     /// </summary>
     /// <param name="data">The table.</param>
     /// <param name="position">The position of the color line in the table.</param>
-    /// <param name="isVariable">Whether the line is a <c>VarColorLine</c>.</param>
+    /// <param name="isVariable">Whether the line is a <c>VarColorLine</c>, which has the deltas of the instance in its stops.</param>
+    /// <param name="variation">The deltas of the instance, which the stops of a <c>VarColorLine</c> take.</param>
     /// <returns><see langword="false"/> if the line is not in the table.</returns>
-    public bool TryRead(ReadOnlySpan<byte> data, long position, bool isVariable)
+    public bool TryRead(ReadOnlySpan<byte> data, long position, bool isVariable, ColrVariation variation)
     {
         this.count = 0;
         if (!ColrBytes.Fits(data, position, 1, HeaderSize))
@@ -103,8 +104,11 @@ internal sealed class ColrColorLine
         for (int i = 0; i < numStops; i++)
         {
             int stop = start + HeaderSize + (i * stopSize);
-            var color = new ColrColor(ColrBytes.UInt16(data, stop + 2), ColrBytes.F2Dot14(data, stop + 4));
-            this.stops[i] = new ColrColorStop(ColrBytes.F2Dot14(data, stop), color);
+
+            // A stop of a VarColorLine has the delta of its offset and then the delta of its alpha, from its own varIndexBase.
+            uint varIndexBase = isVariable ? ColrBytes.UInt32(data, stop + 6) : ColrVariation.NoVariation;
+            var color = new ColrColor(ColrBytes.UInt16(data, stop + 2), variation.F2Dot14(data, stop + 4, varIndexBase, 1));
+            this.stops[i] = new ColrColorStop(variation.F2Dot14(data, stop, varIndexBase, 0), color);
             isSorted &= i == 0 || this.stops[i - 1].Offset <= this.stops[i].Offset;
         }
 
@@ -122,19 +126,22 @@ internal sealed class ColrColorLine
         return true;
     }
 
-    // The key of a stop is its offset above its position in the font, as one number. Offsets are F2Dot14, so the key sorts by
-    // offset, and by position for equal offsets, and sorting the keys keeps the order of the font without a comparison.
+    // The key of a stop is its offset above its position in the font, as one number: the offset as a float whose bits sort as the
+    // float does, then the position. Sorting the keys keeps the order of the font for equal offsets without a comparison. The
+    // offset of a varied stop is not a multiple of 1/16384, so it is not an integer here.
     private void SortStops()
     {
         if (this.keys.Length < this.count)
         {
-            this.keys = new uint[this.stops.Length];
+            this.keys = new ulong[this.stops.Length];
         }
 
         for (int i = 0; i < this.count; i++)
         {
-            int raw = (int)(this.stops[i].Offset * 16384f);
-            this.keys[i] = ((uint)(raw + 32768) << 16) | (uint)i;
+            // Adding 0 turns a negative zero into zero, which the bits would sort before zero.
+            uint bits = (uint)BitConverter.SingleToInt32Bits(this.stops[i].Offset + 0f);
+            bits = (bits & 0x80000000) != 0 ? ~bits : bits | 0x80000000;
+            this.keys[i] = ((ulong)bits << 32) | (uint)i;
         }
 
         Array.Sort(this.keys, 0, this.count);
@@ -145,7 +152,7 @@ internal sealed class ColrColorLine
 
         for (int i = 0; i < this.count; i++)
         {
-            this.scratch[i] = this.stops[(int)(this.keys[i] & 0xFFFF)];
+            this.scratch[i] = this.stops[(int)(this.keys[i] & 0xFFFFFFFF)];
         }
 
         (this.stops, this.scratch) = (this.scratch, this.stops);

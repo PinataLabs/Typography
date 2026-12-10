@@ -96,6 +96,10 @@ internal partial class StreamFontMetrics : FontMetrics
     // VariationIndex device tables of GPOS. A face has none, and its deltas are 0.
     private readonly ItemVariationScalars layoutScalars;
 
+    // The deltas of the COLR table for the coordinates of an instance, which the Var paints and the clip boxes of format 2 take.
+    // A face has none, and its paints are those of the default instance.
+    private readonly ColrVariation colrVariation;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="StreamFontMetrics"/> class.
     /// </summary>
@@ -184,6 +188,7 @@ internal partial class StreamFontMetrics : FontMetrics
         this.hvar = tables.Hvar?.CreateVariation(coordinates.Values) ?? default;
         this.vvar = tables.Vvar?.CreateVariation(coordinates.Values) ?? default;
         this.blendScalars = (face.compactFontTables?.Cff as Cff2Table)?.CreateBlendScalars(coordinates.Values);
+        this.colrVariation = tables.Colr?.CreateVariation(coordinates.Values) ?? default;
 
         // The global metrics are those of the tables, with the deltas of MVAR at these coordinates.
         MvarVariation mvar = tables.Mvar?.CreateVariation(coordinates.Values) ?? default;
@@ -199,6 +204,11 @@ internal partial class StreamFontMetrics : FontMetrics
     /// Gets the COLR table, which an instance shares with its face.
     /// </summary>
     internal ColrTable? Colr => this.FontTables.Colr;
+
+    /// <summary>
+    /// Gets the deltas of the COLR table at the coordinates of this instance. They are all 0 for a face.
+    /// </summary>
+    internal ColrVariation ColrVariation => this.colrVariation;
 
     /// <summary>
     /// Gets the number of glyphs in the font.
@@ -944,24 +954,29 @@ internal partial class StreamFontMetrics : FontMetrics
             return null;
         }
 
-        if (colr.TryGetClipBox(glyphId, out ColrClipBox box))
+        if (colr.TryGetClipBox(glyphId, out ColrClipBox box, this.colrVariation))
         {
             return new Bounds(box.XMin, box.YMin, box.XMax, box.YMax);
         }
 
         Bounds baseBounds = this.GetOutlineBounds(glyphId);
         ColrBoundsPainter painter = new(this.GetOutlineBounds, baseBounds);
-        ColrPaintTraversal.Paint(colr, glyphId, this.FontTables.Maxp.GlyphCount, painter);
+        ColrPaintTraversal.Paint(colr, glyphId, this.FontTables.Maxp.GlyphCount, painter, this.colrVariation);
         return painter.TryGetBounds(out Bounds measured) ? measured : null;
     }
 
-    // The box of the outline of a glyph at the default instance, or Bounds.Empty when it has no outline. The clip boxes of
-    // COLR are not varied either, so a variable font gets the boxes of its default instance together, and the deltas are
-    // applied to both by issue #295 (part D).
+    // The box of the outline of a glyph at this instance, or Bounds.Empty when it has no outline. The paint graph clips with these
+    // outlines, so the box is that of the outline that the paint draws, the varied one for an instance, as the clip boxes
+    // and the paints are at the instance. The default instance reads the box from the header of the glyph or the charstring.
     private Bounds GetOutlineBounds(ushort glyphId)
-        => this.trueTypeFontTables is TrueTypeFontTables tables
+    {
+        Bounds header = this.trueTypeFontTables is TrueTypeFontTables tables
             ? tables.Glyf.GetOutlineBounds(glyphId)
             : glyphId < this.compactFontTables!.Cff.GlyphCount ? this.compactFontTables.Cff.GetGlyph(glyphId).GetBounds() : Bounds.Empty;
+
+        // Deltas move the points of a glyph and cannot give an outline to one that has none.
+        return this.IsDefaultInstance || header.Equals(Bounds.Empty) ? header : this.GetPaintOutline(glyphId)?.Bounds ?? header;
+    }
 
     private bool TryGetColoredMetrics(
         CodePoint codePoint,
