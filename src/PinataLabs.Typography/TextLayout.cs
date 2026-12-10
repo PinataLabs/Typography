@@ -1303,6 +1303,12 @@ internal static class TextLayout
                 word--;
             }
 
+            // The line gives up the grapheme of the glyph, and the cluster of the shaper that a ligature widens over it.
+            while (word > 0 && (line[word - 1].GraphemeIndex == line[word].GraphemeIndex || line[word - 1].Cluster == line[word].Cluster))
+            {
+                word--;
+            }
+
             return line.SplitAt(new LineBreak(line[word].Offset, line[word].Offset), keepAll);
         }
 
