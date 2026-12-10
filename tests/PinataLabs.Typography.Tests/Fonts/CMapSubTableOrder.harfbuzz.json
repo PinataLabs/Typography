@@ -18,6 +18,21 @@
     ["CMapSubTableOrderWindows31OverUnicode3.ttf","A",[[1,0,0]]],
     ["CMapSubTableOrderFormat12Over13Unicode.ttf","A",[[1,0,0]]],
     ["CMapSubTableOrderFormat12Over13Unicode.ttf","B",[[2,0,0]]],
-    ["CMapSubTableOrderFormat12Over13Unicode.ttf","AB",[[1,0,0],[2,600,0]]]
+    ["CMapSubTableOrderFormat12Over13Unicode.ttf","AB",[[1,0,0],[2,600,0]]],
+    ["CMapSubTableOrderPreferredLacksCharacter.ttf","A",[[3,0,0]]],
+    ["CMapSubTableOrderPreferredLacksCharacter.ttf","B",[[0,0,0]]],
+    ["CMapSubTableOrderPreferredLacksCharacter.ttf","AB",[[3,0,0],[0,600,0]]],
+    ["CMapSubTableOrderSymbolOverMac.ttf","A",[[1,0,0]]],
+    ["CMapSubTableOrderSymbolOverMac.ttf","B",[[3,0,0]]],
+    ["CMapSubTableOrderSymbolOverMac.ttf","C",[[0,0,0]]],
+    ["CMapSubTableOrderSymbolOverMac.ttf","ABC",[[1,0,0],[3,600,0],[0,1200,0]]],
+    ["CMapSubTableOrderSymbolOverMac.ttf","\uf041",[[1,0,0]]],
+    ["CMapSubTableOrderMacRomanOnly.ttf","A",[[1,0,0]]],
+    ["CMapSubTableOrderMacRomanOnly.ttf","\u00e9",[[2,0,0]]],
+    ["CMapSubTableOrderMacRomanOnly.ttf","\u20ac",[[3,0,0]]],
+    ["CMapSubTableOrderMacRomanOnly.ttf","A \u00e9\u20ac",[[1,0,0],[0,600,0],[2,1200,0],[3,1800,0]]],
+    ["CMapSubTableOrderSymbolOnly.ttf","AB",[[1,0,0],[2,600,0]]],
+    ["CMapSubTableOrderSymbolOnly.ttf","\uf042",[[2,0,0]]],
+    ["CMapSubTableOrderSymbolOnly.ttf","\u0141",[[0,0,0]]]
   ]
 }

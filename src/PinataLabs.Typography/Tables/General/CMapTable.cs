@@ -16,26 +16,62 @@ internal sealed class CMapTable : Table
 {
     internal const string TableName = "cmap";
 
-    private readonly Format14SubTable[] format14SubTables = [];
+    // HarfBuzz looks a code point of U+0000 to U+00FF that a symbol subtable lacks up again at U+F000 plus the code point.
+    private const int SymbolPrivateUseBase = 0xF000;
+
+    private const int NotRead = int.MaxValue;
+
+    private readonly CMapSubTable? subtable;
+    private readonly bool symbol;
+    private readonly bool macRoman;
+    private readonly Format14SubTable? variationSequences;
     private CodePoint[]? codepoints;
 
     public CMapTable(IEnumerable<CMapSubTable> tables, IReadOnlyList<EncodingRecord>? encodingRecords = null)
     {
         this.EncodingRecords = encodingRecords ?? [];
-        this.Tables = tables.OrderBy(t => GetPreferredOrder(t.Platform, t.Encoding)).ToArray();
-        this.format14SubTables = this.Tables.OfType<Format14SubTable>().ToArray();
+        this.Tables = tables.ToArray();
+        this.subtable = this.Tables
+            .Where(t => t is not Format14SubTable && GetPreferredOrder(t.Platform, t.Encoding) != NotRead)
+            .OrderBy(t => GetPreferredOrder(t.Platform, t.Encoding))
+            .FirstOrDefault();
+        this.symbol = this.subtable is { Platform: PlatformIDs.Windows, Encoding: 0 };
+        this.macRoman = this.subtable is { Platform: PlatformIDs.Macintosh };
+        this.variationSequences = this.Tables.OfType<Format14SubTable>()
+            .FirstOrDefault(t => t.Platform == PlatformIDs.Unicode && t.Encoding == 5);
     }
 
     internal CMapSubTable[] Tables { get; }
+
+    // The Unicode code points of the Mac Roman characters 0x80 to 0xFF, as in the Apple MacRoman mapping.
+    private static ReadOnlySpan<ushort> MacRomanUpper =>
+    [
+        0x00C4, 0x00C5, 0x00C7, 0x00C9, 0x00D1, 0x00D6, 0x00DC, 0x00E1,
+        0x00E0, 0x00E2, 0x00E4, 0x00E3, 0x00E5, 0x00E7, 0x00E9, 0x00E8,
+        0x00EA, 0x00EB, 0x00ED, 0x00EC, 0x00EE, 0x00EF, 0x00F1, 0x00F3,
+        0x00F2, 0x00F4, 0x00F6, 0x00F5, 0x00FA, 0x00F9, 0x00FB, 0x00FC,
+        0x2020, 0x00B0, 0x00A2, 0x00A3, 0x00A7, 0x2022, 0x00B6, 0x00DF,
+        0x00AE, 0x00A9, 0x2122, 0x00B4, 0x00A8, 0x2260, 0x00C6, 0x00D8,
+        0x221E, 0x00B1, 0x2264, 0x2265, 0x00A5, 0x00B5, 0x2202, 0x2211,
+        0x220F, 0x03C0, 0x222B, 0x00AA, 0x00BA, 0x03A9, 0x00E6, 0x00F8,
+        0x00BF, 0x00A1, 0x00AC, 0x221A, 0x0192, 0x2248, 0x2206, 0x00AB,
+        0x00BB, 0x2026, 0x00A0, 0x00C0, 0x00C3, 0x00D5, 0x0152, 0x0153,
+        0x2013, 0x2014, 0x201C, 0x201D, 0x2018, 0x2019, 0x00F7, 0x25CA,
+        0x00FF, 0x0178, 0x2044, 0x20AC, 0x2039, 0x203A, 0xFB01, 0xFB02,
+        0x2021, 0x00B7, 0x201A, 0x201E, 0x2030, 0x00C2, 0x00CA, 0x00C1,
+        0x00CB, 0x00C8, 0x00CD, 0x00CE, 0x00CF, 0x00CC, 0x00D3, 0x00D4,
+        0xF8FF, 0x00D2, 0x00DA, 0x00DB, 0x00D9, 0x0131, 0x02C6, 0x02DC,
+        0x00AF, 0x02D8, 0x02D9, 0x02DA, 0x00B8, 0x02DD, 0x02DB, 0x02C7,
+    ];
 
     /// <summary>
     /// Gets the encoding records of the table, including those whose subtable has a format that the library does not read.
     /// </summary>
     internal IReadOnlyList<EncodingRecord> EncodingRecords { get; }
 
-    // The order in which HarfBuzz picks the one subtable that it reads: symbol, Windows UCS-4, Unicode full repertoire and
-    // BMP, Windows Unicode BMP, the other Unicode encodings, then Macintosh. A format 13 subtable of a last resort font
-    // takes part in the same order, so it beats a subtable of format 4 that comes before it in the font.
+    // HarfBuzz reads one subtable, the first that the font has in this order, and never another: symbol, Windows UCS-4,
+    // Unicode full repertoire and BMP, Windows Unicode BMP, the other Unicode encodings, then Macintosh Roman. A format 13
+    // subtable of a last resort font ranks as one of format 12 does.
     private static int GetPreferredOrder(PlatformIDs platform, ushort encoding)
         => (platform, encoding) switch
         {
@@ -48,55 +84,77 @@ internal sealed class CMapTable : Table
             (PlatformIDs.Unicode, 2) => 6,
             (PlatformIDs.Unicode, 1) => 7,
             (PlatformIDs.Unicode, 0) => 8,
-            (PlatformIDs.Windows, _) => 9,
-            (PlatformIDs.Unicode, _) => 10,
-            (PlatformIDs.Macintosh, _) => 11,
-            _ => int.MaxValue
+            (PlatformIDs.Macintosh, 0) => 9,
+            _ => NotRead
         };
 
     public bool TryGetGlyphId(CodePoint codePoint, CodePoint? nextCodePoint, out ushort glyphId, out bool skipNextCodePoint)
     {
         skipNextCodePoint = false;
-        if (this.TryGetGlyphId(codePoint, out glyphId))
+        if (!this.TryGetGlyphId(codePoint, out glyphId))
         {
-            // If there is a second codepoint, we are asked whether this is an UVS sequence
-            // - If true, return a glyph Id.
-            // - Otherwise, return 0.
-            if (nextCodePoint != null && this.format14SubTables.Length > 0)
-            {
-                foreach (Format14SubTable? cmap14 in this.format14SubTables)
-                {
-                    ushort pairGlyphId = cmap14.CharacterPairToGlyphId(codePoint, glyphId, nextCodePoint.Value);
-                    if (pairGlyphId > 0)
-                    {
-                        glyphId = pairGlyphId;
-                        skipNextCodePoint = true;
-                        return true;
-                    }
-                }
-            }
+            return false;
+        }
 
+        // With a next code point, the pair may be a variation sequence that maps to a glyph of its own.
+        if (nextCodePoint is not null && this.variationSequences is not null)
+        {
+            ushort pairGlyphId = this.variationSequences.CharacterPairToGlyphId(codePoint, glyphId, nextCodePoint.Value);
+            if (pairGlyphId > 0)
+            {
+                glyphId = pairGlyphId;
+                skipNextCodePoint = true;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool TryGetMacRoman(int unicode, out int macRoman)
+    {
+        macRoman = unicode;
+        if (unicode < 0x80)
+        {
             return true;
         }
 
-        return false;
+        int index = unicode <= ushort.MaxValue ? MacRomanUpper.IndexOf((ushort)unicode) : -1;
+        macRoman = 0x80 + index;
+        return index >= 0;
     }
 
+    // Glyph 0 is .notdef, the glyph of a character that the font does not map.
     private bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
     {
-        foreach (CMapSubTable t in this.Tables)
+        glyphId = 0;
+        if (this.subtable is null)
         {
-            // Keep looking until we have an index that's not the fallback.
-            // Regardless of the encoding scheme, character codes that do
-            // not correspond to any glyph in the font should be mapped to glyph index 0.
-            // The glyph at this location must be a special glyph representing a missing character, commonly known as .notdef.
-            if (t.TryGetGlyphId(codePoint, out glyphId))
+            return false;
+        }
+
+        // A Macintosh subtable is indexed by Mac Roman, so a code point that Mac Roman lacks has no glyph.
+        CodePoint key = codePoint;
+        if (this.macRoman)
+        {
+            if (!TryGetMacRoman(codePoint.Value, out int macRoman))
             {
-                if (glyphId > 0)
-                {
-                    return true;
-                }
+                return false;
             }
+
+            key = new CodePoint(macRoman);
+        }
+
+        if (this.subtable.TryGetGlyphId(key, out glyphId) && glyphId > 0)
+        {
+            return true;
+        }
+
+        if (this.symbol
+            && codePoint.Value <= 0xFF
+            && this.subtable.TryGetGlyphId(new CodePoint(SymbolPrivateUseBase + codePoint.Value), out glyphId)
+            && glyphId > 0)
+        {
+            return true;
         }
 
         glyphId = 0;
@@ -114,9 +172,28 @@ internal sealed class CMapTable : Table
             return this.codepoints;
         }
 
-        HashSet<int> values = [.. this.Tables.SelectMany(subtable => subtable.GetAvailableCodePoints())];
+        IEnumerable<int> subtableValues = this.subtable?.GetAvailableCodePoints() ?? [];
+        if (this.macRoman)
+        {
+            subtableValues = subtableValues.Where(v => v <= 0xFF).Select(v => v < 0x80 ? v : MacRomanUpper[v - 0x80]);
+        }
 
-        return this.codepoints = values.OrderBy(v => v).Select(v => new CodePoint(v)).ToArray();
+        HashSet<int> values = [.. subtableValues];
+        if (this.symbol)
+        {
+            values.UnionWith(values
+                .Where(v => v is >= SymbolPrivateUseBase and <= SymbolPrivateUseBase + 0xFF)
+                .Select(v => v - SymbolPrivateUseBase)
+                .ToArray());
+        }
+
+        // The subtable may list code points that give no glyph: all 256 of format 0, the 0xFFFF sentinel of format 4,
+        // and the U+00xx of a symbol subtable that lacks the U+F0xx.
+        return this.codepoints = values
+            .OrderBy(v => v)
+            .Select(v => new CodePoint(v))
+            .Where(c => this.TryGetGlyphId(c, out _))
+            .ToArray();
     }
 
     public static CMapTable Load(FontReader reader)
