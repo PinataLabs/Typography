@@ -12,7 +12,8 @@ Issue #262 asks for hit testing, caret positions and selection rectangles. Each 
 - `TextLayout` is the internal static class that does the layout. The name is taken.
 - `GenerateLayout` returns `IReadOnlyList<GlyphLayout>`. `GlyphLayout` is an internal struct with the glyph, its pen and box locations, its advance, its layout mode and `IsStartOfLine`. It has no text index, no bidi level and no line number.
 - The internal `TextLine.GlyphLayoutData` has `GraphemeIndex` and `Offset`. `Offset` is a code-point index, not a UTF-16 index. `TextLine.OrderVisually` reads the resolved bidi levels for each glyph and then drops them.
-- #254 is adding `GraphemeIndex` and `StringIndex` to `GlyphBounds`, and `TextMeasurer.GetLineMetrics`, which returns `LineMetrics[]`. Its `LineMetrics` gives a UTF-16 range and a grapheme range for each line, the ascender, the descender, the line height, `Start` and `Extent`. To fill `GlyphBounds`, #254 carries the two indices through `GlyphLayout`. This ADR builds on those fields.
+- #254 (PR #289) adds `GraphemeIndex` and `StringIndex` to `GlyphBounds`, and `TextMeasurer.GetLineMetrics`, which returns `LineMetrics[]`. Its `LineMetrics` gives a UTF-16 range and a grapheme range for each line, the ascender, the descender, the line height, `Start` and `Extent`. `Ascender + Descender == LineHeight`, and the baseline is at `Start.Y + Ascender`. To fill `GlyphBounds`, #254 carries the two indices through `GlyphLayout`, and each glyph keeps its own cluster. This ADR builds on those fields.
+- `CountLines` counts only the lines that hold a glyph, so for `"a\n\nb"` it returns 2 where `GetLineMetrics` returns 3 (#287).
 - GDEF ligature carets are read only in part. `LigatureCaretList.Load` reads the coverage table and the `LigGlyph` offsets, but it passes each `LigGlyph` offset to `LigatureGlyph.Load` without adding the offset of the list. The offsets in the font are from the start of the `LigCaretList` table, so the reader seeks to the wrong place in any font whose list does not start at offset 0 of GDEF. `LigatureGlyph` keeps the `CaretValue` offsets and never reads the `CaretValue` tables. Nothing reads `GlyphDefinitionTable.LigatureCaretList`. This was found by reading the code and has not been run.
 - `TextOptions` is a mutable class. `TextLayout.BuildTextRuns` already copies the caller's `TextRun` objects before it uses them.
 
@@ -100,7 +101,7 @@ public static int CountLines(ReadOnlySpan<char> text, TextOptions options) => La
 public static LineMetrics[] GetLineMetrics(ReadOnlySpan<char> text, TextOptions options) => Layout(text, options).Lines.ToArray();
 ```
 
-Each static method keeps its signature and its result. `TryMeasureCharacterSizes` lays out at the zero origin today, so its wrapper copies the options with `Origin` set to zero before it calls `Layout`.
+Each static method keeps its signature. Each keeps its result too, except `CountLines`. It now counts blank lines between line breaks, so it equals `GetLineMetrics(...).Length`. This is the fix for #287, and the CHANGELOG records it under Changed. `TryMeasureCharacterSizes` lays out at the zero origin today, so its wrapper copies the options with `Origin` set to zero before it calls `Layout`.
 
 `LaidOutText` computes each measurement on first use and caches it. A wrapper that reads `Advance` does not pay for `CharacterBounds`. The wrappers therefore cost one layout plus the one measurement they read, which is what the static methods cost today. The benchmark in `tests/PinataLabs.Typography.Benchmarks/MeasureTextBenchmark.cs` checks this before and after the change.
 
@@ -213,7 +214,7 @@ Each issue updates `PublicAPI.Unshipped.txt` and `CHANGELOG.md` where it changes
 
 ### A. `LaidOutText` and the wrappers
 
-Add `TextMeasurer.Layout`, `LaidOutText` with its measurement properties and `Lines`, and the lazy caches. Make the static `TextMeasurer` methods and `TextRenderer` wrappers over it, and add the three render overloads. Show with the benchmark that `MeasureAdvance`, `MeasureBounds` and `CountLines` cost no more than before. Test that a `LaidOutText` does not change when the caller changes its `TextOptions` or `TextRun` objects after `Layout`, and that concurrent reads of every property give equal results.
+Add `TextMeasurer.Layout`, `LaidOutText` with its measurement properties and `Lines`, and the lazy caches. Make the static `TextMeasurer` methods and `TextRenderer` wrappers over it, and add the three render overloads. Show with the benchmark that `MeasureAdvance`, `MeasureBounds` and `CountLines` cost no more than before. `CountLines` then counts blank lines, which closes #287. Test that a `LaidOutText` does not change when the caller changes its `TextOptions` or `TextRun` objects after `Layout`, and that concurrent reads of every property give equal results.
 Depends on: #254.
 
 ### B. GDEF ligature carets
@@ -238,5 +239,5 @@ Depends on: C.
 
 ### F. Documentation
 
-Update `docs-website/docs/text/measuring-text.md` to use `GraphemeIndex` and `StringIndex` instead of mapping by `Codepoint`. Add a page on hit testing, carets and selection that shows the editor loop: lay out once, then hit test, place the caret and draw the selection from the same `LaidOutText`.
+#254 already updated `docs-website/docs/text/measuring-text.md` to map glyphs by `StringIndex`. Add a page on hit testing, carets and selection that shows the editor loop: lay out once, then hit test, place the caret and draw the selection from the same `LaidOutText`.
 Depends on: D, E.

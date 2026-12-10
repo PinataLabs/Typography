@@ -13,7 +13,7 @@ The library reads COLR version 0 only.
 - `ColrTable` reads the header, the `BaseGlyphRecord` array and the `LayerRecord` array. It ignores the version 1 fields: `baseGlyphListOffset`, `layerListOffset`, `clipListOffset`, `varIndexMapOffset` and `itemVariationStoreOffset`. `GetLayers` scans the base glyph records linearly.
 - `StreamFontMetrics.TryGetColoredMetrics` turns each layer into its own `GlyphMetrics` of type `GlyphType.ColrLayer`. Layout places each layer as a separate `GlyphLayout`, so `TextMeasurer.TryMeasureCharacterBounds` returns one entry per layer.
 - `TrueTypeGlyphMetrics.RenderTo` and `CffGlyphMetrics.RenderTo` call `IColorGlyphRenderer.SetColor` with the layer color, then write the layer outline through the `IGlyphRenderer` figure callbacks. A renderer that does not implement `IColorGlyphRenderer` draws every layer in its own brush.
-- The palette is fixed at 0 (`cpal?.GetGlyphColor(0, paletteIndex)` in `StreamFontMetrics.TrueType.cs` and `StreamFontMetrics.Cff.cs`). Issue #259 adds `TextOptions.ColorPalette` and resolves the palette when the `GlyphRendererParameters` are built.
+- #259 added `TextOptions.ColorPalette`. The cached glyph metrics keep the color of palette 0 and the CPAL entry. `RenderTo` resolves the chosen palette's color and passes it in `GlyphRendererParameters.GlyphColor`. `GlyphRendererParameters` has no palette index.
 - `ColorFontSupport` is a `[Flags]` enum with one value, `MicrosoftColrFormat`. `GetCachedGlyphMetrics` compares it with `==`, so a second flag would turn color off.
 - `IGlyphRenderer` receives outlines in device space. `TransformingGlyphRenderer` applies the scale, the pen location and the vertical rotation before each callback.
 - ADR 0001 gave each variation instance its own `StreamFontMetrics` and normalised coordinates. The `ItemVariationStore` and `DeltaSetIndexMap` readers from #124 exist and read over `ReadOnlyMemory<byte>`.
@@ -257,7 +257,7 @@ Depends on: nothing.
 ### B. `IPaintGlyphRenderer` and the render path
 
 Add the public types from decision 1, `GlyphType.ColrPaint` and `ColorFontSupport.ColrV1`. Make layout produce one `ColrPaint` glyph for a COLR v1 glyph, and make `RenderTo` choose between painting, v0 layers and the outline as decision 3 says. Fix the `==` test on `ColorFontSupport`. Add `GlyphRendererParameters.ColorPaletteIndex`. Add the decision 8 script, fonts and HarfBuzz reference for the static paint formats.
-Depends on: A, and #259 for the palette choice.
+Depends on: A. The palette choice from #259 is merged.
 
 ### C. Clip boxes and computed bounds
 
