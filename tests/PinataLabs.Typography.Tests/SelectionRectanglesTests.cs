@@ -401,9 +401,10 @@ public class SelectionRectanglesTests
         await Assert.That(text.GetSelectionRectangles(1, 1)).IsEmpty();
     }
 
-    // The hyphen that a break adds has the grapheme index of the last letter, and it is no part of the letter.
+    // The hyphen that a break adds has the grapheme index of the last letter, and it is no part of the letter, but it ends
+    // the line, so it is highlighted when the letter is, as DirectWrite does.
     [Test]
-    public async Task AnAutoHyphen_IsNoPartOfTheSelectionOfTheLetterBeforeIt()
+    public async Task AnAutoHyphen_IsHighlightedWithTheLetterBeforeIt()
     {
         TextOptions options = new(DejaVu)
         {
@@ -418,11 +419,72 @@ public class SelectionRectanglesTests
         await Assert.That(text.Lines.Length).IsEqualTo(2);
         FontRectangle[] broken = text.GetSelectionRectangles(5, 1);
         FontRectangle[] expected = unbroken.GetSelectionRectangles(5, 1);
+        FontRectangle[] firstLine = text.GetSelectionRectangles(0, 6);
+        FontRectangle[] beforeLetter = text.GetSelectionRectangles(4, 1);
 
         await Assert.That(broken.Length).IsEqualTo(1);
         await Assert.That(broken[0].X).IsEqualTo(expected[0].X).Within(Tolerance);
-        await Assert.That(broken[0].Width).IsEqualTo(expected[0].Width).Within(Tolerance);
-        await Assert.That(text.GetSelectionRectangles(0, 6).Length).IsEqualTo(1);
+        await Assert.That(broken[0].Width).IsGreaterThan(expected[0].Width + 1);
+        await Assert.That(firstLine.Length).IsEqualTo(1);
+        await Assert.That(broken[0].Right).IsEqualTo(firstLine[0].Right).Within(Tolerance);
+        await Assert.That(beforeLetter.Length).IsEqualTo(1);
+        await Assert.That(beforeLetter[0].Right).IsLessThan(broken[0].X + Tolerance);
+    }
+
+    [Test]
+    public async Task AnAutoHyphen_IsNotHighlightedWithoutTheLetterBeforeIt()
+    {
+        TextOptions options = new(DejaVu)
+        {
+            Hyphens = Hyphens.Auto,
+            Language = English,
+            HyphenationPatterns = new Dictionary<Tag, HyphenationPatterns> { [English] = Liang },
+            WrappingLength = TextMeasurer.MeasureAdvance("hyphen‐", new TextOptions(DejaVu)).Width + 1,
+        };
+        LaidOutText text = TextMeasurer.Layout("hyphenation", options);
+        LaidOutText unbroken = TextMeasurer.Layout("hyphenation", new TextOptions(DejaVu));
+
+        FontRectangle[] rectangles = text.GetSelectionRectangles(0, 5);
+        FontRectangle[] expected = unbroken.GetSelectionRectangles(0, 5);
+
+        await Assert.That(rectangles.Length).IsEqualTo(1);
+        await Assert.That(rectangles[0].Right).IsEqualTo(expected[0].Right).Within(Tolerance);
+    }
+
+    // Adjacent graphemes are one rectangle however large the coordinates are, where float sums of their edges differ.
+    [Test]
+    [Arguments(100000F)]
+    [Arguments(5000000F)]
+    public async Task AFarOrigin_StillGivesOneRectangleForAdjacentGraphemes(float x)
+    {
+        string value = "The quick brown fox jumps over the lazy dog";
+        LaidOutText text = TextMeasurer.Layout(value, new TextOptions(DejaVu) { Origin = new Vector2(x, 0) });
+
+        FontRectangle[] rectangles = text.GetSelectionRectangles(0, value.Length);
+
+        await Assert.That(rectangles.Length).IsEqualTo(1);
+        await Assert.That(rectangles[0].X).IsEqualTo(x).Within(1F);
+    }
+
+    [Test]
+    public async Task ALinePast8192Pixels_GivesOneRectangleForAdjacentGraphemes()
+    {
+        string value = string.Concat(System.Linq.Enumerable.Repeat("The quick brown fox ", 40));
+        LaidOutText text = TextMeasurer.Layout(value, new TextOptions(DejaVu));
+
+        FontRectangle[] rectangles = text.GetSelectionRectangles(0, value.Length);
+
+        await Assert.That(text.Lines[0].Extent).IsGreaterThan(8192F);
+        await Assert.That(rectangles.Length).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task AFarOrigin_StillSplitsAroundAnUnselectedGrapheme()
+    {
+        LaidOutText text = TextMeasurer.Layout("abc", new TextOptions(WithCarets) { Origin = new Vector2(100000, 0) });
+
+        await Assert.That(text.GetSelectionRectangles(0, 3).Length).IsEqualTo(1);
+        await Assert.That(text.GetSelectionRectangles(1, 1).Length).IsEqualTo(1);
     }
 
     [Test]

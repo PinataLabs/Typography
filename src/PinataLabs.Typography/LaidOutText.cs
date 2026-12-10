@@ -149,6 +149,9 @@ public sealed class LaidOutText
     /// Each end of the range moves out to the boundary of its grapheme, so a grapheme that the range touches is selected
     /// whole, as in DirectWrite. A line break has no width and adds no rectangle, so a selection that takes in a line break
     /// does not mark the end of its line. White space that a line keeps at a soft break has its advance and is highlighted.
+    /// A hyphen that a break adds, as <see cref="Hyphens.Auto"/> does, ends its line and is highlighted whenever the
+    /// grapheme before it is, as the hyphen of a soft hyphen in the text is. It is no part of that grapheme for any other
+    /// purpose, so selecting only the text after the grapheme does not highlight it.
     /// </para>
     /// </summary>
     /// <param name="stringIndex">The UTF-16 index in the text of the first character of the range.</param>

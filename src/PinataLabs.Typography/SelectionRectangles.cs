@@ -11,10 +11,6 @@ namespace PinataLabs.Typography;
 /// </summary>
 internal static class SelectionRectangles
 {
-    // Two edges that are closer than this, in pixels, are one edge. The edges of neighbouring glyphs are the same position
-    // reached by two sums of floats.
-    private const float Tolerance = 0.001F;
-
     /// <summary>
     /// Finds the rectangles of a range of the text. Each end of the range moves to the boundary of its grapheme that takes
     /// in the characters of the range, so a grapheme that the range touches is selected whole. The graphemes of a line that
@@ -45,61 +41,77 @@ internal static class SelectionRectangles
         int end = found >= 0 ? found : ~found;
 
         List<FontRectangle> rectangles = [];
-        List<Span> spans = [];
+        List<Box> boxes = [];
         int g = first;
         while (g < end)
         {
+            // The boxes of the whole line, selected or not, so that a run of selected boxes is cut by the unselected box
+            // that sits between two of them on the screen.
             int lineIndex = edges[g].LineIndex;
-            spans.Clear();
-            for (; g < end && edges[g].LineIndex == lineIndex; g++)
+            LineMetrics line = lines[lineIndex];
+            boxes.Clear();
+            for (int i = line.GraphemeIndex; i < line.GraphemeIndex + line.GraphemeCount; i++)
             {
-                GraphemeEdges.Edge edge = edges[g];
+                bool isSelected = i >= first && i < end;
+                GraphemeEdges.Edge edge = edges[i];
                 float low = Math.Min(edge.Leading, edge.Trailing);
                 float high = Math.Max(edge.Leading, edge.Trailing);
 
-                // A grapheme with no width, such as a line break, has nothing to highlight. It sits at the edge of its
+                // A grapheme with no width, such as a line break, has nothing to highlight and sits at the edge of its
                 // neighbour, so leaving it out does not split a selection.
-                if (high - low > Tolerance)
+                if (high > low)
                 {
-                    spans.Add(new Span(low, high, g));
+                    boxes.Add(new Box(low, high, i, isSelected));
+                }
+
+                // The hyphen that a break adds ends the line and is highlighted with the grapheme before it.
+                if (edges.TryGetHyphen(i, out float hyphenLow, out float hyphenHigh) && hyphenHigh > hyphenLow)
+                {
+                    boxes.Add(new Box(hyphenLow, hyphenHigh, i, isSelected));
                 }
             }
 
-            AddLineRectangles(rectangles, spans, lines[lineIndex], isHorizontal);
+            AddLineRectangles(rectangles, boxes, line, isHorizontal);
+            g = line.GraphemeIndex + line.GraphemeCount;
         }
 
         return [.. rectangles];
     }
 
-    // Merges the spans of one line that touch and adds a rectangle for each that remains, in the order of the text.
-    private static void AddLineRectangles(List<FontRectangle> rectangles, List<Span> spans, LineMetrics line, bool isHorizontal)
+    // Adds a rectangle for each run of selected boxes that sit side by side on the line, in the order of the text.
+    private static void AddLineRectangles(List<FontRectangle> rectangles, List<Box> boxes, LineMetrics line, bool isHorizontal)
     {
-        // Walk the spans from the start of the line to its end, and join a span to the one before it when they touch. In
-        // mixed-direction text the spans of the text are not in this order.
-        spans.Sort(static (a, b) => a.Low.CompareTo(b.Low));
-        List<Span> merged = [];
-        foreach (Span span in spans)
+        // In mixed-direction text the boxes of the text are not in the order of the screen.
+        boxes.Sort(static (a, b) => a.Low.CompareTo(b.Low));
+        List<Box> runs = [];
+        bool inRun = false;
+        foreach (Box box in boxes)
         {
-            if (merged.Count > 0 && span.Low <= merged[^1].High + Tolerance)
+            if (!box.IsSelected)
             {
-                Span previous = merged[^1];
-                merged[^1] = new Span(previous.Low, Math.Max(previous.High, span.High), Math.Min(previous.First, span.First));
+                inRun = false;
+            }
+            else if (inRun)
+            {
+                Box previous = runs[^1];
+                runs[^1] = new Box(previous.Low, Math.Max(previous.High, box.High), Math.Min(previous.First, box.First), true);
             }
             else
             {
-                merged.Add(span);
+                runs.Add(box);
+                inRun = true;
             }
         }
 
-        merged.Sort(static (a, b) => a.First.CompareTo(b.First));
-        foreach (Span span in merged)
+        runs.Sort(static (a, b) => a.First.CompareTo(b.First));
+        foreach (Box run in runs)
         {
             rectangles.Add(isHorizontal
-                ? new FontRectangle(span.Low, line.Start.Y, span.High - span.Low, line.LineHeight)
-                : new FontRectangle(line.Start.X, span.Low, line.LineHeight, span.High - span.Low));
+                ? new FontRectangle(run.Low, line.Start.Y, run.High - run.Low, line.LineHeight)
+                : new FontRectangle(line.Start.X, run.Low, line.LineHeight, run.High - run.Low));
         }
     }
 
-    // A piece of a line that is selected, along the line, and the first grapheme of the text that it holds.
-    private readonly record struct Span(float Low, float High, int First);
+    // The part of a line that a grapheme takes along the line, whether it is selected, and the index of its grapheme.
+    private readonly record struct Box(float Low, float High, int First, bool IsSelected);
 }
