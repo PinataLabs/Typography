@@ -96,8 +96,9 @@ Unicode conformance suites to that version.
   `CharacterBounds`, and `TextLength` gives the length of the text. Each is worked out on first use, so a caller pays
   only for what it reads. The result keeps its own copy of the text and of the options, so it does not change when the
   caller changes the `TextOptions` or `TextRun` objects afterward, and many threads can read it at once. It keeps the
-  fonts of its text loaded. The static methods of `TextMeasurer` now call `Layout` and read one property, and cost what
-  they did before (#262, #297; ADR 0003).
+  fonts of its text loaded. The static methods of `TextMeasurer` now call `Layout` and read one property. They run in the
+  time they ran in before, within the noise of the benchmark, and allocate under 1% more (the copy of the options)
+  (#262, #297; ADR 0003).
 - **`TextRenderer.RenderText(LaidOutText)`, `TextRenderer.RenderTextTo(IGlyphRenderer, LaidOutText)` and
   `IGlyphRendererExtensions.Render(IGlyphRenderer, LaidOutText)`.** They draw a laid-out text without laying it out
   again, with the options that it was laid out with: its `Origin`, `Dpi`, `HintingMode` and `ColorFontSupport`. A caller
