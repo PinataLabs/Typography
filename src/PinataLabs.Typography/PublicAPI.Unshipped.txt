@@ -92,3 +92,16 @@ PinataLabs.Typography.HyphenationPatterns.RightMin.get -> int
 PinataLabs.Typography.TextOptions.HyphenationPatterns.get -> System.Collections.Generic.IReadOnlyDictionary<PinataLabs.Typography.Tables.AdvancedTypographic.Tag, PinataLabs.Typography.HyphenationPatterns!>!
 PinataLabs.Typography.TextOptions.HyphenationPatterns.set -> void
 static PinataLabs.Typography.HyphenationPatterns.Load(System.IO.TextReader! reader, int leftMin = 2, int rightMin = 3) -> PinataLabs.Typography.HyphenationPatterns!
+PinataLabs.Typography.CaretPosition
+PinataLabs.Typography.CaretPosition.CaretPosition() -> void
+PinataLabs.Typography.CaretPosition.End.get -> System.Numerics.Vector2
+PinataLabs.Typography.CaretPosition.Equals(PinataLabs.Typography.CaretPosition other) -> bool
+PinataLabs.Typography.CaretPosition.IsRightToLeft.get -> bool
+PinataLabs.Typography.CaretPosition.LineIndex.get -> int
+PinataLabs.Typography.CaretPosition.Start.get -> System.Numerics.Vector2
+PinataLabs.Typography.LaidOutText.GetCaretPosition(int stringIndex, bool trailing) -> PinataLabs.Typography.CaretPosition
+override PinataLabs.Typography.CaretPosition.Equals(object? obj) -> bool
+override PinataLabs.Typography.CaretPosition.GetHashCode() -> int
+override PinataLabs.Typography.CaretPosition.ToString() -> string!
+static PinataLabs.Typography.CaretPosition.operator !=(PinataLabs.Typography.CaretPosition left, PinataLabs.Typography.CaretPosition right) -> bool
+static PinataLabs.Typography.CaretPosition.operator ==(PinataLabs.Typography.CaretPosition left, PinataLabs.Typography.CaretPosition right) -> bool

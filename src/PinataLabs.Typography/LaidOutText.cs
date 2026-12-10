@@ -45,6 +45,8 @@ public sealed class LaidOutText
     private Cell<FontRectangle>? size;
     private Cell<FontRectangle>? bounds;
     private LineMetrics[]? lines;
+    private int[]? graphemeStarts;
+    private GraphemeEdges? graphemeEdges;
     private CharacterMeasure? characterAdvances;
     private CharacterMeasure? characterSizes;
     private CharacterMeasure? characterBounds;
@@ -131,6 +133,62 @@ public sealed class LaidOutText
     internal TextOptions Options => this.options;
 
     /// <summary>
+    /// Gets the place of the caret at the edge of a character, as DirectWrite's <c>HitTestTextPosition</c> gives it. A caret
+    /// stops at the boundaries of grapheme clusters, so an index inside a grapheme moves back to the start of that grapheme.
+    /// Inside a ligature, a caret stops between its graphemes where the font's GDEF ligature carets put it, and at an even
+    /// share of the ligature's advance where the font has none.
+    /// <para>
+    /// The leading edge of a grapheme is the edge where reading it begins, which is its left edge in left-to-right text and
+    /// its right edge in right-to-left text. The trailing edge is the other. At the boundary of two runs of different
+    /// directions one logical position has two places, which are the trailing edge of the grapheme before it and the
+    /// leading edge of the grapheme after it. Both are available, and the caller keeps the one it means.
+    /// </para>
+    /// <para>
+    /// A line break has no width, so both of its edges are at the end of its line. Text with no characters has a caret of no
+    /// length at <see cref="TextOptions.Origin"/>.
+    /// </para>
+    /// </summary>
+    /// <param name="stringIndex">
+    /// The UTF-16 index in the text of a character. An index equal to <see cref="TextLength"/> is the trailing edge of the
+    /// last grapheme, whatever <paramref name="trailing"/> is.
+    /// </param>
+    /// <param name="trailing"><see langword="true"/> for the trailing edge of the grapheme, and <see langword="false"/> for its leading edge.</param>
+    /// <returns>The caret.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="stringIndex"/> is below 0 or above <see cref="TextLength"/>.</exception>
+    public CaretPosition GetCaretPosition(int stringIndex, bool trailing)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(stringIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stringIndex, this.textLength);
+
+        if (this.textLength == 0)
+        {
+            return new CaretPosition(this.options.Origin, this.options.Origin, 0, false);
+        }
+
+        int[] starts = this.GetGraphemeStarts();
+        int graphemeCount = starts.Length - 1;
+        int grapheme;
+        if (stringIndex == this.textLength)
+        {
+            grapheme = graphemeCount - 1;
+            trailing = true;
+        }
+        else
+        {
+            // The grapheme that holds the index starts at the last start that is not past it.
+            int found = Array.BinarySearch(starts, 0, graphemeCount, stringIndex);
+            grapheme = found >= 0 ? found : ~found - 1;
+        }
+
+        GraphemeEdges.Edge edge = this.GetGraphemeEdges()[grapheme];
+        LineMetrics line = this.GetLines()[edge.LineIndex];
+        float along = trailing ? edge.Trailing : edge.Leading;
+        return this.options.LayoutMode.IsHorizontal()
+            ? new CaretPosition(new Vector2(along, line.Start.Y), new Vector2(along, line.Start.Y + line.LineHeight), edge.LineIndex, edge.IsRightToLeft)
+            : new CaretPosition(new Vector2(line.Start.X, along), new Vector2(line.Start.X + line.LineHeight, along), edge.LineIndex, edge.IsRightToLeft);
+    }
+
+    /// <summary>
     /// Lays the span out for a caller that reads a measure and drops the result, so the text is not copied. The result
     /// does not escape, so it has no <see cref="Lines"/>.
     /// </summary>
@@ -200,6 +258,29 @@ public sealed class LaidOutText
             return new Placement(glyphs, boxes);
         });
 
+    // The UTF-16 index of the start of each grapheme, and the length of the text after the last one.
+    private int[] GetGraphemeStarts()
+        => this.Cache(ref this.graphemeStarts, static self => self.CreateGraphemeStarts());
+
+    private int[] CreateGraphemeStarts()
+    {
+        string text = this.text ?? throw new InvalidOperationException("A transient layout keeps no text, so it has no graphemes.");
+        List<int> starts = [];
+        var graphemes = new SpanGraphemeEnumerator(text);
+        int charIndex = 0;
+        while (graphemes.MoveNext())
+        {
+            starts.Add(charIndex);
+            charIndex += graphemes.Current.Length;
+        }
+
+        starts.Add(text.Length);
+        return [.. starts];
+    }
+
+    private GraphemeEdges GetGraphemeEdges()
+        => this.Cache(ref this.graphemeEdges, static self => GraphemeEdges.Create(self.GetPlacement().Glyphs, self.textBox, self.GetLines(), self.GetGraphemeStarts().Length - 1, self.options));
+
     private LineMetrics[] GetLines()
         => this.Cache(ref this.lines, static self => self.CreateLines());
 
@@ -212,18 +293,8 @@ public sealed class LaidOutText
 
         string text = this.text ?? throw new InvalidOperationException("A transient layout keeps no text, so it has no lines.");
 
-        // The UTF-16 index of the start of each grapheme, and the length of the text after the last one.
-        List<int> graphemeStarts = [];
-        var graphemes = new SpanGraphemeEnumerator(text);
-        int charIndex = 0;
-        while (graphemes.MoveNext())
-        {
-            graphemeStarts.Add(charIndex);
-            charIndex += graphemes.Current.Length;
-        }
-
-        graphemeStarts.Add(text.Length);
-        int graphemeCount = graphemeStarts.Count - 1;
+        int[] graphemeStarts = this.GetGraphemeStarts();
+        int graphemeCount = graphemeStarts.Length - 1;
 
         IReadOnlyList<TextLayout.TextLine> textLines = this.textBox.TextLines;
         if (textLines.Count == 0)
