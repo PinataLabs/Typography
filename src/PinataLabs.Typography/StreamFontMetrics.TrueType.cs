@@ -228,6 +228,11 @@ internal partial class StreamFontMetrics
             }
         }
 
+        if (glyphType == GlyphType.ColrPaint)
+        {
+            bounds = GetColrPaintBounds(bounds);
+        }
+
         return new TrueTypeGlyphMetrics(
             this,
             glyphId,

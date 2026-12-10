@@ -96,6 +96,7 @@ public abstract class GlyphMetrics
         this.GlyphType = source.GlyphType;
         this.GlyphColor = source.GlyphColor;
         this.PaletteEntry = source.PaletteEntry;
+        this.ColrLayers = source.ColrLayers;
         this.ScaleFactor = source.ScaleFactor;
         this.Offset = source.Offset;
         this.TextRun = textRun;
@@ -196,6 +197,13 @@ public abstract class GlyphMetrics
     /// </summary>
     internal ushort? PaletteEntry { get; }
 
+    /// <summary>
+    /// Gets or sets the COLR version 0 layers of a glyph of the type <see cref="GlyphType.ColrPaint"/>, which a renderer that does not
+    /// implement <see cref="IPaintGlyphRenderer"/> draws in place of the paint graph. The layers are empty when the font gives
+    /// the glyph no version 0 record, and the renderer then gets the outline of the glyph.
+    /// </summary>
+    internal GlyphMetrics[] ColrLayers { get; set; } = [];
+
     /// <inheritdoc cref="FontMetrics.UnitsPerEm"/>
     public ushort UnitsPerEm { get; }
 
@@ -290,6 +298,27 @@ public abstract class GlyphMetrics
         metrics.TextRun = textRun;
         return metrics;
     }
+
+    /// <summary>
+    /// Gets a copy of these metrics as a standard glyph, for a glyph of the type <see cref="GlyphType.ColrPaint"/> that is
+    /// drawn as its outline.
+    /// </summary>
+    /// <returns>The copy.</returns>
+    internal GlyphMetrics AsStandard()
+    {
+        GlyphMetrics metrics = (GlyphMetrics)this.MemberwiseClone();
+        metrics.GlyphType = GlyphType.Standard;
+        return metrics;
+    }
+
+    /// <summary>
+    /// Writes the unhinted outline of the glyph, in the glyph space of the font and at the variation instance of its font.
+    /// A malformed glyph writes the part of its outline that comes before the fault.
+    /// </summary>
+    /// <typeparam name="TSink">The type of the sink.</typeparam>
+    /// <param name="sink">The sink that receives the outline.</param>
+    internal abstract void WriteOutline<TSink>(ref TSink sink)
+        where TSink : IGlyphOutlineSink;
 
     /// <summary>
     /// Apply an offset to the glyph.

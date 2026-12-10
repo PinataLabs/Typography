@@ -112,6 +112,17 @@ Unicode conformance suites to that version.
 
 ### Changed
 
+- **A COLR version 1 glyph is one glyph of the type `GlyphType.ColrPaint`, and `TextOptions.ColorFontSupport` defaults to
+  `MicrosoftColrFormat | ColrV1`.** A glyph that has a record in the `BaseGlyphList` of a COLR version 1 table had the
+  outline of its base glyph, or its version 0 layers when it had them. It now has one `ColrPaint` glyph with the advance of
+  the base glyph, so `TextMeasurer.TryMeasureCharacterBounds` gives one entry where it gave one entry for each version 0
+  layer, and a `switch` over `GlyphType` in caller code gets a value to handle. A renderer that implements
+  `IPaintGlyphRenderer` gets the paint graph. Any other renderer gets the version 0 layers of the glyph when the font gives
+  it a version 0 record, as `ColrLayer` glyphs, and the outline of the glyph otherwise, as a `Standard` glyph. Set
+  `ColorFontSupport` to `MicrosoftColrFormat` alone to ignore the version 1 records, as 1.0.x did. The bounds of a
+  `ColrPaint` glyph are those of its base glyph outline for now (#293).
+- **`GlyphRendererParameters.Equals` and `GetHashCode` include `ColorPaletteIndex`.** Two keys that differ only in the
+  palette are now unequal, which is the key of a cache of painted glyphs (#293).
 - **A line that breaks after a soft hyphen (U+00AD) now ends with a hyphen.** Before, the soft hyphen was never drawn,
   as `faq.md` said. The hyphen is shaped with the script, direction, features and language of its word, so a
   right-to-left word takes it at its left end, and vertical text takes the vertical glyph. It counts toward the length
@@ -161,6 +172,9 @@ Unicode conformance suites to that version.
 
 ### Fixed
 
+- A `ColorFontSupport` that has `MicrosoftColrFormat` and another flag turned color off. `GetCachedGlyphMetrics` compared
+  the value with `==`, so a second flag, such as the new `ColrV1`, would have drawn a COLR version 0 glyph as its outline.
+  It tests the flag with `HasFlag` (#293).
 - A COLR version 0 base glyph record that names layer records past the end of the table has no layers. It threw
   `ArgumentOutOfRangeException` when the glyph was laid out. The records are found by binary search, as the COLR
   chapter requires them sorted by glyph ID. A font whose records are not sorted is sorted when the table loads (#292).
