@@ -44,6 +44,7 @@ public class TextOptions
         this.WrappingLength = options.WrappingLength;
         this.WordBreaking = options.WordBreaking;
         this.Hyphens = options.Hyphens;
+        this.HyphenationPatterns = options.HyphenationPatterns;
         this.TextDirection = options.TextDirection;
         this.TextAlignment = options.TextAlignment;
         this.TextJustification = options.TextJustification;
@@ -154,13 +155,23 @@ public class TextOptions
     /// The default is <see cref="Hyphens.Manual"/>, the initial value of CSS.
     /// </summary>
     /// <remarks>
-    /// With <see cref="Hyphens.Manual"/> the hyphen is a glyph of the font of the word before the soft hyphen, shaped with
+    /// With <see cref="Hyphens.Manual"/> or <see cref="Hyphens.Auto"/> the hyphen is a glyph of the font of the word before the break, shaped with
     /// the script, direction, features and language of that word. It counts toward the length of the line when the line
     /// is fitted to <see cref="WrappingLength"/>, the measuring methods include it, and its glyph has the
     /// <see cref="GlyphType"/> <see cref="GlyphType.Hyphen"/> and the text index of the soft hyphen. A font with neither
     /// U+2010 nor U+002D shows no hyphen. <see cref="Hyphens.None"/> lays the text out as 1.0.x did.
     /// </remarks>
     public Hyphens Hyphens { get; set; } = Hyphens.Manual;
+
+    /// <summary>
+    /// Gets or sets the hyphenation patterns of the languages of the text, by the tag of the OpenType language system,
+    /// such as <c>Tag.Parse("ENG ")</c>. <see cref="Hyphens.Auto"/> breaks a word at the places that the patterns of its
+    /// language allow, where the language is the <see cref="TextRun.Language"/> of its text run or else
+    /// <see cref="Language"/>. A word whose language has no entry, or has none, breaks at its soft hyphens only. The
+    /// default has no entry: the package ships no patterns, so the caller loads them with
+    /// <see cref="HyphenationPatterns.Load"/>.
+    /// </summary>
+    public IReadOnlyDictionary<Tag, HyphenationPatterns> HyphenationPatterns { get; set; } = new Dictionary<Tag, HyphenationPatterns>();
 
     /// <summary>
     /// Gets or sets the base (paragraph) direction of the text.
