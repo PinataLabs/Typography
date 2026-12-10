@@ -298,7 +298,8 @@ internal static class TextLayout
             FallbackMarkPositioner.PlaceMarksAcrossFonts(positionings);
         }
 
-        return BreakLines(text, options, bidiLevels, positionings, layoutMode);
+        SoftHyphens? softHyphens = SoftHyphens.Create(text, options, textRuns.Select(run => run.Font!).Concat(fallbackFonts), bidiLevels.Levels);
+        return BreakLines(text, options, bidiLevels, positionings, layoutMode, softHyphens);
     }
 
     /// <summary>
@@ -818,7 +819,8 @@ internal static class TextLayout
         TextOptions options,
         BidiLevels bidiLevels,
         GlyphPositioningCollection positionings,
-        LayoutMode layoutMode)
+        LayoutMode layoutMode,
+        SoftHyphens? softHyphens)
     {
         bool shouldWrap = options.WrappingLength > 0;
         float wrappingLength = shouldWrap ? options.WrappingLength / options.Dpi : float.MaxValue;
@@ -868,6 +870,7 @@ internal static class TextLayout
         }
 
         int lineBreakIndex = 0;
+        int lastLineBreakIndex = 0;
         LineBreak lastLineBreak = lineBreaks[lineBreakIndex];
         LineBreak currentLineBreak = lineBreaks[lineBreakIndex];
         int graphemeIndex;
@@ -875,7 +878,6 @@ internal static class TextLayout
         float lineAdvance = 0;
         List<TextLine> textLines = [];
         TextLine textLine = new();
-        int glyphCount = 0;
 
         // No glyph should contain more than 64 metrics.
         // We do a sanity check below just in case.
@@ -1037,7 +1039,7 @@ internal static class TextLayout
 
                 // Should we start a new line?
                 bool requiredBreak = false;
-                LineBreak? wrapAfterGlyph = null;
+                int? wrapAfterGlyph = null;
                 if (isGraphemeStart)
                 {
                     // Mandatory wrap at index. The line is empty only when the line break before the index has no glyph
@@ -1048,7 +1050,6 @@ internal static class TextLayout
                         if (textLine.Count > 0)
                         {
                             textLines.Add(textLine);
-                            glyphCount += textLine.Count;
                             textLine = new();
                         }
 
@@ -1065,17 +1066,14 @@ internal static class TextLayout
                         }
                         else if (breakAll)
                         {
-                            textLines.Add(textLine);
-                            glyphCount += textLine.Count;
-                            textLine = new();
-                            lineAdvance = 0;
+                            EndLine(SplitBeforeUnfittingHyphen(textLine, codePointIndex, softHyphens, wrappingLength, keepAll));
                         }
                         else if (currentLineBreak.PositionMeasure == codePointIndex)
                         {
                             // Exact length match. Check for CJK
                             if (keepAll)
                             {
-                                TextLine split = textLine.SplitAt(lastLineBreak, keepAll);
+                                TextLine split = textLine.SplitAt(lineBreaks[FindFittingBreak(lineBreaks, lastLineBreakIndex, textLine, softHyphens, wrappingLength)], keepAll);
                                 if (split != textLine)
                                 {
                                     textLines.Add(textLine);
@@ -1085,24 +1083,25 @@ internal static class TextLayout
                             }
                             else
                             {
-                                textLines.Add(textLine);
-                                glyphCount += textLine.Count;
-                                textLine = new();
-                                lineAdvance = 0;
+                                // A line that does not fit with the hyphen of a break after a soft hyphen breaks at an
+                                // earlier opportunity, if it has one.
+                                EndLine(softHyphens?.Fits(textLine, codePointIndex, wrappingLength) == false && lineBreakIndex > 0
+                                    ? textLine.SplitAt(lineBreaks[FindFittingBreak(lineBreaks, lineBreakIndex - 1, textLine, softHyphens, wrappingLength)], keepAll)
+                                    : textLine);
                             }
                         }
                         else if (currentLineBreak.PositionWrap <= codePointIndex)
                         {
                             // The line wraps before its first glyph at or after the break. That glyph can be this one,
                             // so the line splits once this glyph is on it.
-                            wrapAfterGlyph = currentLineBreak;
+                            wrapAfterGlyph = lineBreakIndex;
                         }
                         else if (lastLineBreak.PositionWrap < codePointIndex && !CodePoint.IsWhiteSpace(codePoint))
                         {
                             // Split the current text line into two at the last wrapping point if the current glyph
                             // does not represent whitespace. Whitespace characters will be correctly trimmed at the
                             // next iteration.
-                            TextLine split = textLine.SplitAt(lastLineBreak, keepAll);
+                            TextLine split = textLine.SplitAt(lineBreaks[FindFittingBreak(lineBreaks, lastLineBreakIndex, textLine, softHyphens, wrappingLength)], keepAll);
                             if (split != textLine)
                             {
                                 textLines.Add(textLine);
@@ -1111,18 +1110,12 @@ internal static class TextLayout
                             }
                             else if (breakWord)
                             {
-                                textLines.Add(textLine);
-                                glyphCount += textLine.Count;
-                                textLine = new();
-                                lineAdvance = 0;
+                                EndLine(SplitBeforeUnfittingHyphen(textLine, codePointIndex, softHyphens, wrappingLength, keepAll));
                             }
                         }
                         else if (breakWord)
                         {
-                            textLines.Add(textLine);
-                            glyphCount += textLine.Count;
-                            textLine = new();
-                            lineAdvance = 0;
+                            EndLine(SplitBeforeUnfittingHyphen(textLine, codePointIndex, softHyphens, wrappingLength, keepAll));
                         }
                     }
                 }
@@ -1133,6 +1126,7 @@ internal static class TextLayout
                 while (currentLineBreak.PositionWrap <= codePointIndex)
                 {
                     lastLineBreak = currentLineBreak;
+                    lastLineBreakIndex = lineBreakIndex;
                     currentLineBreak = lineBreaks[++lineBreakIndex];
                 }
 
@@ -1225,9 +1219,9 @@ internal static class TextLayout
                         joinsNext);
                 }
 
-                if (wrapAfterGlyph is LineBreak wrap)
+                if (wrapAfterGlyph is int wrap)
                 {
-                    TextLine split = textLine.SplitAt(wrap, keepAll);
+                    TextLine split = textLine.SplitAt(lineBreaks[FindFittingBreak(lineBreaks, wrap, textLine, softHyphens, wrappingLength)], keepAll);
                     if (split != textLine)
                     {
                         textLines.Add(textLine);
@@ -1246,6 +1240,8 @@ internal static class TextLayout
             textLines.Add(textLine);
         }
 
+        softHyphens?.AddHyphens(textLines);
+
         // Each line is in one paragraph, and is ordered and aligned in its direction (UAX #9 P2 and P3 under Auto). Its
         // glyphs are still in logical order, so the first holds its first codepoint.
         foreach (TextLine line in textLines)
@@ -1261,6 +1257,54 @@ internal static class TextLayout
         }
 
         return new TextBox(options, textLines);
+
+        // Ends the line. The next line starts with the split, the glyphs that the line gave up, or is empty when the split
+        // is the line itself.
+        void EndLine(TextLine split)
+        {
+            textLines.Add(textLine);
+            textLine = split == textLine ? new() : split;
+            lineAdvance = textLine.ScaledLineAdvance;
+        }
+
+        // The index of the latest break at or before the one at the index where the line can end: one that adds no hyphen,
+        // or one after a soft hyphen where the line fits with its hyphen. With none, the index itself.
+        static int FindFittingBreak(List<LineBreak> lineBreaks, int index, TextLine line, SoftHyphens? softHyphens, float wrappingLength)
+        {
+            if (softHyphens is null || line.Count == 0)
+            {
+                return index;
+            }
+
+            for (int i = index; i >= 0 && lineBreaks[i].PositionWrap > line[0].Offset; i--)
+            {
+                if (softHyphens.Fits(line, lineBreaks[i].PositionWrap, wrappingLength))
+                {
+                    return i;
+                }
+            }
+
+            return index;
+        }
+
+        // A line that breaks anywhere, as WordBreaking.BreakAll and BreakWord allow, and ends after a soft hyphen whose
+        // hyphen does not fit, breaks before the glyph of its word instead, so that the soft hyphen goes to the next line.
+        // Otherwise the line breaks before the position as before, and the line is returned.
+        static TextLine SplitBeforeUnfittingHyphen(TextLine line, int position, SoftHyphens? softHyphens, float wrappingLength, bool keepAll)
+        {
+            if (softHyphens?.Fits(line, position, wrappingLength) != false)
+            {
+                return line;
+            }
+
+            int word = line.Count - 1;
+            while (word > 0 && line[word].CodePoint.Value == 0x00AD)
+            {
+                word--;
+            }
+
+            return line.SplitAt(new LineBreak(line[word].Offset, line[word].Offset), keepAll);
+        }
 
         static void AddLineBreak(List<LineBreak> lineBreaks, LineBreak lineBreak)
         {
@@ -1383,6 +1427,25 @@ internal static class TextLayout
                 isDecomposed,
                 cluster,
                 joinsNext));
+        }
+
+        /// <summary>
+        /// Ends the line with the glyphs of the hyphen that a break after its soft hyphen adds. They take the place of the
+        /// glyph of that soft hyphen, which has no advance, if the line has one.
+        /// </summary>
+        /// <param name="hyphen">The glyphs of the hyphen, at the offset of the soft hyphen.</param>
+        public void EndWithHyphen(GlyphLayoutData[] hyphen)
+        {
+            while (this.data.Count > 0 && this.data[^1].Offset == hyphen[0].Offset)
+            {
+                this.data.RemoveAt(this.data.Count - 1);
+            }
+
+            this.data.AddRange(hyphen);
+            this.ScaledLineAdvance = this.data.Sum(x => x.ScaledAdvance);
+            this.ScaledMaxAscender = this.data.Max(x => x.ScaledAscender);
+            this.ScaledMaxDescender = this.data.Max(x => x.ScaledDescender);
+            this.ScaledMaxLineHeight = this.data.Max(x => x.ScaledLineHeight);
         }
 
         public TextLine SplitAt(LineBreak lineBreak, bool keepAll)
@@ -1678,6 +1741,21 @@ internal static class TextLayout
             if (first < lineLength)
             {
                 lineLevels.Span.Slice(0, first).Fill(lineLevels[first]);
+            }
+
+            // Rule L1 gives the soft hyphen at the end of the line the paragraph level. The hyphen that replaces it ends
+            // its word, so it takes the level of the word, as a browser draws it.
+            GlyphLayoutData last = this.data[^1];
+            if (last.Metrics[0].GlyphType == GlyphType.Hyphen)
+            {
+                for (int i = this.data.Count - 1; i >= 0; i--)
+                {
+                    if (this.data[i].Offset < last.Offset && this.data[i].CodePoint.Value != 0x00AD)
+                    {
+                        lineLevels[last.Offset - lineStart] = lineLevels[this.data[i].Offset - lineStart];
+                        break;
+                    }
+                }
             }
 
             // Build up the collection of ordered runs.

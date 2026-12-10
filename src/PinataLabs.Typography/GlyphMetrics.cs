@@ -182,7 +182,7 @@ public abstract class GlyphMetrics
     /// <summary>
     /// Gets the glyph type.
     /// </summary>
-    public GlyphType GlyphType { get; }
+    public GlyphType GlyphType { get; private set; }
 
     /// <summary>
     /// Gets the color of this glyph when the <see cref="GlyphType"/> is <see cref="GlyphType.ColrLayer"/>,
@@ -274,6 +274,18 @@ public abstract class GlyphMetrics
         GlyphMetrics metrics = (GlyphMetrics)this.MemberwiseClone();
         metrics.CodePoint = codePoint;
         metrics.TextDecorations = textDecorations;
+        return metrics;
+    }
+
+    /// <summary>
+    /// Gets a copy of these metrics as the hyphen that the layout adds at the end of a line that breaks after a soft
+    /// hyphen, with the <see cref="GlyphType"/> <see cref="GlyphType.Hyphen"/>.
+    /// </summary>
+    /// <returns>The copy.</returns>
+    internal GlyphMetrics AsHyphen()
+    {
+        GlyphMetrics metrics = (GlyphMetrics)this.MemberwiseClone();
+        metrics.GlyphType = GlyphType.Hyphen;
         return metrics;
     }
 

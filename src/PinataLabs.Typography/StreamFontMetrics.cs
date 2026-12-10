@@ -211,6 +211,9 @@ internal partial class StreamFontMetrics : FontMetrics
     public override ushort UnitsPerEm => this.unitsPerEm;
 
     /// <inheritdoc/>
+    internal override StreamFontMetrics StreamMetrics => this;
+
+    /// <inheritdoc/>
     public override float ScaleFactor => this.scaleFactor;
 
     /// <inheritdoc/>
