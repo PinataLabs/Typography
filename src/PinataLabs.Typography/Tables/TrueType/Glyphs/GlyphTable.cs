@@ -73,6 +73,16 @@ internal sealed class GlyphTable : Table
             : Bounds.Empty;
 
     /// <summary>
+    /// Gets the bounding box in the header of a glyph, at the default instance. Unlike <see cref="GetBounds"/>, a glyph that
+    /// has no outline, or that the font does not have, does not take the box of glyph 0.
+    /// </summary>
+    /// <returns>The bounding box, or <see cref="Bounds.Empty"/> if the glyph has no outline.</returns>
+    public Bounds GetOutlineBounds(int glyphId)
+        => (uint)glyphId < (uint)this.GlyphCount && this.TryReadBounds(glyphId, out Bounds bounds)
+            ? bounds
+            : Bounds.Empty;
+
+    /// <summary>
     /// Writes the unhinted outline of a glyph in glyph space.
     /// </summary>
     /// <returns><see langword="false"/> if the glyph is malformed. The sink may then hold a part of the outline.</returns>

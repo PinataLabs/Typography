@@ -23,8 +23,15 @@ public class ColrPaintBoundsTests
 
     private static readonly JsonDocument Reference = JsonDocument.Parse(File.ReadAllText(TestFonts.GetPath("ColrPaint.harfbuzz.json")));
 
+    // HarfBuzz gives these two a box that is not the one of what they draw. A clip of a glyph that has no outline has the void
+    // extents of hb_extents_t, which its transform turns into the box from (-1, -1) to (0, 0), and that box is part of what the
+    // glyph draws. The two have tests of their own below.
+    private static readonly HashSet<string> EmptyOutlineClips = ["noclip_empty_clip", "noclip_empty_clip_beside"];
+
     public static IEnumerable<Func<string>> Glyphs()
-        => Reference.RootElement.GetProperty("glyphs").EnumerateObject().Select<JsonProperty, Func<string>>(glyph => () => glyph.Name);
+        => Reference.RootElement.GetProperty("glyphs").EnumerateObject()
+            .Where(glyph => !EmptyOutlineClips.Contains(glyph.Value.GetProperty("name").GetString()!))
+            .Select<JsonProperty, Func<string>>(glyph => () => glyph.Name);
 
     [Test]
     [MethodDataSource(nameof(Glyphs))]
@@ -32,15 +39,71 @@ public class ColrPaintBoundsTests
     {
         JsonElement expected = Reference.RootElement.GetProperty("glyphs").GetProperty(glyphId).GetProperty("extents");
         StreamFontMetrics font = StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf"));
+        double[] box = [.. expected.EnumerateArray().Select(value => value.GetDouble())];
 
         bool found = font.TryGetColrPaintBounds(ushort.Parse(glyphId), out Bounds bounds);
 
+        // HarfBuzz gives a box of no area for a glyph that draws nothing, which has no bounds here.
+        if (box[0] >= box[2] || box[1] >= box[3])
+        {
+            await Assert.That(found).IsFalse();
+            return;
+        }
+
         await Assert.That(found).IsTrue();
-        double[] box = [.. expected.EnumerateArray().Select(value => value.GetDouble())];
         await Assert.That(Math.Abs(bounds.Min.X - box[0])).IsLessThanOrEqualTo(Tolerance);
         await Assert.That(Math.Abs(bounds.Min.Y - box[1])).IsLessThanOrEqualTo(Tolerance);
         await Assert.That(Math.Abs(bounds.Max.X - box[2])).IsLessThanOrEqualTo(Tolerance);
         await Assert.That(Math.Abs(bounds.Max.Y - box[3])).IsLessThanOrEqualTo(Tolerance);
+    }
+
+    [Test]
+    public async Task AClipOfAGlyphWithoutAnOutlineDrawsNothingAndDoesNotTakeTheBoxOfNotdef()
+    {
+        StreamFontMetrics font = StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf"));
+
+        // .notdef of the font has an outline from (-200, -200) to (1300, 1300), and the glyph that is clipped by has none.
+        bool alone = font.TryGetColrPaintBounds(GlyphNamed("noclip_empty_clip"), out _);
+        bool beside = font.TryGetColrPaintBounds(GlyphNamed("noclip_empty_clip_beside"), out Bounds bounds);
+
+        await Assert.That(alone).IsFalse();
+        await Assert.That(beside).IsTrue();
+        await Assert.That(bounds).IsEqualTo(new Bounds(100, 100, 900, 900));
+    }
+
+    [Test]
+    public async Task AGlyphWithABaseRecordPastTheGlyphCountHasNoPaintBounds()
+    {
+        StreamFontMetrics font = StreamFontMetrics.LoadFont(TestFonts.GetPath("ColrPaint.ttf"));
+
+        // The font has a base glyph record for glyph 60000, and 150 glyphs.
+        await Assert.That(font.TryGetColrPaintBounds(60000, out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task APainterClipOfAnEmptyOutlineIsEmptyWhereverTheTransformPutsIt()
+    {
+        ColrBoundsPainter painter = new(_ => Bounds.Empty, Bounds.Empty);
+        painter.PushClipGlyph(1, System.Numerics.Matrix3x2.CreateTranslation(300, 200));
+        painter.FillSolid(default);
+        painter.PopClip();
+
+        await Assert.That(painter.TryGetBounds(out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task APainterClipOfNoAreaIsEmpty()
+    {
+        // HarfBuzz takes a box with xMin at xMax, or yMin at yMax, as empty (hb_extents_t::is_empty).
+        ColrBoundsPainter painter = new(_ => new Bounds(100, 100, 100, 900), new Bounds(0, 0, 50, 60));
+        painter.PushClipGlyph(1, System.Numerics.Matrix3x2.Identity);
+        painter.FillSolid(default);
+        painter.PopClip();
+        painter.PushClipBox(new ColrClipBox(0, 500, 800, 500), System.Numerics.Matrix3x2.Identity);
+        painter.FillSolid(default);
+        painter.PopClip();
+
+        await Assert.That(painter.TryGetBounds(out _)).IsFalse();
     }
 
     [Test]

@@ -862,10 +862,11 @@ internal partial class StreamFontMetrics : FontMetrics
     }
 
     // The clip box is the bounds. Without one, a pass over the paint graph measures what it draws, and a graph that draws
-    // nothing has the bounds of the outline of the base glyph.
+    // nothing has no bounds, as HarfBuzz gives it a box of no area.
     private Bounds? ComputeColrPaintBounds(ColrTable colr, ushort glyphId)
     {
-        if (!colr.TryGetBasePaint(glyphId, out _))
+        // The traversal draws nothing for a glyph that the font does not have, so it has no bounds.
+        if (glyphId >= this.FontTables.Maxp.GlyphCount || !colr.TryGetBasePaint(glyphId, out _))
         {
             return null;
         }
@@ -878,11 +879,16 @@ internal partial class StreamFontMetrics : FontMetrics
         Bounds baseBounds = this.GetOutlineBounds(glyphId);
         ColrBoundsPainter painter = new(this.GetOutlineBounds, baseBounds);
         ColrPaintTraversal.Paint(colr, glyphId, this.FontTables.Maxp.GlyphCount, painter);
-        return painter.TryGetBounds(out Bounds measured) ? measured : baseBounds;
+        return painter.TryGetBounds(out Bounds measured) ? measured : null;
     }
 
+    // The box of the outline of a glyph at the default instance, or Bounds.Empty when it has no outline. The clip boxes of
+    // COLR are not varied either, so a variable font gets the boxes of its default instance together, and the deltas are
+    // applied to both by issue #295 (part D).
     private Bounds GetOutlineBounds(ushort glyphId)
-        => this.CreateGlyphMetrics(default, glyphId, GlyphType.Standard, TextAttributes.None, TextDecorations.None, false).Bounds;
+        => this.trueTypeFontTables is TrueTypeFontTables tables
+            ? tables.Glyf.GetOutlineBounds(glyphId)
+            : glyphId < this.compactFontTables!.Cff.GlyphCount ? this.compactFontTables.Cff.GetGlyph(glyphId).GetBounds() : Bounds.Empty;
 
     private bool TryGetColoredMetrics(
         CodePoint codePoint,

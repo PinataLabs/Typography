@@ -919,19 +919,19 @@
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",0],
       ["popGroup",3]
     ]},
-    "112": {"name": "noclip_composite_src", "extents": [100, 100, 900, 900], "events": [
+    "112": {"name": "noclip_composite_src", "extents": [400, 300, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",1],
@@ -943,67 +943,67 @@
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",2],
       ["popGroup",3]
     ]},
-    "114": {"name": "noclip_composite_src_over", "extents": [100, 100, 900, 900], "events": [
+    "114": {"name": "noclip_composite_src_over", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",3],
       ["popGroup",3]
     ]},
-    "115": {"name": "noclip_composite_dest_over", "extents": [100, 100, 900, 900], "events": [
+    "115": {"name": "noclip_composite_dest_over", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",4],
       ["popGroup",3]
     ]},
-    "116": {"name": "noclip_composite_src_in", "extents": [100, 100, 900, 900], "events": [
+    "116": {"name": "noclip_composite_src_in", "extents": [400, 300, 900, 900], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",5],
       ["popGroup",3]
     ]},
-    "117": {"name": "noclip_composite_dest_in", "extents": [100, 100, 900, 900], "events": [
+    "117": {"name": "noclip_composite_dest_in", "extents": [400, 300, 900, 900], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",6],
       ["popGroup",3]
     ]},
-    "118": {"name": "noclip_composite_src_out", "extents": [100, 100, 900, 900], "events": [
+    "118": {"name": "noclip_composite_src_out", "extents": [400, 300, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",7],
@@ -1015,235 +1015,235 @@
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",8],
       ["popGroup",3]
     ]},
-    "120": {"name": "noclip_composite_src_atop", "extents": [100, 100, 900, 900], "events": [
+    "120": {"name": "noclip_composite_src_atop", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",9],
       ["popGroup",3]
     ]},
-    "121": {"name": "noclip_composite_dest_atop", "extents": [100, 100, 900, 900], "events": [
+    "121": {"name": "noclip_composite_dest_atop", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",10],
       ["popGroup",3]
     ]},
-    "122": {"name": "noclip_composite_xor", "extents": [100, 100, 900, 900], "events": [
+    "122": {"name": "noclip_composite_xor", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",11],
       ["popGroup",3]
     ]},
-    "123": {"name": "noclip_composite_plus", "extents": [100, 100, 900, 900], "events": [
+    "123": {"name": "noclip_composite_plus", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",12],
       ["popGroup",3]
     ]},
-    "124": {"name": "noclip_composite_screen", "extents": [100, 100, 900, 900], "events": [
+    "124": {"name": "noclip_composite_screen", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",13],
       ["popGroup",3]
     ]},
-    "125": {"name": "noclip_composite_overlay", "extents": [100, 100, 900, 900], "events": [
+    "125": {"name": "noclip_composite_overlay", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",14],
       ["popGroup",3]
     ]},
-    "126": {"name": "noclip_composite_darken", "extents": [100, 100, 900, 900], "events": [
+    "126": {"name": "noclip_composite_darken", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",15],
       ["popGroup",3]
     ]},
-    "127": {"name": "noclip_composite_lighten", "extents": [100, 100, 900, 900], "events": [
+    "127": {"name": "noclip_composite_lighten", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",16],
       ["popGroup",3]
     ]},
-    "128": {"name": "noclip_composite_color_dodge", "extents": [100, 100, 900, 900], "events": [
+    "128": {"name": "noclip_composite_color_dodge", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",17],
       ["popGroup",3]
     ]},
-    "129": {"name": "noclip_composite_color_burn", "extents": [100, 100, 900, 900], "events": [
+    "129": {"name": "noclip_composite_color_burn", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",18],
       ["popGroup",3]
     ]},
-    "130": {"name": "noclip_composite_hard_light", "extents": [100, 100, 900, 900], "events": [
+    "130": {"name": "noclip_composite_hard_light", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",19],
       ["popGroup",3]
     ]},
-    "131": {"name": "noclip_composite_soft_light", "extents": [100, 100, 900, 900], "events": [
+    "131": {"name": "noclip_composite_soft_light", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",20],
       ["popGroup",3]
     ]},
-    "132": {"name": "noclip_composite_difference", "extents": [100, 100, 900, 900], "events": [
+    "132": {"name": "noclip_composite_difference", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",21],
       ["popGroup",3]
     ]},
-    "133": {"name": "noclip_composite_exclusion", "extents": [100, 100, 900, 900], "events": [
+    "133": {"name": "noclip_composite_exclusion", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",22],
       ["popGroup",3]
     ]},
-    "134": {"name": "noclip_composite_multiply", "extents": [100, 100, 900, 900], "events": [
+    "134": {"name": "noclip_composite_multiply", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",23],
       ["popGroup",3]
     ]},
-    "135": {"name": "noclip_composite_hsl_hue", "extents": [100, 100, 900, 900], "events": [
+    "135": {"name": "noclip_composite_hsl_hue", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",24],
       ["popGroup",3]
     ]},
-    "136": {"name": "noclip_composite_hsl_saturation", "extents": [100, 100, 900, 900], "events": [
+    "136": {"name": "noclip_composite_hsl_saturation", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",25],
       ["popGroup",3]
     ]},
-    "137": {"name": "noclip_composite_hsl_color", "extents": [100, 100, 900, 900], "events": [
+    "137": {"name": "noclip_composite_hsl_color", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",26],
       ["popGroup",3]
     ]},
-    "138": {"name": "noclip_composite_hsl_luminosity", "extents": [100, 100, 900, 900], "events": [
+    "138": {"name": "noclip_composite_hsl_luminosity", "extents": [100, 100, 1200, 1100], "events": [
       ["pushGroup"],
       ["clipGlyph",2,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["linear",100.0,100.0,900.0,100.0,0,[[0.0,[false,255,0,0,255]],[1.0,[false,0,255,0,64]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"],
       ["pushGroup"],
-      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,300.0,200.0]],
       ["solid",[false,255,0,0,191]],
       ["popClip"],
       ["popGroup",27],
@@ -1284,6 +1284,35 @@
       ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["radial",400.0,450.0,50.0,600.0,550.0,400.0,0,[[0.0,[false,255,0,0,255]],[0.5,[false,255,255,0,191]],[1.0,[false,0,0,255,255]]],[1.0,0.0,0.0,1.0,0.0,0.0]],
       ["popClip"]
+    ]},
+    "144": {"name": "noclip_empty_clip", "extents": [-1, -1, 0, 0], "events": [
+      ["clipGlyph",4,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "145": {"name": "noclip_empty_clip_beside", "extents": [-1, -1, 900, 900], "events": [
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"],
+      ["clipGlyph",4,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,0,255,0,128]],
+      ["popClip"]
+    ]},
+    "146": {"name": "noclip_hairline_clip", "extents": [0, 0, 0, 0], "events": [
+      ["clipGlyph",149,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"]
+    ]},
+    "147": {"name": "noclip_hairline_clip_beside", "extents": [100, 100, 900, 900], "events": [
+      ["clipGlyph",1,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,255,0,0,255]],
+      ["popClip"],
+      ["clipGlyph",149,[1.0,0.0,0.0,1.0,0.0,0.0]],
+      ["solid",[false,0,255,0,128]],
+      ["popClip"]
+    ]},
+    "148": {"name": "noclip_bare_solid", "extents": [0, 0, 0, 0], "events": [
+
     ]}
   }
 }

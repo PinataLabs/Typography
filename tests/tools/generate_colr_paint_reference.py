@@ -13,7 +13,7 @@ composite mode, a color line with stops out of order and outside 0 to 1, a color
 whose third point is not at right angles. It also has glyphs that name each other with PaintColrGlyph, one that shares layers
 with another through a PaintColrLayers that starts inside the LayerList, clip boxes of format 1 and 2, and a glyph that has
 both a version 0 and a version 1 record. Each glyph also records its `extents`, the box that HarfBuzz gives for it: the clip box,
-or the box of the paint graph for a glyph that has none, which the `noclip_` glyphs are for.The Var formats carry the variation index base 0xFFFFFFFF, which is no deltas, so
+or the box of the paint graph for a glyph that has none, which the `noclip_` glyphs are for. The Var formats carry the variation index base 0xFFFFFFFF, which is no deltas, so
 the default instance paints as the static formats do.
 
 The reference is what `ColrPaintTraversal` is meant to emit (decision 1 of ADR 0002), not the raw calls of HarfBuzz.
@@ -59,6 +59,7 @@ NO_DELTAS = 0xFFFFFFFF
 PALETTE = [(1.0, 0.0, 0.0, 1.0), (0.0, 1.0, 0.0, 0.5), (0.0, 0.0, 1.0, 1.0), (1.0, 1.0, 0.0, 1.0), (0.0, 0.0, 0.0, 0.25),
            (1.0, 1.0, 1.0, 1.0)]
 FOREGROUND = 0xFFFF
+GHOST_GLYPH = 60000
 CLIP_BOX = (-100, -100, 1100, 1100)
 EXTENDS = {"pad": ot.ExtendMode.PAD, "repeat": ot.ExtendMode.REPEAT, "reflect": ot.ExtendMode.REFLECT}
 
@@ -139,9 +140,14 @@ def transform_cases(leaf):
     return cases
 
 
-def composite_cases():
+def composite_cases(source_shift=None):
+    """Gives a glyph for each composite mode. With a shift (dx, dy), the source is moved by it, so that the source and the
+    backdrop have different extents and a mode that picks the wrong one of them, or the wrong union or intersection, shows."""
     modes = {mode.name.lower(): mode for mode in ot.CompositeMode}
-    return {"composite_" + name: {"Format": P.PaintComposite, "SourcePaint": glyph("box", solid(0, 0.75)), "CompositeMode": mode,
+    source = glyph("box", solid(0, 0.75))
+    if source_shift:
+        source = transform({"dx": source_shift[0], "dy": source_shift[1]}, "Translate", False, source)
+    return {"composite_" + name: {"Format": P.PaintComposite, "SourcePaint": source, "CompositeMode": mode,
                                   "BackdropPaint": glyph("tri", linear(TWO_STOPS))} for name, mode in modes.items()}
 
 
@@ -194,7 +200,7 @@ def build_cases():
 
     # Glyphs without a clip box, for the bounds that `ColrPaintBoundsTests` compares. Each has its fills under a PaintGlyph, so
     # HarfBuzz knows the extent of its graph (it paints nothing for a bare fill outside any clip). They follow the others, so that the glyph IDs of the others stay.
-    for name, paint in {**transform_cases(box), **composite_cases()}.items():
+    for name, paint in {**transform_cases(box), **composite_cases((300, 200))}.items():
         cases["noclip_" + name] = paint
     cases["noclip_colr_glyph"] = {"Format": P.PaintColrGlyph, "Glyph": "solid"}
     cases["noclip_colr_glyph_clipped"] = transform({"scale": 0.5}, "ScaleUniform", False, {"Format": P.PaintColrGlyph, "Glyph": "clip_one"})
@@ -202,6 +208,14 @@ def build_cases():
     cases["noclip_layers_moved"] = layers(transform({"dx": -300, "dy": 50}, "Translate", False, glyph("tri", solid(1))),
                                           transform({"angle": 90.0}, "Rotate", False, glyph("bar", solid(2))))
     cases["noclip_radial"] = glyph("box", radial(THREE_STOPS))
+
+    # Clips of glyphs that have no outline, or an outline of no area. The base glyphs here have no outline either, and .notdef
+    # has one, so a box that is taken from .notdef for an empty glyph shows. `solid` is a glyph without an outline.
+    cases["noclip_empty_clip"] = glyph("solid", solid(0))
+    cases["noclip_empty_clip_beside"] = layers(glyph("box", solid(0)), glyph("solid", solid(1)))
+    cases["noclip_hairline_clip"] = glyph("hairline", solid(0))
+    cases["noclip_hairline_clip_beside"] = layers(glyph("box", solid(0)), glyph("hairline", solid(1)))
+    cases["noclip_bare_solid"] = solid(0)
     return cases
 
 
@@ -220,6 +234,9 @@ def draw_shapes(names):
         "box": [(100, 100), (100, 900), (900, 900), (900, 100)],
         "tri": [(100, 100), (500, 900), (900, 100)],
         "bar": [(0, 400), (0, 600), (1000, 600), (1000, 400)],
+        # .notdef has an outline, unlike the glyphs of the cases, and `hairline` has one of no width.
+        ".notdef": [(-200, -200), (-200, 1300), (1300, 1300), (1300, -200)],
+        "hairline": [(100, 100), (100, 900)],
     }
     for name in names:
         pen = TTGlyphPen(None)
@@ -235,13 +252,13 @@ def draw_shapes(names):
 
 def main():
     cases = build_cases()
-    names = [".notdef", "box", "tri", "bar"] + list(cases)
+    names = [".notdef", "box", "tri", "bar"] + list(cases) + ["hairline"]
     builder = FontBuilder(1000, isTTF=True)
     builder.setupGlyphOrder(names)
     builder.setupCharacterMap({0xE000 + i: name for i, name in enumerate(cases)})
     builder.setupGlyf(draw_shapes(names))
     # The left side bearing is the glyph's xMin, as HarfBuzz takes the x of its extents from it.
-    builder.setupHorizontalMetrics({name: (1000, 0 if name == "bar" else 100 if name in ("box", "tri") else 0) for name in names})
+    builder.setupHorizontalMetrics({name: (1000, 0 if name == "bar" else -200 if name == ".notdef" else 100 if name in ("box", "hairline", "tri") else 0) for name in names})
     builder.setupHorizontalHeader(ascent=800, descent=-200)
     builder.setupNameTable({"familyName": "ColrPaint", "styleName": "Regular"})
     builder.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
@@ -250,7 +267,10 @@ def main():
     glyph_map = font.getReverseGlyphMap()
 
     clip_boxes = {name: CLIP_BOXES.get(name, CLIP_BOX) for name in cases if name not in NO_CLIP_BOX and not name.startswith("noclip_")}
-    colr = buildCOLR(cases, version=1, glyphMap=glyph_map, clipBoxes=clip_boxes)
+    # A base glyph record for a glyph ID that the font has no glyph for, which the bounds of a glyph must not give a box.
+    # The reverse glyph map is the one that the table is compiled with, so the ghost goes in it.
+    glyph_map["ghost"] = GHOST_GLYPH
+    colr = buildCOLR({**cases, "ghost": glyph("box", solid(0))}, version=1, glyphMap=glyph_map, clipBoxes=clip_boxes)
     populateCOLRv0(colr.table, {"both_versions": BOTH_VERSIONS_V0}, glyph_map)
     font["COLR"] = colr
     check_formats(colr.table)

@@ -34,17 +34,15 @@ internal sealed class ColrBoundsPainter : IColrPainter
     {
         this.getOutlineBounds = getOutlineBounds;
 
-        // A glyph without an outline has no bounds, and the box of zeros that it has must not pull the result to the origin.
-        this.unclipped = baseGlyphBounds == Bounds.Empty
-            ? Rect.Empty
-            : new Rect(baseGlyphBounds.Min.X, baseGlyphBounds.Min.Y, baseGlyphBounds.Max.X, baseGlyphBounds.Max.Y);
+        // A glyph without an outline has the box of zeros, which has no area and so is empty.
+        this.unclipped = Rect.From(baseGlyphBounds);
     }
 
     /// <summary>
     /// Gets the box of what the graph drew.
     /// </summary>
     /// <param name="bounds">The box in the space of the traversal.</param>
-    /// <returns><see langword="true"/> if the graph drew anything that has an area or a point.</returns>
+    /// <returns><see langword="true"/> if the graph drew anything that has an area.</returns>
     public bool TryGetBounds(out Bounds bounds)
     {
         Rect result = this.groups[0];
@@ -55,8 +53,8 @@ internal sealed class ColrBoundsPainter : IColrPainter
     /// <inheritdoc/>
     public void PushClipGlyph(ushort glyphId, in Matrix3x2 transform)
     {
-        Bounds outline = this.getOutlineBounds(glyphId);
-        this.PushClip(new Rect(outline.Min.X, outline.Min.Y, outline.Max.X, outline.Max.Y), transform);
+        // An outline of no area is an empty clip, which clips everything out wherever the transform puts it.
+        this.PushClip(Rect.From(this.getOutlineBounds(glyphId)), transform);
     }
 
     /// <inheritdoc/>
@@ -88,13 +86,14 @@ internal sealed class ColrBoundsPainter : IColrPainter
         this.groups.RemoveAt(this.groups.Count - 1);
         Rect backdrop = this.groups[^1];
 
-        // The mode says where the result can be non-transparent. Source in and destination in keep what both have, and
-        // source out and destination atop lie in the source, and destination out and source atop lie in the backdrop.
+        // The modes are those of hb_paint_extents_context_t::pop_group, which gives the union for the atop modes where the
+        // result lies in one of the two. Source in and destination in keep what both have, and source and source out take the
+        // source, and destination and destination out take the backdrop.
         this.groups[^1] = mode switch
         {
             ColorCompositeMode.Clear => Rect.Empty,
-            ColorCompositeMode.Source or ColorCompositeMode.SourceOut or ColorCompositeMode.DestinationAtop => source,
-            ColorCompositeMode.Destination or ColorCompositeMode.DestinationOut or ColorCompositeMode.SourceAtop => backdrop,
+            ColorCompositeMode.Source or ColorCompositeMode.SourceOut => source,
+            ColorCompositeMode.Destination or ColorCompositeMode.DestinationOut => backdrop,
             ColorCompositeMode.SourceIn or ColorCompositeMode.DestinationIn => Rect.Intersect(backdrop, source),
             _ => Rect.Union(backdrop, source),
         };
@@ -124,7 +123,14 @@ internal sealed class ColrBoundsPainter : IColrPainter
 
         public float MaxY { get; } = maxY;
 
-        public bool IsEmpty => this.MinX > this.MaxX || this.MinY > this.MaxY || float.IsNaN(this.MinX + this.MinY + this.MaxX + this.MaxY);
+        // A box of no area is empty, as hb_extents_t::is_empty has it.
+        public bool IsEmpty => this.MinX >= this.MaxX || this.MinY >= this.MaxY || float.IsNaN(this.MinX + this.MinY + this.MaxX + this.MaxY);
+
+        public static Rect From(Bounds bounds)
+        {
+            Rect rect = new(bounds.Min.X, bounds.Min.Y, bounds.Max.X, bounds.Max.Y);
+            return rect.IsEmpty ? Empty : rect;
+        }
 
         public static Rect Union(Rect a, Rect b)
             => a.IsEmpty ? b : b.IsEmpty ? a : new Rect(MathF.Min(a.MinX, b.MinX), MathF.Min(a.MinY, b.MinY), MathF.Max(a.MaxX, b.MaxX), MathF.Max(a.MaxY, b.MaxY));
