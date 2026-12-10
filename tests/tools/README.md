@@ -1598,6 +1598,8 @@ HARFBUZZJS=<folder>/node_modules/harfbuzzjs python tests/tools/generate_ligature
 `tests/PinataLabs.Typography.Tests/Fonts/` (issue #299, part C of #262). The two fonts have the same glyphs and the same GSUB
 `liga` feature, for `f f i` (Latin, left to right) and `dalet he` (Hebrew, right to left). Only `CaretPositions.ttf` has a GDEF
 ligature caret list, with carets that are not at even shares of the advance, so a test tells the carets from the even split.
+It also has a format 2 caret, a point of the outline of `y_z`, for horizontal and vertical lines. The `liga` feature deletes `x`,
+as a font does for a character that it drops, and forms `dalet_he` across a mark that it ignores, as lam, fatha and alef do.
 Both have vhea and vmtx. The script needs fontTools 4.68 or later and no other tool:
 
 ```

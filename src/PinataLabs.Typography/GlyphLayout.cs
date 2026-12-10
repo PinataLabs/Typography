@@ -24,8 +24,7 @@ internal readonly struct GlyphLayout
         bool isStartOfLine,
         int graphemeIndex,
         int stringIndex,
-        int bidiLevel,
-        int lineIndex)
+        int bidiLevel)
     {
         this.Glyph = glyph;
         this.CodePoint = glyph.GlyphMetrics.CodePoint;
@@ -40,7 +39,6 @@ internal readonly struct GlyphLayout
         this.GraphemeIndex = graphemeIndex;
         this.StringIndex = stringIndex;
         this.BidiLevel = bidiLevel;
-        this.LineIndex = lineIndex;
     }
 
     /// <summary>
@@ -110,11 +108,6 @@ internal readonly struct GlyphLayout
     /// reverse of the order of the text, as right-to-left text is.
     /// </summary>
     public int BidiLevel { get; }
-
-    /// <summary>
-    /// Gets the index of the line of the glyph, which is its index in <see cref="LaidOutText.Lines"/>.
-    /// </summary>
-    public int LineIndex { get; }
 
     /// <summary>
     /// Gets a value indicating whether the glyph represents a whitespace character.

@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
 using System.Threading.Tasks;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
@@ -37,6 +39,13 @@ public class CaretPositionTests
     private static readonly Font WithoutCarets = Fonts.Add(TestFonts.CaretPositionsNoCaretsFile).CreateFont(100);
 
     private static readonly Font Emoji = Fonts.Add(TestFonts.TwemojiMozillaFile).CreateFont(100);
+
+    private static readonly Font DejaVu = Fonts.Add(TestFonts.Anchor2FontFile).CreateFont(24);
+
+    private static readonly Tag English = Tag.Parse("ENG ");
+
+    // The patterns of the example of Liang's thesis: hy-phen-a-tion.
+    private static readonly HyphenationPatterns Liang = HyphenationPatterns.Load(new StringReader("hy3ph he2n hen5at 1na n2at 1tio 2io o2n"));
 
     [Test]
     public async Task LeftToRightText_HasACaretAtEachEdge()
@@ -266,6 +275,284 @@ public class CaretPositionTests
         await Assert.That(text.GetCaretPosition(1, trailing: true).Start.Y).IsEqualTo(60F).Within(Tolerance);
         await Assert.That(text.GetCaretPosition(2, trailing: true).Start.Y).IsEqualTo(100F).Within(Tolerance);
         await Assert.That(text.GetCaretPosition(1, trailing: false).Start.X).IsEqualTo(line.Start.X).Within(Tolerance);
+    }
+
+    // The font deletes "x", as a GSUB lookup does for a character that the font drops. It is no part of a ligature, so it
+    // takes no share of the width of the grapheme before it.
+    [Test]
+    public async Task ADeletedCharacter_HasNoWidthAtTheEdgeOfItsNeighbour()
+    {
+        LaidOutText text = TextMeasurer.Layout("axb", new TextOptions(WithCarets));
+        LineMetrics line = text.Lines[0];
+
+        await Assert.That(text.CharacterAdvances.Length).IsEqualTo(2);
+        await AssertCaret(text.GetCaretPosition(0, trailing: false), 0, line, false);
+        await AssertCaret(text.GetCaretPosition(0, trailing: true), 60, line, false);
+        await AssertCaret(text.GetCaretPosition(1, trailing: false), 60, line, false);
+        await AssertCaret(text.GetCaretPosition(1, trailing: true), 60, line, false);
+        await AssertCaret(text.GetCaretPosition(2, trailing: false), 60, line, false);
+        await AssertCaret(text.GetCaretPosition(2, trailing: true), 120, line, false);
+    }
+
+    [Test]
+    public async Task ADeletedCharacterAtTheStartOfALine_IsAtTheStartEdge()
+    {
+        LaidOutText text = TextMeasurer.Layout("xa", new TextOptions(WithCarets));
+        LineMetrics line = text.Lines[0];
+
+        await AssertCaret(text.GetCaretPosition(0, trailing: false), 0, line, false);
+        await AssertCaret(text.GetCaretPosition(0, trailing: true), 0, line, false);
+        await AssertCaret(text.GetCaretPosition(1, trailing: false), 0, line, false);
+        await AssertCaret(text.GetCaretPosition(1, trailing: true), 60, line, false);
+    }
+
+    [Test]
+    public async Task ADeletedCharacterBeforeALigature_KeepsTheLigatureSplit()
+    {
+        LaidOutText text = TextMeasurer.Layout("xffi", new TextOptions(WithCarets));
+        LineMetrics line = text.Lines[0];
+
+        await AssertCaret(text.GetCaretPosition(1, trailing: true), 30, line, false);
+        await AssertCaret(text.GetCaretPosition(2, trailing: true), 60, line, false);
+        await AssertCaret(text.GetCaretPosition(3, trailing: true), 100, line, false);
+    }
+
+    // The ligature glyph of lam, fatha and alef is followed by the fatha in the glyphs of the text, so a right-to-left run
+    // shows the fatha first. The carets are the ligature's, and not the mark's. The mark is in the grapheme of the first
+    // letter.
+    [Test]
+    public async Task ARightToLeftLigatureWithAMark_StopsAtItsCaretFromTheRight()
+    {
+        string text = Dalet + "\u05B0" + He;
+        LaidOutText withCarets = TextMeasurer.Layout(text, new TextOptions(WithCarets));
+        LaidOutText withoutCarets = TextMeasurer.Layout(text, new TextOptions(WithoutCarets));
+
+        await AssertCaret(withCarets.GetCaretPosition(0, trailing: false), 100, withCarets.Lines[0], true);
+        await AssertCaret(withCarets.GetCaretPosition(0, trailing: true), 40, withCarets.Lines[0], true);
+        await AssertCaret(withCarets.GetCaretPosition(2, trailing: false), 40, withCarets.Lines[0], true);
+        await AssertCaret(withCarets.GetCaretPosition(2, trailing: true), 0, withCarets.Lines[0], true);
+
+        await AssertCaret(withoutCarets.GetCaretPosition(0, trailing: true), 50, withoutCarets.Lines[0], true);
+        await AssertCaret(withoutCarets.GetCaretPosition(2, trailing: false), 50, withoutCarets.Lines[0], true);
+    }
+
+    // A mark on the last letter of the ligature is a glyph of that letter's grapheme, which the ligature holds.
+    [Test]
+    public async Task ARightToLeftLigatureWithAMarkOnItsLastLetter_StopsAtItsCaretFromTheRight()
+    {
+        string text = Dalet + He + "ְ";
+        LaidOutText withCarets = TextMeasurer.Layout(text, new TextOptions(WithCarets));
+        LaidOutText withoutCarets = TextMeasurer.Layout(text, new TextOptions(WithoutCarets));
+
+        await AssertCaret(withCarets.GetCaretPosition(0, trailing: false), 100, withCarets.Lines[0], true);
+        await AssertCaret(withCarets.GetCaretPosition(0, trailing: true), 40, withCarets.Lines[0], true);
+        await AssertCaret(withCarets.GetCaretPosition(1, trailing: false), 40, withCarets.Lines[0], true);
+        await AssertCaret(withCarets.GetCaretPosition(1, trailing: true), 0, withCarets.Lines[0], true);
+        await AssertCaret(withCarets.GetCaretPosition(3, trailing: false), 0, withCarets.Lines[0], true);
+
+        await AssertCaret(withoutCarets.GetCaretPosition(0, trailing: true), 50, withoutCarets.Lines[0], true);
+        await AssertCaret(withoutCarets.GetCaretPosition(1, trailing: false), 50, withoutCarets.Lines[0], true);
+    }
+
+    [Test]
+    public async Task ARightToLeftLineThatStartsWithADeletedCharacter_StartsAtTheRight()
+    {
+        LaidOutText text = TextMeasurer.Layout("x" + Alef + Bet, new TextOptions(WithCarets) { TextDirection = TextDirection.RightToLeft });
+        LineMetrics line = text.Lines[0];
+
+        await AssertCaret(text.GetCaretPosition(0, trailing: false), 105, line, true);
+        await AssertCaret(text.GetCaretPosition(0, trailing: true), 105, line, true);
+        await AssertCaret(text.GetCaretPosition(1, trailing: false), 105, line, true);
+        await AssertCaret(text.GetCaretPosition(2, trailing: true), 0, line, true);
+    }
+
+    // The hyphen that a break adds has the grapheme index of the last letter, and it is no part of the letter.
+    [Test]
+    public async Task AnAutoHyphen_IsNoPartOfTheLetterBeforeIt()
+    {
+        TextOptions options = new(DejaVu)
+        {
+            Hyphens = Hyphens.Auto,
+            Language = English,
+            HyphenationPatterns = new Dictionary<Tag, HyphenationPatterns> { [English] = Liang },
+            WrappingLength = TextMeasurer.MeasureAdvance("hyphen\u2010", new TextOptions(DejaVu)).Width + 1,
+        };
+        LaidOutText text = TextMeasurer.Layout("hyphenation", options);
+        LaidOutText unbroken = TextMeasurer.Layout("hyphenation", new TextOptions(DejaVu));
+
+        await Assert.That(text.Lines.Length).IsEqualTo(2);
+        await Assert.That(text.GetCaretPosition(5, trailing: false).Start.X).IsEqualTo(unbroken.GetCaretPosition(5, trailing: false).Start.X).Within(Tolerance);
+        await Assert.That(text.GetCaretPosition(5, trailing: true).Start.X).IsEqualTo(unbroken.GetCaretPosition(5, trailing: true).Start.X).Within(Tolerance);
+        await Assert.That(text.GetCaretPosition(6, trailing: false).LineIndex).IsEqualTo(1);
+    }
+
+    // The hyphen of a soft hyphen in the text is the soft hyphen's, so its grapheme has the room of the hyphen.
+    [Test]
+    public async Task ASoftHyphenThatBreaks_HasTheRoomOfItsHyphen()
+    {
+        TextOptions options = new(DejaVu)
+        {
+            WrappingLength = TextMeasurer.MeasureAdvance("hy\u2010", new TextOptions(DejaVu)).Width + 1,
+        };
+        LaidOutText text = TextMeasurer.Layout("hy\u00ADphen", options);
+        LaidOutText unbroken = TextMeasurer.Layout("hy\u00ADphen", new TextOptions(DejaVu));
+
+        await Assert.That(text.Lines.Length).IsEqualTo(2);
+        float hy = unbroken.GetCaretPosition(2, trailing: false).Start.X;
+        await Assert.That(text.GetCaretPosition(2, trailing: false).Start.X).IsEqualTo(hy).Within(Tolerance);
+        await Assert.That(text.GetCaretPosition(2, trailing: true).Start.X).IsGreaterThan(hy + 1);
+    }
+
+    // An editor types on the empty line after a hard line break, as DirectWrite places the caret there. The line is no entry
+    // of Lines, so its index is Lines.Length.
+    [Test]
+    public async Task TextThatEndsInALineBreak_HasItsEndCaretOnTheNextLine()
+    {
+        TextOptions options = new(WithCarets) { Origin = new Vector2(10, 20) };
+        LaidOutText text = TextMeasurer.Layout("ab\n", options);
+        LineMetrics line = text.Lines[0];
+
+        CaretPosition end = text.GetCaretPosition(3, trailing: false);
+
+        await Assert.That(text.Lines.Length).IsEqualTo(1);
+        await Assert.That(end.LineIndex).IsEqualTo(1);
+        await Assert.That(end.Start.X).IsEqualTo(10F).Within(Tolerance);
+        await Assert.That(end.End.X).IsEqualTo(10F).Within(Tolerance);
+        await Assert.That(end.Start.Y).IsEqualTo(line.Start.Y + line.LineHeight).Within(Tolerance);
+        await Assert.That(end.End.Y).IsEqualTo(line.Start.Y + (2 * line.LineHeight)).Within(Tolerance);
+        await Assert.That(end.IsRightToLeft).IsFalse();
+        await Assert.That(text.GetCaretPosition(3, trailing: true)).IsEqualTo(end);
+
+        // The caret before the break is still at the end of its line.
+        CaretPosition beforeBreak = text.GetCaretPosition(2, trailing: false);
+        await Assert.That(beforeBreak.LineIndex).IsEqualTo(0);
+        await Assert.That(beforeBreak.Start.X).IsEqualTo(130F).Within(Tolerance);
+    }
+
+    [Test]
+    public async Task TextThatEndsInACarriageReturnLineFeed_HasItsEndCaretOnTheNextLine()
+    {
+        LaidOutText text = TextMeasurer.Layout("ab\r\n", new TextOptions(WithCarets));
+
+        CaretPosition end = text.GetCaretPosition(4, trailing: true);
+
+        await Assert.That(end.LineIndex).IsEqualTo(text.Lines.Length);
+        await Assert.That(end.Start.X).IsEqualTo(0F).Within(Tolerance);
+        await Assert.That(end.Start.Y).IsEqualTo(text.Lines[^1].Start.Y + text.Lines[^1].LineHeight).Within(Tolerance);
+    }
+
+    [Test]
+    public async Task TextThatEndsInTwoLineBreaks_HasItsEndCaretOnTheLineAfterTheEmptyOne()
+    {
+        LaidOutText text = TextMeasurer.Layout("ab\n\n", new TextOptions(WithCarets));
+
+        CaretPosition end = text.GetCaretPosition(4, trailing: false);
+
+        await Assert.That(text.Lines.Length).IsEqualTo(2);
+        await Assert.That(end.LineIndex).IsEqualTo(2);
+        await Assert.That(end.Start.Y).IsEqualTo(text.Lines[1].Start.Y + text.Lines[1].LineHeight).Within(Tolerance);
+    }
+
+    [Test]
+    public async Task ALineBreakAloneInTheText_HasItsEndCaretOnTheNextLine()
+    {
+        LaidOutText text = TextMeasurer.Layout("\n", new TextOptions(WithCarets));
+
+        CaretPosition end = text.GetCaretPosition(1, trailing: false);
+
+        await Assert.That(end.LineIndex).IsEqualTo(text.Lines.Length);
+        await Assert.That(end.Start.X).IsEqualTo(0F).Within(Tolerance);
+        await Assert.That(end.Start.Y).IsEqualTo(text.Lines[^1].Start.Y + text.Lines[^1].LineHeight).Within(Tolerance);
+    }
+
+    [Test]
+    public async Task TextThatEndsInALineBreak_StartsTheNextLineAtTheParagraphStartEdge()
+    {
+        // The new paragraph has no strong character, so it reads left to right unless the options say otherwise.
+        LaidOutText autoDirection = TextMeasurer.Layout(Alef + Bet + "\n", new TextOptions(WithCarets));
+        LaidOutText rightToLeft = TextMeasurer.Layout("ab\n", new TextOptions(WithCarets) { TextDirection = TextDirection.RightToLeft, WrappingLength = 300 });
+
+        CaretPosition auto = autoDirection.GetCaretPosition(3, trailing: false);
+        CaretPosition rtl = rightToLeft.GetCaretPosition(3, trailing: false);
+
+        await Assert.That(auto.Start.X).IsEqualTo(0F).Within(Tolerance);
+        await Assert.That(auto.IsRightToLeft).IsFalse();
+        await Assert.That(rtl.Start.X).IsEqualTo(300F).Within(Tolerance);
+        await Assert.That(rtl.IsRightToLeft).IsTrue();
+        await Assert.That(rtl.LineIndex).IsEqualTo(rightToLeft.Lines.Length);
+    }
+
+    [Test]
+    public async Task ACenteredParagraph_HasItsEndCaretInTheMiddle()
+    {
+        TextOptions options = new(WithCarets) { TextAlignment = TextAlignment.Center, WrappingLength = 400 };
+        LaidOutText text = TextMeasurer.Layout("ab\n", options);
+
+        await Assert.That(text.GetCaretPosition(3, trailing: false).Start.X).IsEqualTo(200F).Within(Tolerance);
+    }
+
+    [Test]
+    [Arguments(LayoutMode.HorizontalTopBottom)]
+    [Arguments(LayoutMode.HorizontalBottomTop)]
+    [Arguments(LayoutMode.VerticalLeftRight)]
+    [Arguments(LayoutMode.VerticalRightLeft)]
+    [Arguments(LayoutMode.VerticalMixedLeftRight)]
+    [Arguments(LayoutMode.VerticalMixedRightLeft)]
+    public async Task TextThatEndsInALineBreak_AdvancesInTheBlockDirection(LayoutMode mode)
+    {
+        TextOptions options = new(WithCarets) { LayoutMode = mode };
+        LaidOutText text = TextMeasurer.Layout("a\nb\n", options);
+        LineMetrics last = text.Lines[^1];
+
+        CaretPosition end = text.GetCaretPosition(4, trailing: false);
+
+        await Assert.That(text.Lines.Length).IsEqualTo(2);
+        await Assert.That(end.LineIndex).IsEqualTo(2);
+        if (mode.IsHorizontal())
+        {
+            float y = mode == LayoutMode.HorizontalTopBottom ? last.Start.Y + last.LineHeight : last.Start.Y - last.LineHeight;
+            await Assert.That(end.Start.X).IsEqualTo(0F).Within(Tolerance);
+            await Assert.That(end.Start.Y).IsEqualTo(y).Within(Tolerance);
+            await Assert.That(end.End.Y).IsEqualTo(y + last.LineHeight).Within(Tolerance);
+        }
+        else
+        {
+            bool isLeftToRight = mode is LayoutMode.VerticalLeftRight or LayoutMode.VerticalMixedLeftRight;
+            float x = isLeftToRight ? last.Start.X + last.LineHeight : last.Start.X - last.LineHeight;
+            await Assert.That(end.Start.Y).IsEqualTo(last.Start.Y).Within(Tolerance);
+            await Assert.That(end.Start.X).IsEqualTo(x).Within(Tolerance);
+            await Assert.That(end.End.X).IsEqualTo(x + last.LineHeight).Within(Tolerance);
+            await Assert.That(end.End.Y).IsEqualTo(end.Start.Y).Within(Tolerance);
+        }
+    }
+
+    // A format 2 caret is a point of the outline. The font puts the point of "y z" at 300 units across and 250 up.
+    [Test]
+    public async Task AFormat2Caret_IsAtItsPointAcrossTheLigature()
+    {
+        LaidOutText text = TextMeasurer.Layout("yz", new TextOptions(WithCarets));
+        LaidOutText even = TextMeasurer.Layout("yz", new TextOptions(WithoutCarets));
+        LineMetrics line = text.Lines[0];
+
+        await Assert.That(text.CharacterAdvances.Length).IsEqualTo(1);
+        await AssertCaret(text.GetCaretPosition(0, trailing: true), 30, line, false);
+        await AssertCaret(text.GetCaretPosition(1, trailing: false), 30, line, false);
+        await AssertCaret(text.GetCaretPosition(1, trailing: true), 80, line, false);
+        await AssertCaret(even.GetCaretPosition(1, trailing: false), 40, even.Lines[0], false);
+    }
+
+    // In vertical text a format 2 caret is the point's distance below the vertical origin, as a format 1 or 3 caret is.
+    [Test]
+    public async Task AFormat2Caret_IsAtItsPointDownTheColumn()
+    {
+        TextOptions options = new(WithCarets) { LayoutMode = LayoutMode.VerticalLeftRight, FeatureTags = [Tag.Parse("liga")] };
+        LaidOutText text = TextMeasurer.Layout("yz", options);
+
+        // The vertical origin is 700 units down from the top of the advance, and the point is at 250, which is 450 below it.
+        await Assert.That(text.CharacterAdvances.Length).IsEqualTo(1);
+        await Assert.That(text.GetCaretPosition(0, trailing: true).Start.Y).IsEqualTo(45F).Within(Tolerance);
+        await Assert.That(text.GetCaretPosition(1, trailing: false).Start.Y).IsEqualTo(45F).Within(Tolerance);
+        await Assert.That(text.GetCaretPosition(1, trailing: true).Start.Y).IsEqualTo(200F).Within(Tolerance);
     }
 
     [Test]

@@ -43,6 +43,14 @@ internal sealed class GraphemeEdges
         float dpi = options.Dpi;
         float origin = isVertical ? options.Origin.Y : options.Origin.X;
 
+        // The hyphen that a break adds has the grapheme index of the last letter before it, and is no part of that letter.
+        // The hyphen of a soft hyphen in the text has the index of the soft hyphen, which has no other glyph, and is part of it.
+        bool[] hasText = new bool[graphemeCount];
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            hasText[glyphs[i].GraphemeIndex] |= !IsHyphenGlyph(glyphs[i]);
+        }
+
         // The extent along the line of the glyphs that a grapheme starts, which is where the grapheme is, and the level
         // that orders them.
         float[] low = new float[graphemeCount];
@@ -55,6 +63,11 @@ internal sealed class GraphemeEdges
         {
             GlyphLayout glyph = glyphs[i];
             int g = glyph.GraphemeIndex;
+            if (hasText[g] && IsHyphenGlyph(glyph))
+            {
+                continue;
+            }
+
             (float start, float end) = GetExtent(glyph, isVertical, dpi, origin);
             if (firstGlyph[g] < 0)
             {
@@ -82,21 +95,25 @@ internal sealed class GraphemeEdges
                 && textBox.TextLines[lineIndex].Direction == TextDirection.RightToLeft;
 
             // A grapheme that no glyph lays out is a line break, whitespace that the line keeps no glyph of, or a character
-            // that the shaper drops. It takes no room, so both its edges are where the grapheme before it on the line ends.
-            float lastEnd = isVertical ? line.Start.Y : line.Start.X;
+            // that the shaper drops. It takes no room, so both its edges are where the grapheme before it on the line ends,
+            // or at the edge where the line starts reading when none is before it, which is at its far end in a right-to-left
+            // line.
+            float lineStart = isVertical ? line.Start.Y : line.Start.X;
+            float lastEnd = lineIsRightToLeft ? lineStart + line.Extent : lineStart;
             bool lastIsRightToLeft = lineIsRightToLeft;
             int anchor = -1;
 
             for (int g = line.GraphemeIndex; g < line.GraphemeIndex + line.GraphemeCount; g++)
             {
-                if (firstGlyph[g] >= 0)
+                if (anchor >= 0 && textBox!.LigatureComponents.Contains(g))
+                {
+                    // The ligature holds the grapheme, and a mark on it is placed with the ligature.
+                    members.Add(g);
+                }
+                else if (firstGlyph[g] >= 0)
                 {
                     Flush();
                     anchor = g;
-                    members.Add(g);
-                }
-                else if (anchor >= 0 && textBox!.LigatureComponents.Contains(g))
-                {
                     members.Add(g);
                 }
                 else
@@ -145,6 +162,10 @@ internal sealed class GraphemeEdges
         return new GraphemeEdges(edges);
     }
 
+    // The glyph of a hyphen that a break adds. The hyphen of a soft hyphen of the text is the same type of glyph, which the
+    // grapheme of the soft hyphen has alone.
+    private static bool IsHyphenGlyph(GlyphLayout glyph) => glyph.Glyph.GlyphMetrics.GlyphType == GlyphType.Hyphen;
+
     // The part of the line that a glyph advances over.
     private static (float Start, float End) GetExtent(GlyphLayout glyph, bool isVertical, float dpi, float origin)
     {
@@ -168,6 +189,8 @@ internal sealed class GraphemeEdges
         float dpi,
         float origin)
     {
+        // The carets are the ligature glyph's. A mark that the ligature holds is a glyph of the grapheme too, and in a run
+        // that is drawn in reverse it comes first, but a mark has no carets of its own.
         float[]? positions = null;
         for (int i = firstGlyph; i <= lastGlyph && positions is null; i++)
         {
@@ -212,7 +235,7 @@ internal sealed class GraphemeEdges
         // An upright glyph advances along y, and its carets are y coordinates from the baseline. Sideways glyphs advance
         // along x in the space of the glyph, whichever way the line goes.
         bool isUpright = glyph.LayoutMode == GlyphLayoutMode.Vertical;
-        float[] carets = metrics.FontMetrics.GetLigatureCarets(metrics.GlyphId, isUpright);
+        float[] carets = metrics.FontMetrics.GetLigatureCarets(metrics.GlyphId, isUpright, alongTheOutline: true);
         if (carets.Length != count)
         {
             return null;

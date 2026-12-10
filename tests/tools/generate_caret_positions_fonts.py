@@ -18,6 +18,12 @@ side bearing of 0.
 * `alef`, `bet`, `gimel`, `dalet`, `he`: 500, 550, 450, 500 and 500 wide, 1000 high. `dalet he` forms `dalet_he`, 1000 wide
   and 2000 high, which has the caret 400 where an even split gives 500. The two are in the order of the text, so in a
   right-to-left run the `dalet` is at the right.
+* `sheva` (U+05B0) is a mark of no width. `dalet sheva he` forms `dalet_he` and leaves the mark after it, as a ligature
+  that ignores marks does in Arabic for lam, fatha and alef.
+* `x` (U+0078) is 400 wide and `liga` deletes it, as a font does for a character that it drops.
+* `y`, `z` (U+0079, U+007A): 500 and 400 wide. `y z` forms `y_z`, 800 wide and 2000 high. Its outline has a point at
+  (300, 250), and its only caret is the format 2 caret at that point, which is at 300 units across and 450 units below the
+  vertical origin, where an even split gives 400 and 1000.
 * U+0020: 300 wide.
 
 A caret in the font is a coordinate of its glyph, and the y axis of the glyph grows upward. The tests read the vertical
@@ -46,6 +52,10 @@ CODE_POINTS = {
     0x66: "f",
     0x69: "i",
     0x301: "acute",
+    0x78: "x",
+    0x79: "y",
+    0x7A: "z",
+    0x5B0: "sheva",
     0x5D0: "alef",
     0x5D1: "bet",
     0x5D2: "gimel",
@@ -68,6 +78,11 @@ ADVANCES = {
     "gimel": (450, 1000),
     "dalet": (500, 1000),
     "he": (500, 1000),
+    "sheva": (0, 0),
+    "x": (400, 1000),
+    "y": (500, 1000),
+    "z": (400, 1000),
+    "y_z": (800, 2000),
     "f_f_i": (1000, 3000),
     "dalet_he": (1000, 2000),
 }
@@ -77,24 +92,47 @@ languagesystem DFLT dflt;
 languagesystem latn dflt;
 languagesystem hebr dflt;
 
-feature liga {
+lookup ligatures {
     sub f f i by f_f_i;
+    sub y z by y_z;
+} ligatures;
+
+lookup deletion {
+    sub x by NULL;
+} deletion;
+
+lookup ligaturesIgnoringMarks {
+    lookupflag IgnoreMarks;
     sub dalet he by dalet_he;
+} ligaturesIgnoringMarks;
+
+feature liga {
+    lookup ligatures;
+    lookup deletion;
+    lookup ligaturesIgnoringMarks;
 } liga;
 
 table GDEF {
-    GlyphClassDef [space a b c f i alef bet gimel dalet he], [f_f_i dalet_he], [acute], ;
+    GlyphClassDef [space a b c f i x y z alef bet gimel dalet he], [f_f_i dalet_he y_z], [acute sheva], ;
 %s
 } GDEF;
 """
 
 CARETS = """    LigatureCaretByPos f_f_i 300 600;
-    LigatureCaretByPos dalet_he 400;"""
+    LigatureCaretByPos dalet_he 400;
+    LigatureCaretByIndex y_z 1;"""
 
 
-def box(width):
+def box(width, name=None):
     pen = TTGlyphPen(None)
-    if width > 0:
+    if name == "y_z":
+        pen.moveTo((0, 0))
+        pen.lineTo((300, 250))
+        pen.lineTo((0, HEIGHT))
+        pen.lineTo((width, HEIGHT))
+        pen.lineTo((width, 0))
+        pen.closePath()
+    elif width > 0:
         pen.moveTo((0, 0))
         pen.lineTo((0, HEIGHT))
         pen.lineTo((width, HEIGHT))
@@ -108,7 +146,7 @@ def build(path, carets):
     builder = FontBuilder(1000, isTTF=True)
     builder.setupGlyphOrder(names)
     builder.setupCharacterMap(CODE_POINTS)
-    builder.setupGlyf({name: box(width) for name, (width, _) in ADVANCES.items()})
+    builder.setupGlyf({name: box(width, name) for name, (width, _) in ADVANCES.items()})
     builder.setupHorizontalMetrics({name: (width, 0) for name, (width, _) in ADVANCES.items()})
     builder.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
     builder.setupNameTable({"familyName": "CaretPositions" + ("" if carets else "NoCarets"), "styleName": "Regular"})

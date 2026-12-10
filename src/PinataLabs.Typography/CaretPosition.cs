@@ -33,7 +33,9 @@ public readonly struct CaretPosition : IEquatable<CaretPosition>
     public Vector2 End { get; }
 
     /// <summary>
-    /// Gets the index of the line that the caret is on, which is its index in <see cref="LaidOutText.Lines"/>.
+    /// Gets the index of the line that the caret is on, which is its index in <see cref="LaidOutText.Lines"/>. The caret at
+    /// the end of text that ends in a line break is on the empty line after the break, which <see cref="LaidOutText.Lines"/>
+    /// does not hold, so its index is the length of <see cref="LaidOutText.Lines"/>.
     /// </summary>
     public int LineIndex { get; }
 

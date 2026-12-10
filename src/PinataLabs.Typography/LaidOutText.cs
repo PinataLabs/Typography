@@ -144,8 +144,14 @@ public sealed class LaidOutText
     /// leading edge of the grapheme after it. Both are available, and the caller keeps the one it means.
     /// </para>
     /// <para>
-    /// A line break has no width, so both of its edges are at the end of its line. Text with no characters has a caret of no
-    /// length at <see cref="TextOptions.Origin"/>.
+    /// A line break has no width, so both of its edges are at the end of its line. The caret at the end of text that ends in
+    /// a line break is the exception: an editor types on the empty line after the break, as DirectWrite places the caret
+    /// there. That line is not one of <see cref="Lines"/>, which hold the text and so end with the line that holds the break.
+    /// The caret is on that line, at the start edge of its paragraph, which is the left edge in left-to-right text and the
+    /// right edge in right-to-left text, as <see cref="TextOptions.TextDirection"/> says, and as
+    /// <see cref="TextOptions.TextAlignment"/> and the wrapping length put it. It is one line height past the last line in
+    /// the direction that lines are stacked, and its <see cref="CaretPosition.LineIndex"/> is the length of
+    /// <see cref="Lines"/>. Text with no characters has a caret of no length at <see cref="TextOptions.Origin"/>.
     /// </para>
     /// </summary>
     /// <param name="stringIndex">
@@ -178,6 +184,11 @@ public sealed class LaidOutText
             // The grapheme that holds the index starts at the last start that is not past it.
             int found = Array.BinarySearch(starts, 0, graphemeCount, stringIndex);
             grapheme = found >= 0 ? found : ~found - 1;
+        }
+
+        if (stringIndex == this.textLength && CodePoint.IsNewLine(new CodePoint(this.text![^1])))
+        {
+            return this.GetCaretOnLineAfterLineBreak();
         }
 
         GraphemeEdges.Edge edge = this.GetGraphemeEdges()[grapheme];
@@ -257,6 +268,32 @@ public sealed class LaidOutText
             IReadOnlyList<GlyphLayout> glyphs = TextLayout.LayoutText(self.textBox, self.options, Vector2.Zero, boxes);
             return new Placement(glyphs, boxes);
         });
+
+    // The caret on the empty line that follows a line break at the end of the text. The line is one line height after the
+    // last one in the direction of the block, and the paragraph that the break starts has no strong character, so it reads
+    // left to right unless the options say otherwise. The line starts where the options align a line of that direction,
+    // and the box that they align it in is found from the last line.
+    private CaretPosition GetCaretOnLineAfterLineBreak()
+    {
+        LineMetrics[] lines = this.GetLines();
+        LineMetrics last = lines[^1];
+        TextLayout.TextBox box = this.textBox!;
+        bool isHorizontal = this.options.LayoutMode.IsHorizontal();
+        TextDirection direction = this.options.TextDirection == TextDirection.RightToLeft ? TextDirection.RightToLeft : TextDirection.LeftToRight;
+        TextDirection lastDirection = box.TextLines.Count > 0 ? box.TextLines[^1].Direction : TextDirection.LeftToRight;
+
+        float maxAdvance = TextLayout.GetMaxScaledAdvance(box, this.options) * this.options.Dpi;
+        float lastStart = isHorizontal ? last.Start.X : last.Start.Y;
+        float boxStart = lastStart - TextLayout.GetAlignmentOffset(this.options, lastDirection, maxAdvance, last.Extent);
+        float along = boxStart + TextLayout.GetAlignmentOffset(this.options, direction, maxAdvance, 0);
+        bool isRightToLeft = direction == TextDirection.RightToLeft;
+        float lineHeight = last.LineHeight;
+        float step = TextLayout.IsReversed(this.options.LayoutMode) ? -lineHeight : lineHeight;
+
+        return isHorizontal
+            ? new CaretPosition(new Vector2(along, last.Start.Y + step), new Vector2(along, last.Start.Y + step + lineHeight), lines.Length, isRightToLeft)
+            : new CaretPosition(new Vector2(last.Start.X + step, along), new Vector2(last.Start.X + step + lineHeight, along), lines.Length, isRightToLeft);
+    }
 
     // The UTF-16 index of the start of each grapheme, and the length of the text after the last one.
     private int[] GetGraphemeStarts()

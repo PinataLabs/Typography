@@ -123,7 +123,10 @@ Unicode conformance suites to that version.
   one grapheme and the position before the next are two places, and the caller picks one. Inside a ligature a caret
   stops where the GDEF ligature carets of the font put it, and divides the advance evenly when the font has none. An
   index of `TextLength` is the trailing edge of the last grapheme, and an index outside the text throws
-  `ArgumentOutOfRangeException` (#299, part C of #262; ADR 0003).
+  `ArgumentOutOfRangeException`. For text that ends in a hard line break the index of `TextLength` is on the empty line
+  after the break, where an editor types, at the start edge of its paragraph and with a `LineIndex` equal to the length
+  of `Lines`. A character that the font deletes has no width and sits at the edge of the grapheme before it, and the
+  hyphen that a break adds is no part of the letter before it (#299, part C of #262; ADR 0003).
 
 ### Changed
 
