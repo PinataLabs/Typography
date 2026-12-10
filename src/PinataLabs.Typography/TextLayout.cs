@@ -50,13 +50,6 @@ internal static class TextLayout
             return [];
         }
 
-        // Layout holds positions in inches, so it runs at the zero origin and the origin is added in pixels, as
-        // TextMeasurer measures glyph bounds.
-        TextBox textBox = ProcessText(text, options);
-        IReadOnlyList<TextLine> lines = textBox.TextLines;
-        LineBox[] boxes = new LineBox[lines.Count];
-        LayoutText(textBox, options, Vector2.Zero, boxes);
-
         // The UTF-16 index of the start of each grapheme, and the length of the text after the last one.
         List<int> graphemeStarts = [];
         var graphemes = new SpanGraphemeEnumerator(text);
@@ -69,6 +62,20 @@ internal static class TextLayout
 
         graphemeStarts.Add(text.Length);
         int graphemeCount = graphemeStarts.Count - 1;
+
+        // Layout holds positions in inches, so it runs at the zero origin and the origin is added in pixels, as
+        // TextMeasurer measures glyph bounds.
+        TextBox textBox = ProcessText(text, options);
+        IReadOnlyList<TextLine> lines = textBox.TextLines;
+        if (lines.Count == 0)
+        {
+            // Text that no line lays out, such as a lone variation selector, has no glyph to give a line its size. The
+            // lines still cover the text, so one empty line holds all of it, where the text starts.
+            return [new LineMetrics(0, text.Length, 0, graphemeCount, 0, 0, 0, options.Origin, 0)];
+        }
+
+        LineBox[] boxes = new LineBox[lines.Count];
+        LayoutText(textBox, options, Vector2.Zero, boxes);
 
         // A line breaks only between graphemes and the lines are in the order of the text, so each line runs from its
         // first grapheme to the first grapheme of the next line. The first line starts at the start of the text and
@@ -436,11 +443,9 @@ internal static class TextLayout
 
         // The line box starts half the leading above the pen, and the baseline is the ascender of the line below the pen.
         float halfLeading = (advanceY - lineHeight) * .5F;
-        lineBox = new(
-            new Vector2(penLocation.X, penLocation.Y - halfLeading),
-            textLine.ScaledLaidOutAdvance,
-            halfLeading + textLine.ScaledMaxAscender,
-            advanceY);
+        Vector2 boxStart = new(penLocation.X, penLocation.Y - halfLeading);
+        float boxAscender = halfLeading + textLine.ScaledMaxAscender;
+        float laidOutAdvance = 0;
 
         List<GlyphLayout> glyphs = [];
         for (int i = 0; i < textLine.Count; i++)
@@ -456,6 +461,7 @@ internal static class TextLayout
                 continue;
             }
 
+            laidOutAdvance += data.ScaledAdvance;
             Vector2 baselinePenLocation = penLocation + new Vector2(0, textLine.ScaledMaxAscender);
             foreach (GlyphMetrics metric in data.Metrics)
             {
@@ -485,6 +491,7 @@ internal static class TextLayout
             boxLocation.Y += advanceY;
         }
 
+        lineBox = new(boxStart, laidOutAdvance, boxAscender, advanceY);
         return glyphs;
     }
 
@@ -575,11 +582,8 @@ internal static class TextLayout
         penLocation.X += offsetX;
 
         // The column starts half the leading left of the pen, and its glyphs sit on the central baseline.
-        lineBox = new(
-            new Vector2(penLocation.X - ((advanceX - scaledMaxLineHeight) * .5F), penLocation.Y),
-            textLine.ScaledLaidOutAdvance,
-            advanceX * .5F,
-            advanceX);
+        Vector2 boxStart = new(penLocation.X - ((advanceX - scaledMaxLineHeight) * .5F), penLocation.Y);
+        float laidOutAdvance = 0;
 
         List<GlyphLayout> glyphs = [];
         for (int i = 0; i < textLine.Count; i++)
@@ -595,6 +599,7 @@ internal static class TextLayout
                 continue;
             }
 
+            laidOutAdvance += data.ScaledAdvance;
             Vector2 uprightPenLocation = penLocation + new Vector2((scaledMaxLineHeight - data.ScaledLineHeight) * .5F, 0);
             foreach (GlyphMetrics metric in data.Metrics)
             {
@@ -623,6 +628,7 @@ internal static class TextLayout
             penLocation.X += xLineAdvance;
         }
 
+        lineBox = new(boxStart, laidOutAdvance, advanceX * .5F, advanceX);
         return glyphs;
     }
 
@@ -713,11 +719,8 @@ internal static class TextLayout
         penLocation.X += offsetX;
 
         // The column starts half the leading left of the pen, and its glyphs sit on the central baseline.
-        lineBox = new(
-            new Vector2(penLocation.X - ((advanceX - scaledMaxLineHeight) * .5F), penLocation.Y),
-            textLine.ScaledLaidOutAdvance,
-            advanceX * .5F,
-            advanceX);
+        Vector2 boxStart = new(penLocation.X - ((advanceX - scaledMaxLineHeight) * .5F), penLocation.Y);
+        float laidOutAdvance = 0;
 
         List<GlyphLayout> glyphs = [];
         for (int i = 0; i < textLine.Count; i++)
@@ -732,6 +735,8 @@ internal static class TextLayout
                 penLocation.Y = originY;
                 continue;
             }
+
+            laidOutAdvance += data.ScaledAdvance;
 
             // A rotated glyph's pen moves onto its baseline, but its advance spans the same column as an upright glyph.
             Vector2 uprightPenLocation = penLocation + new Vector2((scaledMaxLineHeight - data.ScaledLineHeight) * .5F, 0);
@@ -791,6 +796,7 @@ internal static class TextLayout
             penLocation.X += xLineAdvance;
         }
 
+        lineBox = new(boxStart, laidOutAdvance, advanceX * .5F, advanceX);
         return glyphs;
     }
 
@@ -1323,11 +1329,6 @@ internal static class TextLayout
         public float ScaledMaxAscender { get; private set; } = -1;
 
         public float ScaledMaxDescender { get; private set; } = -1;
-
-        /// <summary>
-        /// Gets the advance that the glyphs of the line take along it, after justification. A line feed takes none.
-        /// </summary>
-        public float ScaledLaidOutAdvance => this.data.Where(x => !x.IsNewLine).Sum(x => x.ScaledAdvance);
 
         /// <summary>
         /// Gets the index of the first grapheme of the line in the order of the text.

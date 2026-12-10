@@ -31,6 +31,26 @@ public class LineMetricsTests
     public async Task EmptyText_HasNoLine()
         => await Assert.That(TextMeasurer.GetLineMetrics(string.Empty, new TextOptions(OpenSans))).IsEmpty();
 
+    // A variation selector alone is laid out as nothing, so the text has no glyph and measures as nothing. The lines still
+    // cover the text, so the one line holds all of it, at the origin and with no size.
+    [Test]
+    [Arguments("️", 1, 1)]
+    [Arguments("️️", 2, 1)]
+    public async Task TextWithNoLaidOutCharacter_IsOneEmptyLineCoveringTheText(string text, int length, int graphemes)
+    {
+        TextOptions options = new(OpenSans) { Origin = new Vector2(10, 20) };
+
+        LineMetrics[] lines = TextMeasurer.GetLineMetrics(text, options);
+
+        await Assert.That(lines.Length).IsEqualTo(1);
+        await Assert.That((lines[0].StringIndex, lines[0].StringLength)).IsEqualTo((0, length));
+        await Assert.That((lines[0].GraphemeIndex, lines[0].GraphemeCount)).IsEqualTo((0, graphemes));
+        await Assert.That(lines[0].Start.X).IsEqualTo(10).Within(Tolerance);
+        await Assert.That(lines[0].Start.Y).IsEqualTo(20).Within(Tolerance);
+        await Assert.That(lines[0].Extent).IsEqualTo(0).Within(Tolerance);
+        await Assert.That(lines[0].LineHeight).IsEqualTo(0).Within(Tolerance);
+    }
+
     // The lines cover the text in order with no gap. The space at the wrap and the line feed are in the line they end.
     [Test]
     public async Task Ranges_CoverTheTextWithNoGap()

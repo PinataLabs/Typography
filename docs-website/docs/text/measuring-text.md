@@ -63,7 +63,8 @@ foreach (LineMetrics line in TextMeasurer.GetLineMetrics(text, options))
 
 The ranges cover the whole text with no gap. A line holds the whitespace and the line break that end
 it, so the first line above is `"one\n"`. `GraphemeIndex` and `GraphemeCount` give the same range
-in grapheme clusters, the unit of `TextRun.Start`.
+in grapheme clusters, the unit of `TextRun.Start`. Text that no line lays out, such as a lone variation
+selector, gives one line that holds all of it, at `Origin`, with an `Extent` and `LineHeight` of 0.
 
 The line box starts at `Start`, its top-left corner. It is `Extent` long along the line and
 `LineHeight` across it, with `LineSpacing` applied. The baseline is `Ascender` below the top of the

@@ -44,7 +44,9 @@ Unicode conformance suites to that version.
   order of the text: its range in the text as a UTF-16 `StringIndex` and `StringLength` and as a `GraphemeIndex` and
   `GraphemeCount`, the `Ascender` from the top of the line box to the baseline, the `Descender` from the baseline to
   the bottom, the `LineHeight` with `LineSpacing` applied, the top-left `Start` of the line box and its `Extent` along
-  the line. The ranges cover the text with no gap, so a line holds the whitespace and the line break that end it.
+  the line. The ranges cover the text with no gap, so a line holds the whitespace and the line break that end it. Text
+  that no line lays out, such as a lone variation selector, gives one line of its whole range, at `Origin` and with no
+  size.
   Positions are in the space of `TryMeasureCharacterBounds`. Hit testing, carets and selection follow in #262 (#254).
 - **`TextOptions.Features`, `TextOptions.Language`, `TextRun.Features` and `TextRun.Language`.** Layout can turn an
   OpenType feature off, such as `liga`, as well as on, and can set the OpenType language system, such as `TRK ` for the

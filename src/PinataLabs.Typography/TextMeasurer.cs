@@ -158,7 +158,10 @@ public static class TextMeasurer
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="options">The text shaping options.</param>
-    /// <returns>One entry for each line, in the order of the text.</returns>
+    /// <returns>
+    /// One entry for each line, in the order of the text. Text that no line lays out, such as a lone variation selector,
+    /// gives one line of its whole range, at <see cref="TextOptions.Origin"/> and with no size. An empty text gives no line.
+    /// </returns>
     public static LineMetrics[] GetLineMetrics(string text, TextOptions options)
         => GetLineMetrics(text.AsSpan(), options);
 
@@ -167,7 +170,10 @@ public static class TextMeasurer
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="options">The text shaping options.</param>
-    /// <returns>One entry for each line, in the order of the text.</returns>
+    /// <returns>
+    /// One entry for each line, in the order of the text. Text that no line lays out, such as a lone variation selector,
+    /// gives one line of its whole range, at <see cref="TextOptions.Origin"/> and with no size. An empty text gives no line.
+    /// </returns>
     public static LineMetrics[] GetLineMetrics(ReadOnlySpan<char> text, TextOptions options)
         => TextLayout.GenerateLineMetrics(text, options);
 
