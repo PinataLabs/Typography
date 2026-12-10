@@ -53,6 +53,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'unicode/code-points-and-graphemes',
         'unicode/line-breaking',
+        'unicode/word-and-sentence-breaking',
         'unicode/bidi-and-scripts',
         'unicode/glyph-names-and-encodings',
       ],

@@ -576,6 +576,25 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             this.MergeClusters(index, removalIndices[^1] + 1);
         }
 
+        // The ligature joins the letter after it if its last letter in the text does. A run shaped in reverse holds its
+        // letters in the reverse of their order in the text, and a mark that the ligature holds joins nothing.
+        GlyphShapingData current = this.glyphs[index].Data;
+        int lastLetter = -1;
+        for (int i = -1; i < removalIndices.Length; i++)
+        {
+            int component = i < 0 ? index : removalIndices[i];
+            if (!ArabicShaper.IsTransparent(this.glyphs[component].Data.CodePoint)
+                && (lastLetter < 0 || this.glyphs[component].Offset > this.glyphs[lastLetter].Offset))
+            {
+                lastLetter = component;
+            }
+        }
+
+        if (lastLetter >= 0)
+        {
+            current.JoinsNext = this.glyphs[lastLetter].Data.JoinsNext;
+        }
+
         // Remove the glyphs at each index.
         int codePointCount = 0;
         bool holdsInsertedGlyph = false;
@@ -588,7 +607,6 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         }
 
         // Assign our new id at the index.
-        GlyphShapingData current = this.glyphs[index].Data;
         current.CodePointCount += codePointCount;
         current.HoldsInsertedGlyph |= holdsInsertedGlyph;
         current.GlyphId = glyphId;

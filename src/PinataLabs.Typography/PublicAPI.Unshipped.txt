@@ -27,3 +27,15 @@ static PinataLabs.Typography.ColorPalette.FromIndex(int index) -> PinataLabs.Typ
 static PinataLabs.Typography.ColorPalette.Light.get -> PinataLabs.Typography.ColorPalette
 static PinataLabs.Typography.ColorPalette.operator !=(PinataLabs.Typography.ColorPalette left, PinataLabs.Typography.ColorPalette right) -> bool
 static PinataLabs.Typography.ColorPalette.operator ==(PinataLabs.Typography.ColorPalette left, PinataLabs.Typography.ColorPalette right) -> bool
+PinataLabs.Typography.FontMetrics.GetFeatures(PinataLabs.Typography.Unicode.ScriptClass script, PinataLabs.Typography.Tables.AdvancedTypographic.Tag? language = null, System.Globalization.CultureInfo? culture = null) -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.OpenTypeFeature!>!
+PinataLabs.Typography.FontMetrics.GetFeatures(System.Globalization.CultureInfo? culture) -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.OpenTypeFeature!>!
+PinataLabs.Typography.FontMetrics.GetFeatures() -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.OpenTypeFeature!>!
+PinataLabs.Typography.OpenTypeFeature
+PinataLabs.Typography.OpenTypeFeature.InGpos.get -> bool
+PinataLabs.Typography.OpenTypeFeature.InGsub.get -> bool
+PinataLabs.Typography.OpenTypeFeature.ParameterLabels.get -> System.Collections.Generic.IReadOnlyList<string!>!
+PinataLabs.Typography.OpenTypeFeature.SampleText.get -> string?
+PinataLabs.Typography.OpenTypeFeature.Tag.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag
+PinataLabs.Typography.OpenTypeFeature.Tooltip.get -> string?
+PinataLabs.Typography.OpenTypeFeature.UiName.get -> string?
+override PinataLabs.Typography.OpenTypeFeature.ToString() -> string!

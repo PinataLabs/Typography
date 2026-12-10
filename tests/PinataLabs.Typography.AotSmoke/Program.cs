@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using PinataLabs.Typography;
 using PinataLabs.Typography.AotSmoke;
+using PinataLabs.Typography.Unicode;
 
 int failures = 0;
 
@@ -50,6 +51,26 @@ using (MemoryStream stream = new(ReadResource("OpenSans-Regular.ttf")))
     ShapedGlyph[] glyphs = TextShaper.Shape(font, "Hello, AOT e" + (char)0x0301);
     ok = glyphs.Length >= 12 && glyphs[^1].Cluster == 11 && glyphs[0].XAdvance > 0;
     Console.WriteLine($"TextShaper.Shape: {glyphs.Length} glyphs, the last at the cluster {glyphs[^1].Cluster}: {(ok ? "ok" : "FAIL")}");
+    failures += ok ? 0 : 1;
+}
+
+// The word and sentence tries are read the first time a segment is asked for.
+{
+    const string text = "Hello, world 42. Bye!";
+    int words = 0;
+    foreach (WordSegment segment in new WordBreakEnumerator(text.AsSpan()))
+    {
+        words += segment.Kind != WordBreakKind.None ? 1 : 0;
+    }
+
+    int sentences = 0;
+    foreach (SentenceSegment sentence in new SentenceBreakEnumerator(text.AsSpan()))
+    {
+        sentences += sentence.Length > 0 ? 1 : 0;
+    }
+
+    bool ok = words == 4 && sentences == 2;
+    Console.WriteLine($"WordBreakEnumerator and SentenceBreakEnumerator: {words} words, {sentences} sentences: {(ok ? "ok" : "FAIL")}");
     failures += ok ? 0 : 1;
 }
 

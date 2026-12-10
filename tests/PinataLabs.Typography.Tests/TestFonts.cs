@@ -85,6 +85,9 @@ public static class TestFonts
     // Written by tests/tools/generate_default_langsys_reference.py.
     public static string DefaultLangSysHarfBuzzReference => GetFullPath("DefaultLangSys.harfbuzz.json");
 
+    // Written by tests/tools/generate_feature_list_reference.py, with FeatureList.ttf and FeatureListHostile.ttf.
+    public static string FeatureListHarfBuzzReference => GetFullPath("FeatureList.harfbuzz.json");
+
     // Written by tests/tools/derive_harfbuzz_script_tags.py, with ScriptTags.ttf.
     public static string ScriptTagsHarfBuzzReference => GetFullPath("ScriptTags.harfbuzz.json");
 

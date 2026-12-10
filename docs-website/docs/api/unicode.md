@@ -1,6 +1,6 @@
 ---
 title: Unicode types
-description: API reference for CodePoint, UnicodeInfo, the span enumerators, line breaking, MemoryExtensions, the Unicode property types and the glyph name tables in PinataLabs.Typography.Unicode.
+description: API reference for CodePoint, UnicodeInfo, the span enumerators, line, word and sentence breaking, MemoryExtensions, the Unicode property types and the glyph name tables in PinataLabs.Typography.Unicode.
 ---
 
 Namespace: `PinataLabs.Typography.Unicode`. Guide:
@@ -122,6 +122,35 @@ gives at that position of the joined text. See
 | `HangulAsAlphabetic` | Hangul syllables, conjoining jamo and compatibility jamo (U+3131 to U+318E, U+FFA0 to U+FFDC) break as letters do, so Korean breaks at its spaces. |
 
 A tailoring changes the class of the characters it names and of no other.
+
+## WordBreakEnumerator and SentenceBreakEnumerator
+
+`public ref struct WordBreakEnumerator`
+`public readonly struct WordSegment`
+`public enum WordBreakKind`
+`public ref struct SentenceBreakEnumerator`
+`public readonly struct SentenceSegment`
+
+The word and sentence boundaries of UAX #29. `new WordBreakEnumerator(text)` and
+`new SentenceBreakEnumerator(text)` are enumerators for `foreach` over a `ReadOnlySpan<char>`. They do
+not allocate and take no tailoring. The segments cover the text with no gap, and an empty text gives
+none.
+
+| `WordSegment` and `SentenceSegment` member | Description |
+| --- | --- |
+| `Start` | The index of the first `char` of the segment. It counts UTF-16 code units. |
+| `Length` | The number of `char` values in the segment. |
+| `WordSegment.Kind` | A `WordBreakKind`. |
+
+| `WordBreakKind` | Description |
+| --- | --- |
+| `None` | Spaces, punctuation, symbols and line terminators. |
+| `Number` | A number, such as `3,456.789`. |
+| `Letter` | A word of letters, such as `can't`. |
+| `Kana` | A word of katakana. |
+| `Ideographic` | One Han character or hiragana. |
+
+See [Word and sentence breaking](../unicode/word-and-sentence-breaking.md).
 
 ## Property types
 
