@@ -847,13 +847,16 @@ internal partial class StreamFontMetrics : FontMetrics
 
         // A glyph with a COLR version 1 record is one glyph, which has the paint graph. Without ColrV1 the library ignores
         // the version 1 records.
-        if (support.HasFlag(ColorFontSupport.ColrV1)
+        // Glyph 0 is .notdef, which means that the face has no glyph for the code point, so font fallback can still look for one.
+        if (glyphId != 0
+            && support.HasFlag(ColorFontSupport.ColrV1)
             && this.TryGetPaintMetrics(codePoint, key, textDecorations, out GlyphMetrics[]? painted))
         {
             return painted;
         }
 
-        if (support.HasFlag(ColorFontSupport.MicrosoftColrFormat)
+        if (glyphId != 0
+            && support.HasFlag(ColorFontSupport.MicrosoftColrFormat)
             && this.TryGetColoredMetrics(codePoint, key, textDecorations, out GlyphMetrics[]? colored))
         {
             return colored;
@@ -921,7 +924,7 @@ internal partial class StreamFontMetrics : FontMetrics
         if (!this.paintGlyphCache.TryGetValue(key, out metrics))
         {
             GlyphMetrics[] created = [];
-            if (colr.TryGetBasePaint(key.Id, out _))
+            if (ColrPaintTraversal.CanPaint(colr, key.Id, this.GlyphCount))
             {
                 // The glyph has the advance of the base glyph. A renderer without paint support draws the version 0 layers
                 // of the glyph, which the glyph keeps, or else its outline.
@@ -970,8 +973,9 @@ internal partial class StreamFontMetrics : FontMetrics
             {
                 outline = this.CreateGlyphMetrics(default, glyphId, GlyphType.Standard, TextAttributes.None, TextDecorations.None, false);
             }
-            catch (InvalidFontFileException)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
+                // A malformed glyph is an empty clip.
                 outline = null;
             }
 

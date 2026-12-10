@@ -23,6 +23,10 @@ namespace PinataLabs.Typography;
 /// A renderer that does not implement this interface gets the COLR version 0 layers of the glyph when the font has them, and
 /// the outline of the base glyph otherwise.
 /// </para>
+/// <para>
+/// The paints of a variable font instance draw at the default instance: the library does not apply the deltas of the
+/// <c>Var</c> paint formats yet (issue #295), while the outlines of the clips come from the instance.
+/// </para>
 /// </remarks>
 public interface IPaintGlyphRenderer : IGlyphRenderer
 {

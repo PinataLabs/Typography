@@ -223,6 +223,117 @@ public class ColrPaintRenderingTests
         }
     }
 
+    [Test]
+    public async Task AGlyphWhoseRootPaintHasNoFormatIsDrawnByTheFallback()
+    {
+        // The base glyph record of the glyph points at a paint with an undefined format, so the graph paints nothing.
+        byte[] bytes = File.ReadAllBytes(TestFonts.GetPath("ColrPaint.ttf"));
+        int record = BaseGlyphRecordOf(bytes, GlyphIdOf("bare_solid"));
+        bytes[RootPaintOf(bytes, record)] = 0xFF;
+        Font font = FontOf(bytes);
+        string text = CharOf(GlyphIdOf("bare_solid"));
+        RecordingPaintGlyphRenderer renderer = new();
+
+        Render(renderer, font, text, new TextOptions(font));
+
+        // The outline is drawn as a plain glyph: one balanced glyph, and no paint call.
+        await Assert.That(renderer.Glyphs.Count).IsEqualTo(1);
+        await Assert.That(renderer.Glyphs[0].GlyphType).IsEqualTo(GlyphType.Standard);
+        await Assert.That(renderer.EndGlyphs).IsEqualTo(1);
+        await Assert.That(renderer.Events).IsEmpty();
+    }
+
+    [Test]
+    public async Task ANotdefWithAVersion1RecordStaysAFallbackGlyph()
+    {
+        // The first record of the BaseGlyphList names glyph 0, so the font has a paint graph for .notdef.
+        byte[] bytes = File.ReadAllBytes(TestFonts.GetPath("ColrPaint.ttf"));
+        int record = BaseGlyphListOf(bytes) + 4;
+        bytes[record] = 0;
+        bytes[record + 1] = 0;
+        Font font = FontOf(bytes);
+
+        // The font has no glyph for Z, so font fallback can still look for one.
+        await Assert.That(TypesOf(font, "Z", ColorFontSupport.MicrosoftColrFormat | ColorFontSupport.ColrV1)).IsEqualTo("Fallback");
+        await Assert.That(TypesOf(font, "Z", ColorFontSupport.ColrV1)).IsEqualTo("Fallback");
+    }
+
+    [Test]
+    public async Task TheVersion0LayersNeedTheMicrosoftColrFormatFlag()
+    {
+        string text = CharOf(GlyphIdOf("both_versions"));
+        TextOptions options = new(PaintFont) { ColorFontSupport = ColorFontSupport.ColrV1 };
+        ColorGlyphRenderer renderer = new();
+
+        Render(renderer, PaintFont, text, options);
+
+        await Assert.That(string.Join(' ', renderer.GlyphKeys.Select(k => k.GlyphType))).IsEqualTo("Standard");
+    }
+
+    [Test]
+    public async Task AClipGlyphOfAMalformedGlyphIsAnEmptyClipAndTheCallsBalance()
+    {
+        // The data of the box glyph, which most clips use, is random bytes.
+        byte[] bytes = File.ReadAllBytes(TestFonts.GetPath("ColrPaint.ttf"));
+        (int glyf, int length) = TableOf(bytes, "glyf");
+        Random random = new(7);
+        for (int i = 0; i < length; i++)
+        {
+            bytes[glyf + i] = (byte)random.Next(256);
+        }
+
+        Font font = FontOf(bytes);
+        RecordingPaintGlyphRenderer renderer = new();
+
+        Render(renderer, font, CharOf(GlyphIdOf("clip_one")), new TextOptions(font));
+
+        await Assert.That(renderer.Open).IsEqualTo(0);
+        await Assert.That(renderer.EndGlyphs).IsEqualTo(renderer.Glyphs.Count);
+    }
+
+    private static Font FontOf(byte[] bytes) => new FontCollection().Add(new MemoryStream(bytes)).CreateFont(100);
+
+    private static (int Offset, int Length) TableOf(byte[] bytes, string tag)
+    {
+        int count = (bytes[4] << 8) | bytes[5];
+        for (int i = 0; i < count; i++)
+        {
+            int entry = 12 + (16 * i);
+            if (System.Text.Encoding.ASCII.GetString(bytes, entry, 4) == tag)
+            {
+                return (ReadInt32(bytes, entry + 8), ReadInt32(bytes, entry + 12));
+            }
+        }
+
+        throw new InvalidOperationException(tag);
+    }
+
+    private static int ReadInt32(byte[] bytes, int at) => (bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3];
+
+    private static int BaseGlyphListOf(byte[] bytes)
+    {
+        int colr = TableOf(bytes, "COLR").Offset;
+        return colr + ReadInt32(bytes, colr + 14);
+    }
+
+    private static int BaseGlyphRecordOf(byte[] bytes, int glyphId)
+    {
+        int list = BaseGlyphListOf(bytes);
+        int count = ReadInt32(bytes, list);
+        for (int i = 0; i < count; i++)
+        {
+            int record = list + 4 + (6 * i);
+            if (((bytes[record] << 8) | bytes[record + 1]) == glyphId)
+            {
+                return record;
+            }
+        }
+
+        throw new InvalidOperationException();
+    }
+
+    private static int RootPaintOf(byte[] bytes, int record) => BaseGlyphListOf(bytes) + ReadInt32(bytes, record + 2);
+
     private static int CountCharacterBounds(string text, TextOptions options)
     {
         TextMeasurer.TryMeasureCharacterBounds(text, options, out ReadOnlySpan<GlyphBounds> bounds);

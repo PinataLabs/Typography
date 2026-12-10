@@ -133,7 +133,11 @@ Unicode conformance suites to that version.
   `IPaintGlyphRenderer` gets the paint graph. Any other renderer gets the version 0 layers of the glyph when the font gives
   it a version 0 record, as `ColrLayer` glyphs, and the outline of the glyph otherwise, as a `Standard` glyph. Set
   `ColorFontSupport` to `MicrosoftColrFormat` alone to ignore the version 1 records, as 1.0.x did. The bounds of a
-  `ColrPaint` glyph are those of its base glyph outline for now (#293).
+  `ColrPaint` glyph are those of its base glyph outline for now (#293). The fallback draws the version 0 layers only when
+  `ColorFontSupport` has `MicrosoftColrFormat`. Glyph 0 stays a `Fallback` glyph, so font fallback still looks for a
+  character that the font lacks. A paint graph with no root paint that the library can read draws as the fallback does.
+  The paints of a variable instance draw at the default instance until the deltas of the `Var` formats are applied
+  (#295); the clip outlines already come from the instance.
 - **`GlyphRendererParameters.Equals` and `GetHashCode` include `ColorPaletteIndex`.** Two keys that differ only in the
   palette are now unequal, which is the key of a cache of painted glyphs (#293).
 - **`TextMeasurer.CountLines` counts blank lines.** It returns the number of lines of the layout, so it equals

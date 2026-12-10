@@ -42,7 +42,7 @@ internal static class ColrGlyphRenderer
     // glyph do in layout.
     private static void RenderFallback(GlyphMetrics glyph, IGlyphRenderer renderer, Vector2 location, Vector2 offset, GlyphLayoutMode mode, TextOptions options)
     {
-        GlyphMetrics[] layers = glyph.ColrLayers;
+        GlyphMetrics[] layers = options.ColorFontSupport.HasFlag(ColorFontSupport.MicrosoftColrFormat) ? glyph.ColrLayers : [];
         if (layers.Length == 0)
         {
             glyph.AsStandard().RenderTo(renderer, location, offset, mode, options);
@@ -142,14 +142,19 @@ internal static class ColrGlyphRenderer
         public void PushClipGlyph(ushort glyphId, in Matrix3x2 transform)
         {
             this.renderer.BeginClipPath();
-            if (this.font.GetPaintOutline(glyphId) is GlyphMetrics outline)
+            try
             {
-                TransformingGlyphRenderer device = new(this.renderer, this.origin, this.scale, this.scaledOffset, this.rotation);
-                TransformedSink<TransformingGlyphRenderer> sink = new(device, transform);
-                outline.WriteOutline(ref sink);
+                if (this.font.GetPaintOutline(glyphId) is GlyphMetrics outline)
+                {
+                    TransformingGlyphRenderer device = new(this.renderer, this.origin, this.scale, this.scaledOffset, this.rotation);
+                    TransformedSink<TransformingGlyphRenderer> sink = new(device, transform);
+                    outline.WriteOutline(ref sink);
+                }
             }
-
-            this.renderer.EndClipPath();
+            finally
+            {
+                this.renderer.EndClipPath();
+            }
         }
 
         public void PushClipBox(in ColrClipBox box, in Matrix3x2 transform)
