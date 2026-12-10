@@ -216,6 +216,23 @@ internal sealed class ArabicShaper : DefaultShaper
                     break;
             }
         }
+
+        // The forms chosen before substitution say which letters join the letter after them. Positioning sees the
+        // ligatures that substitution made, so it keeps what substitution recorded.
+        if (collection is GlyphSubstitutionCollection)
+        {
+            bool joinsNext = false;
+            for (int i = 0; i < actions.Length; i++)
+            {
+                GlyphShapingData data = collection[i + index];
+                if (CodePoint.GetArabicJoiningClass(data.CodePoint).JoiningType != ArabicJoiningType.Transparent)
+                {
+                    joinsNext = actions[i] is Init or Medi;
+                }
+
+                data.JoinsNext = joinsNext;
+            }
+        }
     }
 
     /// <summary>

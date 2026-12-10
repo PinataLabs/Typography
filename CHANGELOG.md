@@ -31,6 +31,15 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+### Changed
+
+- **`TextJustification.InterCharacter` keeps the joined letters of a cursive script together.** The padding goes only
+  into the gaps where letters do not join, as CSS Text 3 `text-justify` requires, and the line still fills its width.
+  The joining forms that the shaper chooses decide which gaps those are, in each script that the Arabic shaper or the
+  Universal shaper joins. A ligature joins the letter after it only if its last letter does, so a lam-alef ligature
+  takes a gap after it, and a mark stays inside the join of the letters around it. Before, every gap took padding, so
+  justified Arabic broke apart into separate letters. Text that does not join is unchanged (#258).
+
 ## [1.0.1] - 2026-12-10
 
 ### Added

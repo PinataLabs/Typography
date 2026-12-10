@@ -183,18 +183,20 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="pointSize">The font size in PT units of the font containing this glyph.</param>
     /// <param name="isDecomposed">Whether the glyph is the result of a decomposition substitution.</param>
     /// <param name="isInUprightRun">Whether the glyph was shaped in a run of upright glyphs.</param>
+    /// <param name="joinsNext">Whether the last glyph at the offset joins the letter after it in a cursive script.</param>
     /// <param name="metrics">
     /// When this method returns, contains the glyph metrics associated with the specified offset,
     /// if the value is found; otherwise, the default value for the type of the metrics parameter.
     /// This parameter is passed uninitialized.
     /// </param>
     /// <returns>The metrics.</returns>
-    public bool TryGetGlyphMetricsAtOffset(int offset, out float pointSize, out bool isDecomposed, out bool isInUprightRun, [NotNullWhen(true)] out IReadOnlyList<GlyphMetrics>? metrics)
+    public bool TryGetGlyphMetricsAtOffset(int offset, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out bool joinsNext, [NotNullWhen(true)] out IReadOnlyList<GlyphMetrics>? metrics)
     {
         List<GlyphMetrics> match = [];
         pointSize = 0;
         isDecomposed = false;
         isInUprightRun = false;
+        joinsNext = false;
         for (int i = 0; i < this.glyphs.Count; i++)
         {
             if (this.glyphs[i].Offset == offset)
@@ -205,6 +207,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 // sign before an inserted dotted circle. The glyphs at the offset still each take an advance.
                 isDecomposed |= glyph.Data.IsDecomposed;
                 isInUprightRun |= glyph.Data.IsInUprightRun;
+                joinsNext = glyph.Data.JoinsNext;
                 pointSize = glyph.PointSize;
                 match.AddRange(glyph.Metrics);
             }

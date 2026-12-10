@@ -576,6 +576,13 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             this.MergeClusters(index, removalIndices[^1] + 1);
         }
 
+        // The ligature joins the letter after it if its last letter does.
+        GlyphShapingData current = this.glyphs[index].Data;
+        if (removalIndices.Length > 0)
+        {
+            current.JoinsNext = this.glyphs[removalIndices[^1]].Data.JoinsNext;
+        }
+
         // Remove the glyphs at each index.
         int codePointCount = 0;
         bool holdsInsertedGlyph = false;
@@ -588,7 +595,6 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         }
 
         // Assign our new id at the index.
-        GlyphShapingData current = this.glyphs[index].Data;
         current.CodePointCount += codePointCount;
         current.HoldsInsertedGlyph |= holdsInsertedGlyph;
         current.GlyphId = glyphId;

@@ -840,7 +840,7 @@ internal static class TextLayout
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
-                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<GlyphMetrics>? metrics))
+                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
                 {
                     // Codepoint was skipped during original enumeration.
                     codePointIndex++;
@@ -1164,7 +1164,8 @@ internal static class TextLayout
                         graphemeIndex,
                         codePointIndex,
                         isRotated,
-                        isDecomposed);
+                        isDecomposed,
+                        joinsNext);
                 }
 
                 if (wrapAfterGlyph is LineBreak wrap)
@@ -1285,7 +1286,8 @@ internal static class TextLayout
             int graphemeIndex,
             int offset,
             bool isRotated,
-            bool isDecomposed)
+            bool isDecomposed,
+            bool joinsNext)
         {
             // Reset metrics.
             // We track the maximum metrics for each line to ensure glyphs can be aligned.
@@ -1304,7 +1306,8 @@ internal static class TextLayout
                 graphemeIndex,
                 offset,
                 isRotated,
-                isDecomposed));
+                isDecomposed,
+                joinsNext));
         }
 
         public TextLine SplitAt(LineBreak lineBreak, bool keepAll)
@@ -1458,7 +1461,7 @@ internal static class TextLayout
             int count = 0;
             for (int i = 0; i < last; i++)
             {
-                if (TakesPadding(this.data[i], contentEnd, interWord))
+                if (this.TakesPadding(i, contentEnd, interWord))
                 {
                     count++;
                 }
@@ -1472,9 +1475,9 @@ internal static class TextLayout
             float padding = delta / count;
             for (int i = 0; i < last; i++)
             {
-                GlyphLayoutData glyph = this.data[i];
-                if (TakesPadding(glyph, contentEnd, interWord))
+                if (this.TakesPadding(i, contentEnd, interWord))
                 {
+                    GlyphLayoutData glyph = this.data[i];
                     glyph.ScaledAdvance += padding;
                     this.data[i] = glyph;
                 }
@@ -1483,21 +1486,31 @@ internal static class TextLayout
 
         /// <summary>
         /// Gets a value indicating whether justification pads the glyph: whitespace before the end of the content of the
-        /// line, or with <see cref="TextJustification.InterCharacter"/> any glyph but a ZWJ or ZWNJ.
+        /// line, or with <see cref="TextJustification.InterCharacter"/> any glyph but a ZWJ or ZWNJ that the glyph after it
+        /// does not join. The padding goes between the two, and CSS Text 3 forbids a gap between the joined letters of a
+        /// cursive script.
         /// </summary>
-        /// <param name="glyph">The glyph.</param>
+        /// <param name="index">The index of the glyph, which is not the last glyph of the line.</param>
         /// <param name="contentEnd">The offset of the last codepoint of the line that is not whitespace.</param>
         /// <param name="interWord">Whether only whitespace takes padding.</param>
         /// <returns><see langword="true"/> if the glyph takes padding.</returns>
-        private static bool TakesPadding(GlyphLayoutData glyph, int contentEnd, bool interWord)
+        private bool TakesPadding(int index, int contentEnd, bool interWord)
         {
+            GlyphLayoutData glyph = this.data[index];
             CodePoint codePoint = glyph.CodePoint;
             if (CodePoint.IsWhiteSpace(codePoint))
             {
                 return glyph.Offset < contentEnd;
             }
 
-            return !interWord && !CodePoint.IsZeroWidthJoiner(codePoint) && !CodePoint.IsZeroWidthNonJoiner(codePoint);
+            if (interWord || CodePoint.IsZeroWidthJoiner(codePoint) || CodePoint.IsZeroWidthNonJoiner(codePoint))
+            {
+                return false;
+            }
+
+            // The glyphs are in visual order. The first of the two in logical order is the one that joins the other.
+            GlyphLayoutData next = this.data[index + 1];
+            return !(glyph.Offset <= next.Offset ? glyph : next).JoinsNext;
         }
 
         /// <summary>
@@ -1691,7 +1704,8 @@ internal static class TextLayout
                 int graphemeIndex,
                 int offset,
                 bool isRotated,
-                bool isDecomposed)
+                bool isDecomposed,
+                bool joinsNext)
             {
                 this.Metrics = metrics;
                 this.PointSize = pointSize;
@@ -1703,6 +1717,7 @@ internal static class TextLayout
                 this.Offset = offset;
                 this.IsRotated = isRotated;
                 this.IsDecomposed = isDecomposed;
+                this.JoinsNext = joinsNext;
             }
 
             public readonly CodePoint CodePoint => this.Metrics[0].CodePoint;
@@ -1726,6 +1741,8 @@ internal static class TextLayout
             public bool IsRotated { get; }
 
             public bool IsDecomposed { get; }
+
+            public bool JoinsNext { get; }
 
             public readonly bool IsNewLine => CodePoint.IsNewLine(this.CodePoint);
 
