@@ -18,6 +18,7 @@ public readonly struct GlyphRendererParameters : IEquatable<GlyphRendererParamet
 {
     internal GlyphRendererParameters(
         GlyphMetrics metrics,
+        GlyphColor? color,
         TextRun textRun,
         float pointSize,
         float dpi,
@@ -28,7 +29,7 @@ public readonly struct GlyphRendererParameters : IEquatable<GlyphRendererParamet
         this.PointSize = pointSize;
         this.Dpi = dpi;
         this.GlyphType = metrics.GlyphType;
-        this.GlyphColor = metrics.GlyphColor ?? default;
+        this.GlyphColor = color ?? default;
         this.TextRun = textRun;
         this.CodePoint = metrics.CodePoint;
         this.LayoutMode = layoutMode;

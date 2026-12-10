@@ -138,7 +138,10 @@ internal partial class StreamFontMetrics
             ? this.vvar.VaryVerticalOrigin(glyphId, vorg.GetOriginY(glyphId))
             : vtmx is null ? this.GetCentredVerticalOriginY(bounds) : null;
 
+        // The metrics are cached and shared, so they hold palette 0 and the entry. TextOptions.ColorPalette picks the
+        // color of the entry when the glyph is rendered.
         GlyphColor? color = null;
+        ushort? paletteEntry = null;
         if (glyphType == GlyphType.ColrLayer)
         {
             // 0xFFFF is special index meaning use foreground color and thus leave unset
@@ -146,6 +149,7 @@ internal partial class StreamFontMetrics
             {
                 CpalTable? cpal = tables.Cpal;
                 color = cpal?.GetGlyphColor(0, paletteIndex);
+                paletteEntry = paletteIndex;
             }
         }
 
@@ -164,6 +168,7 @@ internal partial class StreamFontMetrics
             textDecorations,
             glyphType,
             color,
+            paletteEntry,
             verticalOriginY);
     }
 }
