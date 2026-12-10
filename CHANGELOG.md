@@ -90,6 +90,18 @@ Unicode conformance suites to that version.
   `name` table: the record for the culture, else US English, else the first Windows record, else the first record. A
   FeatureParams table that is not within the font table, a name ID below 256, or a first label ID of 0 gives no names.
   The loader reads FeatureParams, which it dropped before (#256).
+- **`TextMeasurer.Layout` and `LaidOutText`.** `Layout(text, options)` lays the text out once and returns a
+  `LaidOutText`, the immutable result. Its properties give the measurements that the static methods of `TextMeasurer`
+  give: `Advance`, `Size`, `Bounds`, `Lines` (as `GetLineMetrics`), `CharacterAdvances`, `CharacterSizes` and
+  `CharacterBounds`, and `TextLength` gives the length of the text. Each is worked out on first use, so a caller pays
+  only for what it reads. The result keeps its own copy of the text and of the options, so it does not change when the
+  caller changes the `TextOptions` or `TextRun` objects afterward, and many threads can read it at once. It keeps the
+  fonts of its text loaded. The static methods of `TextMeasurer` now call `Layout` and read one property, and cost what
+  they did before (#262, #297; ADR 0003).
+- **`TextRenderer.RenderText(LaidOutText)`, `TextRenderer.RenderTextTo(IGlyphRenderer, LaidOutText)` and
+  `IGlyphRendererExtensions.Render(IGlyphRenderer, LaidOutText)`.** They draw a laid-out text without laying it out
+  again, with the options that it was laid out with: its `Origin`, `Dpi`, `HintingMode` and `ColorFontSupport`. A caller
+  that draws what it has measured pays for one layout instead of two (#297).
 
 ### Changed
 

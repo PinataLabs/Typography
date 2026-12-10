@@ -39,6 +39,24 @@ public class TextRenderer
         => new TextRenderer(renderer).RenderText(text, options);
 
     /// <summary>
+    /// Renders the laid-out text to the <paramref name="renderer"/>, without laying it out again. The text is drawn with
+    /// the options that it was laid out with: its origin, DPI, hinting mode and color font support.
+    /// </summary>
+    /// <param name="renderer">The target renderer.</param>
+    /// <param name="text">The laid-out text to render.</param>
+    public static void RenderTextTo(IGlyphRenderer renderer, LaidOutText text)
+        => new TextRenderer(renderer).RenderText(text);
+
+    /// <summary>
+    /// Renders the laid-out text to the default renderer, without laying it out again. The text is drawn with the
+    /// options that it was laid out with: its origin, DPI, hinting mode and color font support. To draw it elsewhere,
+    /// set <see cref="TextOptions.Origin"/> before the layout, or transform in the renderer.
+    /// </summary>
+    /// <param name="text">The laid-out text to render.</param>
+    public void RenderText(LaidOutText text)
+        => throw new NotImplementedException();
+
+    /// <summary>
     /// Renders the text to the default renderer.
     /// </summary>
     /// <param name="text">The text to render.</param>

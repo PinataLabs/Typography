@@ -23,4 +23,16 @@ public static class IGlyphRendererExtensions
         new TextRenderer(renderer).RenderText(text, options);
         return renderer;
     }
+
+    /// <summary>
+    /// Renders the laid-out text, without laying it out again.
+    /// </summary>
+    /// <param name="renderer">The target renderer surface.</param>
+    /// <param name="text">The laid-out text.</param>
+    /// <returns>Returns the original <paramref name="renderer"/></returns>
+    public static IGlyphRenderer Render(this IGlyphRenderer renderer, LaidOutText text)
+    {
+        new TextRenderer(renderer).RenderText(text);
+        return renderer;
+    }
 }

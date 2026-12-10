@@ -70,3 +70,17 @@ PinataLabs.Typography.Hyphens.Manual = 1 -> PinataLabs.Typography.Hyphens
 PinataLabs.Typography.Hyphens.None = 0 -> PinataLabs.Typography.Hyphens
 PinataLabs.Typography.TextOptions.Hyphens.get -> PinataLabs.Typography.Hyphens
 PinataLabs.Typography.TextOptions.Hyphens.set -> void
+PinataLabs.Typography.LaidOutText
+PinataLabs.Typography.LaidOutText.Advance.get -> PinataLabs.Typography.FontRectangle
+PinataLabs.Typography.LaidOutText.Bounds.get -> PinataLabs.Typography.FontRectangle
+PinataLabs.Typography.LaidOutText.CharacterAdvances.get -> System.ReadOnlySpan<PinataLabs.Typography.GlyphBounds>
+PinataLabs.Typography.LaidOutText.CharacterBounds.get -> System.ReadOnlySpan<PinataLabs.Typography.GlyphBounds>
+PinataLabs.Typography.LaidOutText.CharacterSizes.get -> System.ReadOnlySpan<PinataLabs.Typography.GlyphBounds>
+PinataLabs.Typography.LaidOutText.Lines.get -> System.ReadOnlySpan<PinataLabs.Typography.LineMetrics>
+PinataLabs.Typography.LaidOutText.Size.get -> PinataLabs.Typography.FontRectangle
+PinataLabs.Typography.LaidOutText.TextLength.get -> int
+PinataLabs.Typography.TextRenderer.RenderText(PinataLabs.Typography.LaidOutText! text) -> void
+static PinataLabs.Typography.IGlyphRendererExtensions.Render(this PinataLabs.Typography.IGlyphRenderer! renderer, PinataLabs.Typography.LaidOutText! text) -> PinataLabs.Typography.IGlyphRenderer!
+static PinataLabs.Typography.TextMeasurer.Layout(System.ReadOnlySpan<char> text, PinataLabs.Typography.TextOptions! options) -> PinataLabs.Typography.LaidOutText!
+static PinataLabs.Typography.TextMeasurer.Layout(string! text, PinataLabs.Typography.TextOptions! options) -> PinataLabs.Typography.LaidOutText!
+static PinataLabs.Typography.TextRenderer.RenderTextTo(PinataLabs.Typography.IGlyphRenderer! renderer, PinataLabs.Typography.LaidOutText! text) -> void

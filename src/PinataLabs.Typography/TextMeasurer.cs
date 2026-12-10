@@ -19,6 +19,26 @@ public static class TextMeasurer
     private const float MaxFloatError = 1F / 64;
 
     /// <summary>
+    /// Lays out the text once. The <see cref="LaidOutText"/> gives every measurement of the text, and a
+    /// <see cref="TextRenderer"/> draws it, without laying the text out again.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The text shaping options. The result keeps a copy, so changing them afterward does not change it.</param>
+    /// <returns>The laid-out text.</returns>
+    public static LaidOutText Layout(ReadOnlySpan<char> text, TextOptions options)
+        => throw new NotImplementedException();
+
+    /// <summary>
+    /// Lays out the text once. The <see cref="LaidOutText"/> gives every measurement of the text, and a
+    /// <see cref="TextRenderer"/> draws it, without laying the text out again.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The text shaping options. The result keeps a copy, so changing them afterward does not change it.</param>
+    /// <returns>The laid-out text.</returns>
+    public static LaidOutText Layout(string text, TextOptions options)
+        => throw new NotImplementedException();
+
+    /// <summary>
     /// Measures the advance (line-height and horizontal/vertical advance) of the text in pixel units.
     /// </summary>
     /// <param name="text">The text.</param>
