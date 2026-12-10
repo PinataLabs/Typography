@@ -43,6 +43,14 @@ Unicode conformance suites to that version.
   font with their index, name, `ColorPaletteTypes` flags and colors, and the name of each palette entry, from the
   CPAL version 1 name IDs. Names resolve as the name table does for any culture. A font with no CPAL table gives
   empty lists. The palette count, flags and name IDs match HarfBuzz `hb_ot_color_palette_*`.
+- **`FontMetrics.GetFeatures` and `OpenTypeFeature`.** `GetFeatures()` and `GetFeatures(CultureInfo?)` list the features
+  of the GSUB and GPOS tables of a font, one entry for each tag, sorted by tag. `GetFeatures(ScriptClass script,
+  Tag? language = null, CultureInfo? culture = null)` lists those of the language system that the shapers choose for
+  a script and a language, as `hb_ot_layout_language_get_feature_tags` does. Each `OpenTypeFeature` has `Tag`, `InGsub`
+  and `InGpos`, and for the `ssXX` and `cvXX` features the names of their FeatureParams: `UiName`, and for `cvXX`
+  `Tooltip`, `SampleText` and `ParameterLabels`. Names come from the `name` table in the culture, else US English. A
+  FeatureParams table that is not within the font table gives no names. The loader reads FeatureParams, which it
+  dropped before (#256).
 
 ### Changed
 
