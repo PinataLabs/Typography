@@ -175,6 +175,50 @@ public sealed class LaidOutText
     }
 
     /// <summary>
+    /// Gets the rectangles that highlight a range of the text, as DirectWrite's <c>HitTestTextRange</c> gives them. A
+    /// rectangle spans its line box across the line, from the top of the ascender to the bottom of the descender of
+    /// <see cref="LineMetrics"/>, and it covers the selected graphemes along the line. In a vertical line it spans the
+    /// column, and covers the graphemes along y.
+    /// <para>
+    /// The selection splits into rectangles at line breaks, so each line gives its own. It splits again wherever the selected
+    /// text is not visually contiguous on its line, which happens in mixed-direction text: a range that runs from "abc"
+    /// into a Hebrew word covers the end of "abc" and the right end of the Hebrew word, and not the letters between them,
+    /// so it gives two rectangles on the line. Graphemes that sit side by side on the screen share a rectangle, whatever
+    /// their directions. A grapheme inside a ligature uses the places of <see cref="GetCaretPosition(int, bool)"/>, so a
+    /// range that covers half of an "ffi" ligature covers half of its glyph.
+    /// </para>
+    /// <para>
+    /// Each end of the range moves out to the boundary of its grapheme, so a grapheme that the range touches is selected
+    /// whole, as in DirectWrite. A line break has no width and adds no rectangle, so a selection that takes in a line break
+    /// does not mark the end of its line. White space that a line keeps at a soft break has its advance and is highlighted.
+    /// A hyphen that a break adds, as <see cref="Hyphens.Auto"/> does, ends its line and is highlighted whenever the
+    /// grapheme before it is, as the hyphen of a soft hyphen in the text is. It is no part of that grapheme for any other
+    /// purpose, so selecting only the text after the grapheme does not highlight it.
+    /// </para>
+    /// </summary>
+    /// <param name="stringIndex">The UTF-16 index in the text of the first character of the range.</param>
+    /// <param name="length">The number of UTF-16 code units of the range.</param>
+    /// <returns>
+    /// The rectangles, in the order of the first character that each covers, in pixels at <see cref="TextOptions.Dpi"/>. A
+    /// <paramref name="length"/> of 0 gives no rectangle.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="stringIndex"/> is below 0 or above <see cref="TextLength"/>, <paramref name="length"/> is below 0,
+    /// or the range runs past the end of the text.
+    /// </exception>
+    public FontRectangle[] GetSelectionRectangles(int stringIndex, int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(stringIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stringIndex, this.textLength);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, this.textLength - stringIndex);
+
+        return length == 0
+            ? []
+            : SelectionRectangles.Create(this.GetGraphemeEdges(), this.GetLines(), this.GetGraphemeStarts(), stringIndex, length, this.options.LayoutMode.IsHorizontal());
+    }
+
+    /// <summary>
     /// Gets the place of the caret at the edge of a character, as DirectWrite's <c>HitTestTextPosition</c> gives it. A caret
     /// stops at the boundaries of grapheme clusters, so an index inside a grapheme moves back to the start of that grapheme.
     /// Inside a ligature, a caret stops between its graphemes where the font's GDEF ligature carets put it, and at an even
