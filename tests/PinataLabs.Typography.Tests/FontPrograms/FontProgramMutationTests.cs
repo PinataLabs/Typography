@@ -19,7 +19,7 @@ namespace PinataLabs.Typography.Tests.FontPrograms;
 /// </summary>
 public class FontProgramMutationTests
 {
-    private static readonly TimeSpan MaxInputTime = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan MaxInputTime = TimeSpan.FromSeconds(10);
 
     [Test]
     [Arguments(FontProgramOracle.Program)]

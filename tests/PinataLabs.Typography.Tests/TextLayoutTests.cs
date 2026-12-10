@@ -1446,8 +1446,8 @@ public class TextLayoutTests
 
     private static GlyphBounds[] GetCharacterAdvances(IReadOnlyList<GlyphLayout> glyphLayouts, float dpi)
     {
-        TextMeasurer.TryGetCharacterAdvances(glyphLayouts, dpi, out ReadOnlySpan<GlyphBounds> characterBounds);
-        return characterBounds.ToArray();
+        TextMeasurer.TryGetCharacterAdvances(glyphLayouts, dpi, out GlyphBounds[] characterBounds);
+        return characterBounds;
     }
 
     private static IReadOnlyList<GlyphLayout> CollectFirstLine(IReadOnlyList<GlyphLayout> glyphs)
@@ -1984,7 +1984,10 @@ public class TextLayoutTests
         TextOptions options = new(font) { LayoutMode = layoutMode, TextAlignment = TextAlignment.Center, WrappingLength = 100 };
 
         await Assert.That(TextLayout.GenerateLayout(text.AsSpan(), options).Count).IsEqualTo(0);
-        await Assert.That(TextMeasurer.CountLines(text, options)).IsEqualTo(TextMeasurer.CountLines(string.Empty, options));
+
+        // The lines cover the text, so its one line is empty. It is the line that GetLineMetrics gives.
+        await Assert.That(TextMeasurer.CountLines(text, options)).IsEqualTo(1);
+        await Assert.That(TextMeasurer.CountLines(string.Empty, options)).IsEqualTo(0);
         await Assert.That(TextMeasurer.MeasureSize(text, options)).IsEqualTo(TextMeasurer.MeasureSize(string.Empty, options));
     }
 
