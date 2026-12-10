@@ -91,5 +91,3 @@ in-house/sinhala.tests:1	Sinhala ra, virama, ZWJ, ya: the library forms other gl
 in-house/myanmar-misc.tests:2	Myanmar: e vowel sign and U+1084 come out in the other order.
 in-house/myanmar-syllable.tests:2	Myanmar ka, U+1032, visarga, U+1069: the library inserts a dotted circle, HarfBuzz does not.
 in-house/use.tests:15	Brahmi (USE): two ligatures come out in the other order.
-in-house/emoji-clusters.tests	cmap format 13 (many to one, as in last resort fonts) is not read.
-text-rendering-tests/CMAP-4.tests	cmap format 13 (many to one, as in last resort fonts) is not read.

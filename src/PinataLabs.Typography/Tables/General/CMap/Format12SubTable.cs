@@ -9,13 +9,20 @@ using PinataLabs.Typography.WellKnownIds;
 
 namespace PinataLabs.Typography.Tables.General.CMap;
 
+/// <summary>
+/// A subtable of format 12, which maps each range of code points to a range of glyphs, or of format 13, which has the
+/// same layout and maps each range of code points to one glyph, as a last resort font does.
+/// </summary>
 internal sealed class Format12SubTable : CMapSubTable
 {
-    public Format12SubTable(uint language, PlatformIDs platform, ushort encoding, SequentialMapGroup[] groups)
-        : base(platform, encoding, 4)
+    private readonly bool manyToOne;
+
+    public Format12SubTable(uint language, PlatformIDs platform, ushort encoding, SequentialMapGroup[] groups, bool manyToOne = false)
+        : base(platform, encoding, (ushort)(manyToOne ? 13 : 12))
     {
         this.Language = language;
         this.SequentialMapGroups = groups;
+        this.manyToOne = manyToOne;
     }
 
     public SequentialMapGroup[] SequentialMapGroups { get; }
@@ -32,7 +39,7 @@ internal sealed class Format12SubTable : CMapSubTable
 
             if (charAsInt >= seg.StartCodePoint && charAsInt <= seg.EndCodePoint)
             {
-                glyphId = (ushort)(charAsInt - seg.StartCodePoint + seg.StartGlyphId);
+                glyphId = (ushort)(this.manyToOne ? seg.StartGlyphId : charAsInt - seg.StartCodePoint + seg.StartGlyphId);
                 return true;
             }
         }
@@ -49,7 +56,7 @@ internal sealed class Format12SubTable : CMapSubTable
             return Enumerable.Range(start, end - start + 1);
         });
 
-    public static IEnumerable<Format12SubTable> Load(IEnumerable<EncodingRecord> encodings, BigEndianBinaryReader reader)
+    public static IEnumerable<Format12SubTable> Load(IEnumerable<EncodingRecord> encodings, BigEndianBinaryReader reader, bool manyToOne)
     {
         // 'cmap' Subtable Format 4:
         // Type               | Name              | Description
@@ -75,7 +82,7 @@ internal sealed class Format12SubTable : CMapSubTable
 
         foreach (EncodingRecord encoding in encodings)
         {
-            yield return new Format12SubTable(language, encoding.PlatformID, encoding.EncodingID, groups);
+            yield return new Format12SubTable(language, encoding.PlatformID, encoding.EncodingID, groups, manyToOne);
         }
     }
 

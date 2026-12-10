@@ -31,6 +31,11 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+### Added
+
+- The `cmap` table of format 13, which maps each range of code points to one glyph, as last resort fonts such as Adobe
+  Blank and Last Resort do. Such a font gave `.notdef` for every character (#252).
+
 ### Fixed
 
 - A context or chained context lookup with a NULL rule set offset, or with a coverage index or class past its rule
