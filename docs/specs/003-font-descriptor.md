@@ -35,7 +35,8 @@ because the `/XHeight` entry of a descriptor is optional.
 The top of a glyph is the `yMax` that the library gives the glyph: the box of its `glyf` header, or the bounds of its
 CFF outline. The library finds the glyph with its `cmap` reader, which reads the formats 0, 4, 12, 13 and 14 and, as
 HarfBuzz does, only the first subtable of (3,0), (3,10), (0,6), (0,4), (3,1), (0,3), (0,2), (0,1), (0,0) and (1,0) that
-the font has. A (3,0) symbol subtable that lacks U+0048 or U+0078 gives the glyph of U+F048 or U+F078. A variation
+the font has in a format it reads. HarfBuzz also reads the formats 2, 6, 8 and 10, so for a font whose preferred
+subtable has one of those formats the library reads a lower-ranked subtable (#279 covers formats 6 and 10). A (3,0) symbol subtable that lacks U+0048 or U+0078 gives the glyph of U+F048 or U+F078. A variation
 instance adds the `MVAR` deltas of `cpht` and `xhgt` to the `OS/2` values. The source is decided from the stored value, before `MVAR`:
 a stored 0 stays a font with no value, and `MVAR` gives it none.
 

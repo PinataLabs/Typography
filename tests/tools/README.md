@@ -1221,7 +1221,7 @@ subtable lacks gives `.notdef`, even when another subtable maps it. For a (3,0) 
 to U+00FF that the subtable lacks is looked up again at U+F000 plus the code point. Most fonts have two subtables that
 map the same characters to different glyphs, such as a format 13 last resort subtable at (3,10) and a format 4
 subtable at (3,1). Others have a preferred subtable that lacks a character, or a symbol subtable alone or beside a
-(1,0) subtable. `CMapSubTableOrderTests` checks that the library gives the glyphs that HarfBuzz gives.
+(1,0) subtable, or a (1,0) subtable alone, where the code point is converted to Mac Roman. The library does not read the formats 2, 6, 8 and 10, so it can read a lower-ranked subtable where HarfBuzz reads the preferred one (#279). `CMapSubTableOrderTests` checks that the library gives the glyphs that HarfBuzz gives.
 
 To write the reference again, install fontTools and uharfbuzz and run this from the repository root:
 

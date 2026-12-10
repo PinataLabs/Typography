@@ -47,6 +47,34 @@ public class FontCodePointsTests
         await Assert.That(glyphIds.Count).IsEqualTo(7);
     }
 
+    // The format 4 subtable ends with a 0xFFFF segment that maps no glyph, and the symbol remap makes U+0041 and U+0042 map one.
+    [Test]
+    public async Task FormatFourSubtableListsOnlyCodePointsWithAGlyph()
+    {
+        FontFamily family = new FontCollection().Add(TestFonts.GetPath("CMapSubTableOrderSymbolOnly.ttf"));
+        Font font = family.CreateFont(12);
+
+        int[] codePoints = [.. font.FontMetrics.GetAvailableCodePoints().Select(x => x.Value)];
+
+        await Assert.That(codePoints).IsEquivalentTo(new[] { 0x41, 0x42, 0xF041, 0xF042, 0xF141 });
+        foreach (int codePoint in codePoints)
+        {
+            await Assert.That(font.TryGetGlyphs(new CodePoint(codePoint), out _)).IsTrue();
+        }
+    }
+
+    // A format 0 subtable has 256 entries, and a Macintosh subtable is indexed by Mac Roman, not Unicode.
+    [Test]
+    public async Task MacRomanSubtableListsUnicodeCodePointsWithAGlyph()
+    {
+        FontFamily family = new FontCollection().Add(TestFonts.GetPath("CMapSubTableOrderMacRomanOnly.ttf"));
+        Font font = family.CreateFont(12);
+
+        int[] codePoints = [.. font.FontMetrics.GetAvailableCodePoints().Select(x => x.Value)];
+
+        await Assert.That(codePoints).IsEquivalentTo(new[] { 0x41, 0xE9, 0x20AC });
+    }
+
     [Test]
     public async Task WoffTest()
     {

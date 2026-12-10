@@ -30,6 +30,8 @@ Each font name has the prefix CMapSubTableOrder. The subtables of each font:
   and B. B is .notdef.
 * SymbolOverMac: (3,0) of format 4 that maps U+F041 to A, U+F042 to B and U+0042 to the last resort glyph, and (1,0) of
   format 0 that maps A to B, B to A and C to the last resort glyph. A is found at U+F041, B directly, and C is .notdef.
+* MacRomanOnly: (1,0) of format 0 that maps the Mac Roman bytes 0x41 to A, 0x8E to B and 0xDB to the last resort glyph.
+  A Mac Roman subtable is indexed by Mac Roman, so é (U+00E9) is looked up at 0x8E and € (U+20AC) at 0xDB.
 * SymbolOnly: (3,0) of format 4 that maps U+F041 to A, U+F042 to B and U+F141 to the last resort glyph. U+0141 is
   above U+00FF, so it is not looked up again and is .notdef.
 
@@ -68,6 +70,7 @@ FONT_SPECS = [
     ("CMapSubTableOrderSymbolOverMac.ttf",
      [(3, 0, 4, {0xF041: A, 0xF042: B, 0x42: LAST}), (1, 0, 0, {0x41: B, 0x42: A, 0x43: LAST})],
      ["A", "B", "C", "ABC", ""]),
+    ("CMapSubTableOrderMacRomanOnly.ttf", [(1, 0, 0, {0x41: A, 0x8E: B, 0xDB: LAST})], ["A", "é", "€", "A é€"]),
     ("CMapSubTableOrderSymbolOnly.ttf", [(3, 0, 4, {0xF041: A, 0xF042: B, 0xF141: LAST})], ["AB", "", "Ł"]),
 ]
 
