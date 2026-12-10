@@ -135,6 +135,17 @@ Unicode conformance suites to that version.
   after the break, where an editor types, at the start edge of its paragraph and with a `LineIndex` equal to the length
   of `Lines`. A character that the font deletes has no width and sits at the edge of the grapheme before it, and the
   hyphen that a break adds is no part of the letter before it (#299, part C of #262; ADR 0003).
+- **`LaidOutText.HitTest` and `TextHit`.** `HitTest(point)` finds the grapheme nearest to a point, as DirectWrite's
+  `HitTestPoint` does, and gives its UTF-16 `StringIndex`, `IsTrailing` for the half of the grapheme that the point is on,
+  `IsInside` and the `LineIndex`. `StringIndex` and `IsTrailing` go straight into `GetCaretPosition`, and the caret is
+  within half a grapheme of a point inside the text. The line is the one whose box holds the point across the line, or the
+  nearest one, so a point above the first line or below the last picks that line. Along the line the point picks the
+  grapheme whose box holds it, or the first or last grapheme in visual order, and a component of a ligature is hit on its
+  own, with the caret positions of `GetCaretPosition` as its edges. `IsInside` is false when the point had to move to a
+  line or a grapheme. A point past the end of a line that ends in a hard line break hits the break, before it. A point
+  below the last line of text that ends in a hard line break is on the empty line after it, as `GetCaretPosition` places
+  the caret there, and hits `TextLength` with a `LineIndex` equal to the length of `Lines`. It works along columns in the
+  vertical layout modes (#300, part D of #262; ADR 0003).
 
 ### Changed
 
