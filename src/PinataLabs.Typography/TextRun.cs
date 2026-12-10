@@ -3,7 +3,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography;
@@ -37,6 +39,23 @@ public class TextRun
     /// Gets or sets the text decorations applied to this run.
     /// </summary>
     public TextDecorations TextDecorations { get; set; }
+
+    /// <summary>
+    /// Gets or sets the OpenType features that the shaping turns on or off for this run. They merge with
+    /// <see cref="TextOptions.Features"/> by tag, and an entry here wins. <see langword="null"/>, the default, takes the
+    /// features of the options alone.
+    /// </summary>
+    /// <remarks>
+    /// The text is shaped in a run of its own wherever the features or the language change, as a caller of HarfBuzz
+    /// shapes a buffer for each, so a ligature does not form across that boundary.
+    /// </remarks>
+    public IReadOnlyList<ShapingFeature>? Features { get; set; }
+
+    /// <summary>
+    /// Gets or sets the tag of the OpenType language system of this run, such as <c>Tag.Parse("TRK ")</c>.
+    /// <see langword="null"/>, the default, takes <see cref="TextOptions.Language"/>.
+    /// </summary>
+    public Tag? Language { get; set; }
 
     /// <summary>
     /// Returns the slice of the given text representing this <see cref="TextRun"/>.

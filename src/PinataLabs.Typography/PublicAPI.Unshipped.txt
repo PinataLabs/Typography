@@ -1,1 +1,9 @@
 #nullable enable
+PinataLabs.Typography.TextOptions.Features.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.ShapingFeature>!
+PinataLabs.Typography.TextOptions.Features.set -> void
+PinataLabs.Typography.TextOptions.Language.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag?
+PinataLabs.Typography.TextOptions.Language.set -> void
+PinataLabs.Typography.TextRun.Features.get -> System.Collections.Generic.IReadOnlyList<PinataLabs.Typography.ShapingFeature>?
+PinataLabs.Typography.TextRun.Features.set -> void
+PinataLabs.Typography.TextRun.Language.get -> PinataLabs.Typography.Tables.AdvancedTypographic.Tag?
+PinataLabs.Typography.TextRun.Language.set -> void

@@ -18,6 +18,7 @@ public class TextOptions
     private float dpi = 72F;
     private float lineSpacing = 1F;
     private Font? font;
+    private IReadOnlyList<ShapingFeature> features = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TextOptions"/> class.
@@ -52,6 +53,7 @@ public class TextOptions
         this.FeatureTags = new List<Tag>(options.FeatureTags);
         this.TextRuns = new List<TextRun>(options.TextRuns);
         this.Script = options.Script;
+        this.Features = new List<ShapingFeature>(options.Features);
         this.Language = options.Language;
         this.DisabledFeatureTags = options.DisabledFeatureTags;
     }
@@ -205,6 +207,40 @@ public class TextOptions
     public IReadOnlyList<Tag> FeatureTags { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the OpenType features that the shaping turns on or off, such as <c>-liga</c> or <c>+tnum</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The features of a grapheme are <see cref="FeatureTags"/>, each turned on, then these, then the
+    /// <see cref="TextRun.Features"/> of the run that covers it. When a tag is listed more than once, the last entry
+    /// counts. A shaper still turns on the features that its script needs unless one of these turns them off.
+    /// </para>
+    /// <para>
+    /// <see cref="KerningMode"/> applies first, and a <c>kern</c> entry overrides it: <c>-kern</c> turns kerning off,
+    /// also the <c>kern</c> table, and <c>+kern</c> turns it on when <see cref="KerningMode"/> is
+    /// <see cref="KerningMode.None"/>. CSS takes the same order for <c>font-feature-settings</c> and <c>font-kerning</c>.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public IReadOnlyList<ShapingFeature> Features
+    {
+        get => this.features;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value, nameof(this.Features));
+            this.features = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the tag of the OpenType language system of the text, such as <c>Tag.Parse("TRK ")</c>. The lookups of
+    /// the language system of the font for the script apply, and the default language system when the font has none for
+    /// this tag. <see langword="null"/>, the default, is the default language system. <see cref="TextRun.Language"/>
+    /// overrides it for a run.
+    /// </summary>
+    public Tag? Language { get; set; }
+
+    /// <summary>
     /// Gets or sets an optional collection of text runs to apply to the body of text.
     /// </summary>
     /// <remarks>
@@ -228,12 +264,6 @@ public class TextOptions
     /// their own join the script next to them.
     /// </summary>
     internal ScriptClass? Script { get; set; }
-
-    /// <summary>
-    /// Gets or sets the tag of the OpenType language system of the text. The lookups of the language system of the font
-    /// for the script apply, and the default language system when the font has none for this tag.
-    /// </summary>
-    internal Tag? Language { get; set; }
 
     /// <summary>
     /// Gets or sets the tags of the features that no shaper applies, whatever the script, even when the font lists them.
