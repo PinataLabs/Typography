@@ -587,18 +587,19 @@ public class ColrPaintTraversalTests
     public async Task AClipBoxThatTheDeltasInvertPaintsNothing()
     {
         // The maximum x of the box (0, 0, 1000, 1000) has a delta of -1100, so at the peak the box runs from 0 to -100. HarfBuzz
-        // clips with it as an empty clip, and no box of the library is inverted.
+        // clips with it as an empty clip, and the painter gets the box of zeros, as no box that the library paints is inverted.
         ColrTableBytes bytes = new();
         bytes.AddBaseGlyph(1, bytes.AddSolid(1));
         bytes.AddVariableClip(1, 1, (0, 0, 1000, 1000), 0);
         bytes.SetVariations(VariationBytes.Store(1, [[0, 16384, 16384]], new VariationBytes.ItemData([0], 1, [[0], [0], [-1100], [0]])));
         ColrTable table = ColrTable.Parse(bytes.ToArray())!;
 
-        bool found = table.TryGetClipBox(1, out ColrClipBox box, table.CreateVariation([16384]));
+        RecordingColrPainter painter = new();
 
-        await Assert.That(found).IsTrue();
-        await Assert.That(box.XMin).IsEqualTo(box.XMax);
-        await Assert.That(box.YMin).IsEqualTo(box.YMax);
+        ColrPaintTraversal.Paint(table, 1, GlyphCount, painter, table.CreateVariation([16384]));
+
+        await Assert.That(painter.Kinds).IsEqualTo("clipBox solid popClip");
+        await Assert.That(painter.Events[0].Skip(1).Take(4).Select(Convert.ToDouble).ToArray()).IsEquivalentTo([0.0, 0.0, 0.0, 0.0]);
     }
 
     [Test]

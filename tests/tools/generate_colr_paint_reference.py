@@ -32,6 +32,8 @@ gradient. The recording below, which stands where the library stands, does what 
   offset becomes 0 and the last 1, and the points, the circles or the angles move to match. A color line of one stop is a
   solid fill, and a color line of no stop paints nothing.
 * An angle of a sweep gradient is in degrees, as HarfBuzz gives it in radians.
+* A clip box whose minimum is past its maximum clips everything out, and the library has no inverted box, so it is the box of
+  zeros. The extents of the glyph keep the inverted box, as HarfBuzz gives it.
 
 An event is a list that starts with its kind: clipGlyph, clipBox, popClip, solid, linear, radial, sweep, pushGroup and
 popGroup. A color is [is_foreground, red, green, blue, alpha] in 8 bits, with the alpha of the palette entry and of the paint
@@ -313,6 +315,13 @@ def build_var_cases():
     return cases, clips
 
 
+def build_late_cases():
+    """Gives the glyphs that follow the glyphs with deltas, so that the glyph IDs of the others stay, and their clip boxes.
+    They have no deltas."""
+    # A clip box of format 1 whose minimum x is past its maximum x.
+    return {"inverted_clip": solid(0)}, {"inverted_clip": (900, -100, 100, 1100)}
+
+
 # A glyph with a clip box of its own, in format 1 and in format 2.
 CLIP_BOXES = {"clip_one": (0, 0, 800, 900), "clip_two": (10, 20, 700, 800, NO_DELTAS)}
 BOTH_VERSIONS_V0 = [("box", 0), ("bar", 1)]
@@ -371,8 +380,9 @@ def vary_outline(builder):
 def main():
     cases = build_cases()
     var_cases, var_clips = build_var_cases()
-    all_cases = {**cases, **var_cases}
-    names = [".notdef", "box", "tri", "bar"] + list(cases) + ["hairline", "vbox"] + list(var_cases)
+    late_cases, late_clips = build_late_cases()
+    all_cases = {**cases, **var_cases, **late_cases}
+    names = [".notdef", "box", "tri", "bar"] + list(cases) + ["hairline", "vbox"] + list(var_cases) + list(late_cases)
     builder = FontBuilder(1000, isTTF=True)
     builder.setupGlyphOrder(names)
     # A glyph is at the code point 0xE000 + its ID - 4, which the tests use, so the glyphs after `hairline` and `vbox`, which have no code point, skip two.
@@ -389,7 +399,8 @@ def main():
     font = builder.font
     glyph_map = font.getReverseGlyphMap()
 
-    clip_boxes = {name: CLIP_BOXES.get(name, var_clips.get(name, CLIP_BOX)) for name in all_cases if name not in NO_CLIP_BOX and not name.startswith("noclip_")}
+    own_clips = {**CLIP_BOXES, **var_clips, **late_clips}
+    clip_boxes = {name: own_clips.get(name, CLIP_BOX) for name in all_cases if name not in NO_CLIP_BOX and not name.startswith("noclip_")}
     # A base glyph record for a glyph ID that the font has no glyph for, which the bounds of a glyph must not give a box.
     # The reverse glyph map is the one that the table is compiled with, so the ghost goes in it.
     glyph_map["ghost"] = GHOST_GLYPH
@@ -495,6 +506,8 @@ def record(font, gid):
         events.append(["clipGlyph", glyph, list(stack[-1])])
 
     def push_clip_rectangle(x_min, y_min, x_max, y_max, data):
+        if x_min > x_max or y_min > y_max:
+            x_min = y_min = x_max = y_max = 0.0
         events.append(["clipBox", x_min, y_min, x_max, y_max, list(stack[-1])])
 
     def pop_clip(data):
