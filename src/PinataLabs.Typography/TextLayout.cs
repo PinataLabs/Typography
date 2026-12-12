@@ -1615,6 +1615,8 @@ internal static class TextLayout
                     this.data[i] = glyph;
                 }
             }
+
+            this.ScaledLineAdvance = this.data.Sum(x => x.ScaledAdvance);
         }
 
         /// <summary>
