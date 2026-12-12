@@ -26,18 +26,14 @@ public class ColrPaintReferenceTests
 
     private static readonly JsonDocument Reference = JsonDocument.Parse(File.ReadAllText(TestFonts.GetPath("ColrPaint.harfbuzz.json")));
 
-    // HarfBuzz paints nothing for a bare fill outside any clip, and the traversal emits it. That is issue #310, and the
-    // bounds of the glyph are tested in ColrPaintBoundsTests.
     public static IEnumerable<Func<string>> Glyphs()
         => Reference.RootElement.GetProperty("glyphs").EnumerateObject()
-            .Where(glyph => glyph.Value.GetProperty("name").GetString() != "noclip_bare_solid")
             .Select<JsonProperty, Func<string>>(glyph => () => glyph.Name);
 
     // Each glyph at each instance of the reference, which the generator paints with HarfBuzz at two sets of axis values. The
     // glyphs that have deltas paint other calls there, and the others paint the calls of the default instance.
     public static IEnumerable<Func<(int Instance, string Glyph)>> InstanceGlyphs()
         => Reference.RootElement.GetProperty("instances").EnumerateArray().SelectMany((instance, index) => instance.GetProperty("glyphs").EnumerateObject()
-            .Where(glyph => glyph.Value.GetProperty("name").GetString() != "noclip_bare_solid")
             .Select<JsonProperty, Func<(int Instance, string Glyph)>>(glyph => () => (index, glyph.Name)));
 
     [Test]

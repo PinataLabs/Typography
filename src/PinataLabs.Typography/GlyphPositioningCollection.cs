@@ -178,9 +178,26 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
+    /// Gets the index of the first glyph at each offset, for <see cref="TryGetGlyphMetricsAtOffset"/>. The index is valid
+    /// until the glyphs change.
+    /// </summary>
+    /// <returns>The index of the first glyph at each offset that has glyphs.</returns>
+    public Dictionary<int, int> GetFirstGlyphIndices()
+    {
+        Dictionary<int, int> indices = [];
+        for (int i = 0; i < this.glyphs.Count; i++)
+        {
+            indices.TryAdd(this.glyphs[i].Offset, i);
+        }
+
+        return indices;
+    }
+
+    /// <summary>
     /// Gets the glyph metrics at the given codepoint offset.
     /// </summary>
     /// <param name="offset">The zero-based index within the input codepoint collection.</param>
+    /// <param name="firstGlyphIndices">The index of the first glyph at each offset, from <see cref="GetFirstGlyphIndices"/>.</param>
     /// <param name="pointSize">The font size in PT units of the font containing this glyph.</param>
     /// <param name="isDecomposed">Whether the glyph is the result of a decomposition substitution.</param>
     /// <param name="isInUprightRun">Whether the glyph was shaped in a run of upright glyphs.</param>
@@ -192,7 +209,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// This parameter is passed uninitialized.
     /// </param>
     /// <returns>The metrics.</returns>
-    public bool TryGetGlyphMetricsAtOffset(int offset, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<int> clusters, out bool joinsNext, [NotNullWhen(true)] out IReadOnlyList<GlyphMetrics>? metrics)
+    public bool TryGetGlyphMetricsAtOffset(int offset, Dictionary<int, int> firstGlyphIndices, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<int> clusters, out bool joinsNext, [NotNullWhen(true)] out IReadOnlyList<GlyphMetrics>? metrics)
     {
         List<GlyphMetrics> match = [];
         List<int> matchClusters = [];
@@ -200,9 +217,9 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         isDecomposed = false;
         isInUprightRun = false;
         joinsNext = false;
-        for (int i = 0; i < this.glyphs.Count; i++)
+        if (firstGlyphIndices.TryGetValue(offset, out int first))
         {
-            if (this.glyphs[i].Offset == offset)
+            for (int i = first; i < this.glyphs.Count && this.glyphs[i].Offset == offset; i++)
             {
                 GlyphPositioningData glyph = this.glyphs[i];
 
@@ -218,11 +235,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 pointSize = glyph.PointSize;
                 match.AddRange(glyph.Metrics);
                 matchClusters.AddRange(Enumerable.Repeat(glyph.Data.Cluster, glyph.Metrics.Length));
-            }
-            else if (match.Count > 0)
-            {
-                // Offsets, though non-sequential, are sorted, so we can stop searching.
-                break;
             }
         }
 
@@ -951,7 +963,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public void HideDefaultIgnorables()
     {
         LayoutMode layoutMode = this.TextOptions.LayoutMode;
-        for (int i = this.glyphs.Count - 1; i >= 0; i--)
+        for (int i = 0; i < this.glyphs.Count; i++)
         {
             GlyphPositioningData glyph = this.glyphs[i];
             GlyphShapingData data = glyph.Data;
@@ -963,7 +975,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             FontMetrics fontMetrics = glyph.Metrics[0].FontMetrics;
             if (!fontMetrics.TryGetGlyphId(new CodePoint(SpaceFallback.Space), out ushort space))
             {
-                this.glyphs.RemoveAt(i);
+                this.RemoveMergingClusters(i--);
                 continue;
             }
 
@@ -976,6 +988,37 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             data.Bounds = new(0, 0, 0, 0);
             glyph.Metrics = [metrics];
         }
+    }
+
+    // As HarfBuzz deletes a glyph, its cluster merges into the glyphs before it, or into the next glyph when no glyph is
+    // before it, unless the next glyph shares its cluster.
+    private void RemoveMergingClusters(int index)
+    {
+        int cluster = this.glyphs[index].Data.Cluster;
+        int next = index + 1;
+        bool survives = next < this.glyphs.Count && this.glyphs[next].Data.Cluster == cluster;
+        if (!survives)
+        {
+            if (index > 0)
+            {
+                int previous = this.glyphs[index - 1].Data.Cluster;
+                for (int k = index - 1; k >= 0 && cluster < previous && this.glyphs[k].Data.Cluster == previous; k--)
+                {
+                    this.glyphs[k].Data.Cluster = cluster;
+                }
+            }
+            else if (next < this.glyphs.Count)
+            {
+                int merged = Math.Min(cluster, this.glyphs[next].Data.Cluster);
+                int followed = this.glyphs[next].Data.Cluster;
+                for (int k = next; k < this.glyphs.Count && this.glyphs[k].Data.Cluster == followed; k++)
+                {
+                    this.glyphs[k].Data.Cluster = merged;
+                }
+            }
+        }
+
+        this.glyphs.RemoveAt(index);
     }
 
     /// <summary>

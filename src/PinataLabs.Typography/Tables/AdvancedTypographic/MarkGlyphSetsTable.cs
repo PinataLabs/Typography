@@ -13,11 +13,19 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 /// </summary>
 internal sealed class MarkGlyphSetsTable
 {
-    private readonly CoverageTable[] coverageTables;
+    // A set whose coverage offset is null, or whose coverage does not fit within GDEF, is null and holds no glyph, as in HarfBuzz.
+    private readonly CoverageTable?[] coverageTables;
 
-    private MarkGlyphSetsTable(CoverageTable[] coverageTables) => this.coverageTables = coverageTables;
+    private MarkGlyphSetsTable(CoverageTable?[] coverageTables) => this.coverageTables = coverageTables;
 
-    public static MarkGlyphSetsTable Load(BigEndianBinaryReader reader, long offset)
+    /// <summary>
+    /// Reads the mark glyph sets of a GDEF table that may be damaged. As in HarfBuzz, a table of a format that is not
+    /// known has no sets.
+    /// </summary>
+    /// <param name="reader">The big endian binary reader of the GDEF table.</param>
+    /// <param name="offset">The position of the table from the beginning of the GDEF table.</param>
+    /// <returns>The mark glyph sets, or <see langword="null"/> if the table does not fit within GDEF.</returns>
+    public static MarkGlyphSetsTable? TryLoad(BigEndianBinaryReader reader, long offset)
     {
         // +-----------------+----------------------------------+-------------------------------------------------+
         // | Type            | Name                             | Description                                     |
@@ -29,19 +37,38 @@ internal sealed class MarkGlyphSetsTable
         // | Offset32        | coverageOffsets[markGlyphSetCount] | Array of offsets to mark glyph set coverage   |
         // |                 |                                  | tables, from the start of the MarkGlyphSets table. |
         // +-----------------+----------------------------------+-------------------------------------------------+
+        if (!reader.IsWithinTable(offset, 2))
+        {
+            return null;
+        }
+
         reader.Seek(offset, SeekOrigin.Begin);
-        reader.ReadUInt16();
+        if (reader.ReadUInt16() != 1)
+        {
+            return new MarkGlyphSetsTable([]);
+        }
+
+        if (!reader.IsWithinTable(offset, 4))
+        {
+            return null;
+        }
+
         ushort markGlyphSetCount = reader.ReadUInt16();
+        if (!reader.IsWithinTable(offset + 4, 4L * markGlyphSetCount))
+        {
+            return null;
+        }
+
         uint[] coverageOffsets = new uint[markGlyphSetCount];
         for (int i = 0; i < coverageOffsets.Length; i++)
         {
             coverageOffsets[i] = reader.ReadOffset32();
         }
 
-        CoverageTable[] coverageTables = new CoverageTable[markGlyphSetCount];
+        CoverageTable?[] coverageTables = new CoverageTable?[markGlyphSetCount];
         for (int i = 0; i < coverageTables.Length; i++)
         {
-            coverageTables[i] = CoverageTable.Load(reader, offset + coverageOffsets[i]);
+            coverageTables[i] = coverageOffsets[i] == 0 ? null : CoverageTable.TryLoad(reader, offset + coverageOffsets[i]);
         }
 
         return new MarkGlyphSetsTable(coverageTables);
@@ -55,5 +82,5 @@ internal sealed class MarkGlyphSetsTable
     /// <param name="glyphId">The glyph ID.</param>
     /// <returns><see langword="true"/> if the set has the glyph.</returns>
     public bool Covers(ushort markGlyphSet, ushort glyphId)
-        => markGlyphSet < this.coverageTables.Length && this.coverageTables[markGlyphSet].CoverageIndexOf(glyphId) >= 0;
+        => markGlyphSet < this.coverageTables.Length && this.coverageTables[markGlyphSet]?.CoverageIndexOf(glyphId) >= 0;
 }

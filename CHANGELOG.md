@@ -240,6 +240,10 @@ Unicode conformance suites to that version.
   shorter than `WrappingLength`; the layout does not insert kashida. The layout reads the forms that the shaper chooses,
   not the glyphs that the font draws: in a font with no lookup for a joining form, the letters draw apart but take no
   gap (#258, #263).
+- A font's `rand` feature is on by default, as in HarfBuzz. It picks each alternate with the pseudo-random generator of
+  HarfBuzz, which starts again for each run, so the same text gives the same glyphs. It took the first alternate, and
+  only when the caller turned it on. A caller that turns `rand` on gets the first alternate, and a caller that turns it
+  off keeps the default glyph (#282).
 
 ### Fixed
 
@@ -260,6 +264,37 @@ Unicode conformance suites to that version.
 - A GSUB or GPOS script list that names a script twice keeps the first record of the script. It threw
   `ArgumentException`, so the font did not shape. HarfBuzz shapes such a font too, but binary-searches the list, so it
   picks the first of two records and another one of a longer list. The library does not copy that (#252).
+- Shaping Malayalam ya, virama, ra and the e vowel sign threw `ArgumentOutOfRangeException`. When a pre-base form did not
+  form, the final reorder read the glyph after the end of the syllable. It now stops at the end of the syllable, as in
+  HarfBuzz (#281).
+- Kannada ra, virama and ZWJ is shaped as ra, ZWJ and virama, as in HarfBuzz, for compatibility with legacy Kannada text
+  (#282).
+- The Universal Shaping Engine moves a repha towards the end of its syllable, before the first post-base glyph or halant,
+  as in HarfBuzz. It moved the repha to just after the first base, so Sinhala ra, virama, ZWJ, ya and some Brahmi
+  ligatures came out in the wrong order (#282).
+- Justified lines aligned by their end, or centered, ran past the wrapping length. Justification widened the glyphs but
+  not the line, and alignment used the line's width before justification. That covered right-to-left text with
+  `TextAlignment.Start`, left-to-right text with `End`, and all text with `Center`. The line's width, and the extent in
+  its `LineMetrics`, are now the justified width (#288).
+- Laying out a long line took time that grew with the square of its length, because line breaking searched the glyphs
+  for each code point. A line of 64k characters took several seconds. Each glyph is now found by an index of the glyphs
+  by offset (#286).
+- A font whose GDEF glyph class definition, attachment point list, mark attachment class definition or mark glyph sets
+  have an offset or a count past the end of the table loads, and the damaged subtable is empty. It threw
+  `EndOfStreamException`, or read the bytes of another table, and the font failed to load. A class definition or a
+  coverage of a format that is not known is empty, as in HarfBuzz (#309).
+- A COLR version 1 glyph that has no clip box and fills outside any clip paints nothing, as in HarfBuzz. The fill had no
+  bounds (#310).
+- A COLR version 1 clip box whose minimum is past its maximum clips everything, and the bounds of the glyph are the box as
+  the font gives it, as in HarfBuzz. The bounds were a box of no area at the pen origin (#318).
+- A hit test reported a point far above or below the text as inside the first or last line when the text was at a large
+  origin, such as a y of 2e7, where a float steps by more than 1 (#318).
+- A default ignorable character, such as U+FEFF, that the shaper removes merges its cluster into the glyphs before it,
+  or into the next glyph when it is first, as in HarfBuzz. Its cluster was lost (#282).
+- A cursive attachment applies at the glyph that enters and attaches it to the glyph before it, as in HarfBuzz. A context
+  lookup that applied a cursive lookup to the second glyph of a pair did not attach the pair (#282).
+- Myanmar reverses a sequence of left matras, as in HarfBuzz, so the e vowel sign and U+1084 come out in HarfBuzz's
+  order. A visarga followed by a tone mark is one syllable, and no dotted circle is inserted (#282).
 
 ## [1.0.1] - 2026-12-10
 

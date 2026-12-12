@@ -12,4 +12,8 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 /// Whether the GSUB lookups of the feature match only glyphs of the syllable of the glyph that they apply to. This is the
 /// <c>F_PER_SYLLABLE</c> flag of HarfBuzz.
 /// </param>
-internal readonly record struct PlannedFeature(Tag Tag, ManualJoiners ManualJoiners = ManualJoiners.None, bool PerSyllable = false);
+/// <param name="Random">
+/// Whether an alternate substitution of the feature picks its alternate at random. This is the <c>F_RANDOM</c> flag of
+/// HarfBuzz, with which it plans <c>rand</c> when the caller does not give the feature a value.
+/// </param>
+internal readonly record struct PlannedFeature(Tag Tag, ManualJoiners ManualJoiners = ManualJoiners.None, bool PerSyllable = false, bool Random = false);

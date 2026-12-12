@@ -16,7 +16,6 @@ in-house/context-matching.tests:10	The library throws EndOfStreamException on a 
 in-house/context-matching.tests:11	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
 in-house/context-matching.tests:12	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
 in-house/harfbust.tests	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
-in-house/indic-pref-blocking.tests:2	IndicShaper.FinalReorder throws ArgumentOutOfRangeException for Malayalam ya, virama, ra, e vowel sign.
 in-house/sara-am.tests:1	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/sara-am.tests:2	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/sara-am.tests:3	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
@@ -45,7 +44,6 @@ in-house/sara-am.tests:38	Thai sara am (U+0E33): the decomposed nikhahit moves b
 in-house/sara-am.tests:39	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/cluster.tests:10	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/cluster.tests:14	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/tibetan-contractions-1.tests:1	A U+FEFF at the start of the text is removed, but its cluster is not merged into the next glyph.
 in-house/arabic-fallback-shaping.tests:3	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
 in-house/arabic-fallback-shaping.tests:4	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
 in-house/arabic-fallback-shaping.tests:5	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
@@ -66,7 +64,6 @@ in-house/automatic-fractions.tests:1	No automatic fractions: HarfBuzz applies nu
 in-house/automatic-fractions.tests:2	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
 in-house/automatic-fractions.tests:3	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
 in-house/arabic-stch.tests	No Arabic stch: HarfBuzz stretches the glyphs of U+06DC and repeats the .repeat glyph.
-in-house/rand.tests:3	No rand: HarfBuzz picks an alternate with its fixed pseudo-random seed; the library picks the first.
 in-house/variations.tests:7	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
 in-house/variations.tests:8	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
 in-house/variations.tests:9	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
@@ -84,10 +81,4 @@ in-house/mark-attachment.tests:8	An Arabic mark on a ligature component gets no 
 in-house/khmer-misc.tests:46	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
 in-house/khmer-misc.tests:47	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
 in-house/khmer-misc.tests:48	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
-in-house/cursive-positioning.tests:5	Cursive attachment of Miao (U+16F0A, U+16F57) is not applied: no y offset, and the first advance stays 548.
 in-house/indic-script-extensions.tests:1	Tamil with the Grantha nukta U+1133C (script extensions): the pre-base vowel sign is not reordered as HarfBuzz does.
-in-house/indic-special-cases.tests:3	Kannada ra, virama, ZWJ, ka: the library forms other glyphs than HarfBuzz.
-in-house/sinhala.tests:1	Sinhala ra, virama, ZWJ, ya: the library forms other glyphs than HarfBuzz.
-in-house/myanmar-misc.tests:2	Myanmar: e vowel sign and U+1084 come out in the other order.
-in-house/myanmar-syllable.tests:2	Myanmar ka, U+1032, visarga, U+1069: the library inserts a dotted circle, HarfBuzz does not.
-in-house/use.tests:15	Brahmi (USE): two ligatures come out in the other order.

@@ -1705,6 +1705,47 @@ public class TextLayoutTests
         await Assert.That(Math.Round(justified.Sum(x => x.AdvanceX) * options.Dpi, 3)).IsEqualTo(Math.Round(options.WrappingLength, 3));
     }
 
+    [Test]
+    [Arguments(TextDirection.LeftToRight, TextAlignment.Start)]
+    [Arguments(TextDirection.RightToLeft, TextAlignment.Start)]
+    [Arguments(TextDirection.LeftToRight, TextAlignment.Center)]
+    [Arguments(TextDirection.RightToLeft, TextAlignment.Center)]
+    [Arguments(TextDirection.LeftToRight, TextAlignment.End)]
+    [Arguments(TextDirection.RightToLeft, TextAlignment.End)]
+    public async Task Justification_KeepsEveryLineWithinTheWrappingLength(TextDirection direction, TextAlignment alignment)
+    {
+        const string text = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc ornare maximus vehicula. Duis nisi velit, dictum id mauris vitae.";
+        const float wrappingLength = 400;
+        const float tolerance = 0.01F;
+        Font font = new FontCollection().Add(TestFonts.OpenSansFile).CreateFont(20);
+        TextOptions options = new(font)
+        {
+            TextDirection = direction,
+            TextAlignment = alignment,
+            WrappingLength = wrappingLength,
+            TextJustification = TextJustification.InterWord
+        };
+
+        GlyphLayout[][] lines = GetLines(text, options);
+        LineMetrics[] metrics = TextMeasurer.GetLineMetrics(text, options).ToArray();
+
+        await Assert.That(lines.Length).IsGreaterThan(1);
+        await Assert.That(metrics.Length).IsEqualTo(lines.Length);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            float left = lines[i].Min(x => x.PenLocation.X) * options.Dpi;
+            float right = lines[i].Max(x => x.PenLocation.X + x.AdvanceX) * options.Dpi;
+            await Assert.That(left).IsGreaterThanOrEqualTo(-tolerance);
+            await Assert.That(right).IsLessThanOrEqualTo(wrappingLength + tolerance);
+            await Assert.That(metrics[i].Start.X).IsEqualTo(left).Within(tolerance);
+            await Assert.That(metrics[i].Extent).IsEqualTo(right - left).Within(tolerance);
+            if (i < lines.Length - 1)
+            {
+                await Assert.That(metrics[i].Extent).IsEqualTo(wrappingLength).Within(tolerance);
+            }
+        }
+    }
+
     // CSS Text 3 text-justify: justification opens gaps only between grapheme clusters, and never between the joined
     // letters of a cursive script. In "بيت دار", the first line, the beh joins the yeh and the yeh joins the teh, while
     // the dal, the alef and the reh join nothing after them. In "سلام بَيت", the seen joins the lam-alef ligature, which

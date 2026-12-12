@@ -34,6 +34,11 @@ namespace PinataLabs.Typography.Tables.General.Colr;
 /// stop and of a clip box of format 2 takes its delta before it is used, so the clip boxes, the transforms, the gradients and the
 /// colors that the painter gets are those of the instance. The default has no deltas, and paints as the default instance.
 /// </para>
+/// <para>
+/// A glyph that has no clip box paints only when its graph is bounded, as in HarfBuzz: a first walk with a
+/// <see cref="ColrBoundednessPainter"/> looks for a fill outside any clip that no composite takes out, and when it finds one
+/// the painter gets no call.
+/// </para>
 /// </remarks>
 internal static class ColrPaintTraversal
 {
@@ -94,6 +99,17 @@ internal static class ColrPaintTraversal
     public static ColrTraversalResult Paint(ColrTable table, ushort glyphId, int glyphCount, IColrPainter painter, ColrVariation variation = default)
     {
         Span<long> path = stackalloc long[PathCapacity];
+
+        if (!table.TryGetClipBox(glyphId, out _, variation))
+        {
+            ColrBoundednessPainter boundedness = new();
+            var measure = new Walker(table, glyphCount, boundedness, path, variation);
+            if (measure.VisitGlyph(glyphId) && !boundedness.IsBounded)
+            {
+                return new ColrTraversalResult(true, 0, 0, false);
+            }
+        }
+
         var walker = new Walker(table, glyphCount, painter, path, variation);
         bool hasPaint = walker.VisitGlyph(glyphId);
         return new ColrTraversalResult(hasPaint, walker.Edges, walker.StopsRead, walker.IsTruncated);
@@ -149,7 +165,8 @@ internal static class ColrPaintTraversal
             bool hasClip = this.table.TryGetClipBox(glyph, out ColrClipBox box, this.variation);
             if (hasClip)
             {
-                this.painter.PushClipBox(box, this.matrix);
+                // HarfBuzz 15.0.0 clips with an inverted box as an empty clip, and the painter gets no inverted box.
+                this.painter.PushClipBox(box.XMin > box.XMax || box.YMin > box.YMax ? default : box, this.matrix);
             }
 
             this.Visit(paint);

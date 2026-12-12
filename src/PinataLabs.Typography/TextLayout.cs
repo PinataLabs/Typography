@@ -808,6 +808,7 @@ internal static class TextLayout
         var graphemeEnumerator = new SpanGraphemeEnumerator(text);
         HashSet<int> ligatureComponents = [];
         Dictionary<int, int> absorbedCodePoints = positionings.GetAbsorbedCodePointCounts();
+        Dictionary<int, int> firstGlyphIndices = positionings.GetFirstGlyphIndices();
 
         // The characters that the glyphs before the codepoint took in, which have no glyph of their own, and are not yet
         // met.
@@ -826,7 +827,7 @@ internal static class TextLayout
             {
                 bool isGraphemeFirst = isFirstCodePoint;
                 isFirstCodePoint = false;
-                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<int> clusters, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
+                if (!positionings.TryGetGlyphMetricsAtOffset(codePointIndex, firstGlyphIndices, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<int> clusters, out bool joinsNext, out IReadOnlyList<GlyphMetrics>? metrics))
                 {
                     // Codepoint was skipped during original enumeration. It is in the glyph of an earlier one when a
                     // ligature took it in, and the font deleted it when no glyph did.
@@ -1615,6 +1616,8 @@ internal static class TextLayout
                     this.data[i] = glyph;
                 }
             }
+
+            this.ScaledLineAdvance = this.data.Sum(x => x.ScaledAdvance);
         }
 
         /// <summary>

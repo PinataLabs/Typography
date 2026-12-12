@@ -15,8 +15,8 @@ namespace PinataLabs.Typography.Tables.General.Colr;
 /// </summary>
 /// <remarks>
 /// A fill outside any clip has no extent of its own, so it counts as the box of the outline of the base glyph, and as
-/// nothing when that glyph has no outline. HarfBuzz drops the whole graph for the outline of the base glyph in that case,
-/// and the union here is the larger box, which holds what the clipped paints draw as well.
+/// nothing when that glyph has no outline. <see cref="ColrPaintTraversal"/> paints nothing for a glyph without a clip box
+/// whose graph is unbounded, so such a fill reaches here only in a graph that a composite bounds.
 /// </remarks>
 internal sealed class ColrBoundsPainter : IColrPainter
 {
