@@ -962,16 +962,21 @@ internal sealed class IndicShaper : DefaultShaper
                                         basePosition++;
                                     }
 
-                                    IndicShapingEngineInfo? info = substitutionCollection[basePosition].IndicShapingEngineInfo;
-                                    if (info != null)
+                                    if (basePosition < end && substitutionCollection[basePosition].IndicShapingEngineInfo is { } info)
                                     {
                                         info.Position = Positions.Base_C;
-                                        tryPref = false;
                                     }
+
+                                    tryPref = false;
                                 }
 
                                 break;
                             }
+                        }
+
+                        if (basePosition == end)
+                        {
+                            break;
                         }
                     }
 
