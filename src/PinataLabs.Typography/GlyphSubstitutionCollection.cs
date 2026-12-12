@@ -43,6 +43,9 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     private int runStart;
     private int glyphsAfterRun;
 
+    // The state of the generator that rand draws from, as a HarfBuzz buffer starts it.
+    private uint randomState = 1;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphSubstitutionCollection"/> class.
     /// </summary>
@@ -126,6 +129,18 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         this.NestingLevel = 0;
         this.OperationsLeft = AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount(count);
         this.ShapingFailed = false;
+        this.randomState = 1;
+    }
+
+    /// <summary>
+    /// Gets the next number of the pseudo-random generator of a HarfBuzz buffer, the minstd_rand generator in the 32-bit
+    /// arithmetic of HarfBuzz. Each run starts it again, as each run is a buffer of its own.
+    /// </summary>
+    /// <returns>The number.</returns>
+    internal uint NextRandom()
+    {
+        this.randomState = unchecked(this.randomState * 48271u) % 2147483647u;
+        return this.randomState;
     }
 
     /// <summary>
@@ -396,6 +411,20 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 
             this.glyphs.Reverse(start, next - start);
             start = next;
+        }
+    }
+
+    /// <summary>
+    /// Reverses the order of the glyphs of a range, and leaves the clusters of the glyphs as they are, as
+    /// <c>hb_buffer_t::reverse_range</c> of HarfBuzz does.
+    /// </summary>
+    /// <param name="start">The zero-based index of the first glyph of the range.</param>
+    /// <param name="end">The zero-based index after the last glyph of the range.</param>
+    internal void ReverseKeepingClusters(int start, int end)
+    {
+        for (int i = start, j = end - 1; i < j; i++, j--)
+        {
+            (this.glyphs[i].Data, this.glyphs[j].Data) = (this.glyphs[j].Data, this.glyphs[i].Data);
         }
     }
 

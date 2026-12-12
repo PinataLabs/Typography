@@ -23,7 +23,7 @@ internal readonly struct LookupFeatures
     private readonly int count;
     private readonly bool required;
 
-    private LookupFeatures(Tag[] tags, int offset, int count, bool required, ManualJoiners manualJoiners, bool perSyllable, bool positioning)
+    private LookupFeatures(Tag[] tags, int offset, int count, bool required, ManualJoiners manualJoiners, bool perSyllable, bool random, bool positioning)
     {
         this.tags = tags;
         this.offset = offset;
@@ -33,6 +33,7 @@ internal readonly struct LookupFeatures
 
         // As in HarfBuzz, only GSUB matches per syllable.
         this.PerSyllable = perSyllable && !positioning;
+        this.Random = random;
     }
 
     /// <summary>
@@ -51,11 +52,16 @@ internal readonly struct LookupFeatures
     public bool PerSyllable { get; }
 
     /// <summary>
+    /// Gets a value indicating whether an alternate substitution of the lookup picks its alternate at random.
+    /// </summary>
+    public bool Random { get; }
+
+    /// <summary>
     /// Gets the features of a GSUB lookup that a shaper applies to every glyph on its own, outside the features of
     /// the font. As in HarfBuzz, it skips the joiners wherever HarfBuzz skips them by default.
     /// </summary>
     /// <returns>The features.</returns>
-    public static LookupFeatures ForShaperSubstitution() => new([], 0, 0, true, ManualJoiners.None, false, false);
+    public static LookupFeatures ForShaperSubstitution() => new([], 0, 0, true, ManualJoiners.None, false, false, false);
 
     /// <summary>
     /// Gets the features without the ones that the caller turned off. A shaper still plans them, so the actions of its
@@ -277,12 +283,14 @@ internal readonly struct LookupFeatures
 
             // As in HarfBuzz, a lookup keeps a joiner when any of its features does, and the required feature keeps none.
             ManualJoiners manualJoiners = ManualJoiners.None;
+            bool random = false;
             for (end = start; end < references.Count && references[end].Index == lookupIndex; end++)
             {
                 required |= references[end].Required;
                 if (!references[end].Required && references[end].Order >= 0)
                 {
                     manualJoiners |= features[references[end].Order].ManualJoiners;
+                    random |= features[references[end].Order].Random;
                 }
 
                 // Feature records that share a tag, or a feature that lists a lookup twice, repeat a reference.
@@ -294,7 +302,7 @@ internal readonly struct LookupFeatures
 
             // The flags and the references are both in the order of the lookup index, one flag for each lookup.
             bool perSyllable = perSyllableFlags?[lookups.Count] ?? false;
-            lookups.Add(new(lookupIndex, new LookupFeatures(tags, tagStart, tagCount - tagStart, required, manualJoiners, perSyllable, positioning)));
+            lookups.Add(new(lookupIndex, new LookupFeatures(tags, tagStart, tagCount - tagStart, required, manualJoiners, perSyllable, random, positioning)));
         }
 
         return lookups;

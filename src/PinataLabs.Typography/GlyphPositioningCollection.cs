@@ -963,7 +963,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public void HideDefaultIgnorables()
     {
         LayoutMode layoutMode = this.TextOptions.LayoutMode;
-        for (int i = this.glyphs.Count - 1; i >= 0; i--)
+        for (int i = 0; i < this.glyphs.Count; i++)
         {
             GlyphPositioningData glyph = this.glyphs[i];
             GlyphShapingData data = glyph.Data;
@@ -975,7 +975,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             FontMetrics fontMetrics = glyph.Metrics[0].FontMetrics;
             if (!fontMetrics.TryGetGlyphId(new CodePoint(SpaceFallback.Space), out ushort space))
             {
-                this.glyphs.RemoveAt(i);
+                this.RemoveMergingClusters(i--);
                 continue;
             }
 
@@ -988,6 +988,37 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             data.Bounds = new(0, 0, 0, 0);
             glyph.Metrics = [metrics];
         }
+    }
+
+    // As HarfBuzz deletes a glyph, its cluster merges into the glyphs before it, or into the next glyph when no glyph is
+    // before it, unless the next glyph shares its cluster.
+    private void RemoveMergingClusters(int index)
+    {
+        int cluster = this.glyphs[index].Data.Cluster;
+        int next = index + 1;
+        bool survives = next < this.glyphs.Count && this.glyphs[next].Data.Cluster == cluster;
+        if (!survives)
+        {
+            if (index > 0)
+            {
+                int previous = this.glyphs[index - 1].Data.Cluster;
+                for (int k = index - 1; k >= 0 && cluster < previous && this.glyphs[k].Data.Cluster == previous; k--)
+                {
+                    this.glyphs[k].Data.Cluster = cluster;
+                }
+            }
+            else if (next < this.glyphs.Count)
+            {
+                int merged = Math.Min(cluster, this.glyphs[next].Data.Cluster);
+                int followed = this.glyphs[next].Data.Cluster;
+                for (int k = next; k < this.glyphs.Count && this.glyphs[k].Data.Cluster == followed; k++)
+                {
+                    this.glyphs[k].Data.Cluster = merged;
+                }
+            }
+        }
+
+        this.glyphs.RemoveAt(index);
     }
 
     /// <summary>
