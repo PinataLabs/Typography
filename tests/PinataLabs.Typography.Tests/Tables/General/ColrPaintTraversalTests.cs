@@ -18,6 +18,9 @@ public class ColrPaintTraversalTests
 {
     private const int GlyphCount = 100;
 
+    // A clip box for a glyph whose fills are outside any PaintGlyph, which HarfBuzz paints only with one.
+    private static readonly (short XMin, short YMin, short XMax, short YMax) Box = (0, 0, 1000, 1000);
+
     // The bytes that a delegate allocates on this thread, the least of two runs, so that the first use of a static does not count.
     private static long Allocated(Action action)
     {
@@ -44,6 +47,7 @@ public class ColrPaintTraversalTests
         }
 
         table.AddBaseGlyph(1, table.AddColrLayers((byte)layers, (uint)first));
+        table.AddClip(1, 1, Box);
         return table.ToArray();
     }
 
@@ -73,7 +77,7 @@ public class ColrPaintTraversalTests
         (ColrTraversalResult result, RecordingColrPainter painter) = Paint(ColrHostileTables.MutualCycle());
 
         await Assert.That(result.IsTruncated).IsFalse();
-        await Assert.That(painter.Kinds).IsEqualTo("solid solid");
+        await Assert.That(painter.Kinds).IsEqualTo("clipBox solid clipBox solid popClip popClip");
         await Assert.That(painter.Of("solid").Select(e => Convert.ToDouble(((object[])e[1])[1])).ToArray()).IsEquivalentTo([1.0, 2.0]);
     }
 
@@ -136,7 +140,7 @@ public class ColrPaintTraversalTests
         (ColrTraversalResult result, RecordingColrPainter painter) = Paint(ColrHostileTables.TransformChain(ColrPaintTraversal.MaxDepth - 1));
 
         await Assert.That(result.IsTruncated).IsFalse();
-        await Assert.That(painter.Kinds).IsEqualTo("solid");
+        await Assert.That(painter.Kinds).IsEqualTo("clipBox solid popClip");
     }
 
     [Test]
@@ -146,7 +150,7 @@ public class ColrPaintTraversalTests
 
         await Assert.That(result.IsTruncated).IsTrue();
         await Assert.That(result.Edges).IsEqualTo(ColrPaintTraversal.MaxDepth);
-        await Assert.That(painter.Kinds).IsEqualTo(string.Empty);
+        await Assert.That(painter.Kinds).IsEqualTo("clipBox popClip");
     }
 
     [Test]
@@ -156,8 +160,8 @@ public class ColrPaintTraversalTests
         (ColrTraversalResult result, RecordingColrPainter painter) = Paint(ColrHostileTables.DeepSibling());
 
         await Assert.That(result.IsTruncated).IsTrue();
-        await Assert.That(painter.Kinds).IsEqualTo("solid");
-        await Assert.That(((object[])painter.Events[0][1])[1]).IsEqualTo(2.0);
+        await Assert.That(painter.Kinds).IsEqualTo("clipBox solid popClip");
+        await Assert.That(((object[])painter.Events[1][1])[1]).IsEqualTo(2.0);
 
         // The layers paint, 63 translates paint, the 64th is too deep, and then the sibling.
         await Assert.That(result.Edges).IsEqualTo(1 + (ColrPaintTraversal.MaxDepth - 1) + 1);
@@ -201,10 +205,11 @@ public class ColrPaintTraversalTests
         table.AddLayer(solid);
         table.AddLayer(solid);
         table.AddBaseGlyph(1, table.AddColrLayers(3, (uint)first));
+        table.AddClip(1, 1, Box);
 
         (ColrTraversalResult result, RecordingColrPainter painter) = Paint(table.ToArray());
 
-        await Assert.That(painter.Kinds).IsEqualTo("solid solid solid");
+        await Assert.That(painter.Kinds).IsEqualTo("clipBox solid solid solid popClip");
         await Assert.That(result.Edges).IsEqualTo(4);
     }
 
@@ -348,12 +353,13 @@ public class ColrPaintTraversalTests
         table.AddBaseGlyph(1, table.AddColrLayers(3, 0));
         table.AddBaseGlyph(2, table.AddColrLayers(2, 1));
         table.AddBaseGlyph(3, table.AddColrLayers(2, 0));
+        table.AddClip(3, 3, Box);
 
         byte[] bytes = table.ToArray();
 
         await Assert.That(Paint(bytes, 1).Painter.Kinds).IsEqualTo(string.Empty);
         await Assert.That(Paint(bytes, 2).Painter.Kinds).IsEqualTo(string.Empty);
-        await Assert.That(Paint(bytes, 3).Painter.Kinds).IsEqualTo("solid solid");
+        await Assert.That(Paint(bytes, 3).Painter.Kinds).IsEqualTo("clipBox solid solid popClip");
     }
 
     [Test]
@@ -415,10 +421,11 @@ public class ColrPaintTraversalTests
         // runs along it to the x of p1.
         ColrTableBytes table = new();
         table.AddBaseGlyph(1, table.AddLinearGradient(0, [(0, 0), (1, 1)], 0, 0, 100, 100, 0, 100));
+        table.AddClip(1, 1, Box);
 
         (_, RecordingColrPainter painter) = Paint(table.ToArray());
 
-        object[] linear = painter.Events.Single();
+        object[] linear = painter.Of("linear").Single();
         await Assert.That(linear.Skip(1).Take(4).Select(x => Convert.ToDouble(x)).ToArray()).IsEquivalentTo([0.0, 0.0, 100.0, 0.0]);
     }
 
@@ -429,10 +436,11 @@ public class ColrPaintTraversalTests
         // draws the color line from p0 to p1.
         ColrTableBytes table = new();
         table.AddBaseGlyph(1, table.AddLinearGradient(0, [(0, 0), (1, 1)], 10, 20, 110, 70, 10, 20));
+        table.AddClip(1, 1, Box);
 
         (_, RecordingColrPainter painter) = Paint(table.ToArray());
 
-        object[] linear = painter.Events.Single();
+        object[] linear = painter.Of("linear").Single();
         await Assert.That(linear.Skip(1).Take(4).Select(x => Convert.ToDouble(x)).ToArray()).IsEquivalentTo([10.0, 20.0, 110.0, 70.0]);
     }
 
@@ -454,10 +462,11 @@ public class ColrPaintTraversalTests
         // The stops are out of order, run from 0.5 to 1.5, and carry palette entries 7, 8 and 9.
         ColrTableBytes table = new();
         table.AddBaseGlyph(1, table.AddLinearGradient(1, [(1.5, 9), (0.5, 7), (1, 8)], 0, 0, 100, 0, 0, 50));
+        table.AddClip(1, 1, Box);
 
         (_, RecordingColrPainter painter) = Paint(table.ToArray());
 
-        object[] linear = painter.Events.Single();
+        object[] linear = painter.Of("linear").Single();
         await Assert.That(linear.Skip(1).Take(4).Select(x => Convert.ToDouble(x)).ToArray()).IsEquivalentTo([50.0, 0.0, 150.0, 0.0]);
         object[][] stops = [.. ((object[])linear[6]).Cast<object[]>()];
         await Assert.That(stops.Select(s => Convert.ToDouble(s[0])).ToArray()).IsEquivalentTo([0.0, 0.5, 1.0]);
@@ -470,11 +479,12 @@ public class ColrPaintTraversalTests
         ColrTableBytes table = new();
         table.AddBaseGlyph(1, table.AddLinearGradient(0, [(0.25, 4)], 0, 0, 100, 0, 0, 50));
         table.AddBaseGlyph(2, table.AddLinearGradient(0, [], 0, 0, 100, 0, 0, 50));
+        table.AddClip(1, 1, Box);
         byte[] bytes = table.ToArray();
 
         RecordingColrPainter one = Paint(bytes, 1).Painter;
-        await Assert.That(one.Kinds).IsEqualTo("solid");
-        await Assert.That(((object[])one.Events[0][1])[1]).IsEqualTo(4.0);
+        await Assert.That(one.Kinds).IsEqualTo("clipBox solid popClip");
+        await Assert.That(((object[])one.Events[1][1])[1]).IsEqualTo(4.0);
         await Assert.That(Paint(bytes, 2).Painter.Kinds).IsEqualTo(string.Empty);
     }
 
@@ -483,10 +493,11 @@ public class ColrPaintTraversalTests
     {
         ColrTableBytes table = new();
         table.AddBaseGlyph(1, table.AddLinearGradient(0, [(0.5, 1), (0.5, 2)], 0, 0, 100, 0, 0, 50));
+        table.AddClip(1, 1, Box);
 
         (_, RecordingColrPainter painter) = Paint(table.ToArray());
 
-        object[] linear = painter.Events.Single();
+        object[] linear = painter.Of("linear").Single();
         double[] points = [.. linear.Skip(1).Take(4).Select(x => Convert.ToDouble(x))];
         await Assert.That(points[0]).IsEqualTo(50.0);
         await Assert.That(points[2] - points[0]).IsBetween(0.0, 0.01);
@@ -606,6 +617,7 @@ public class ColrPaintTraversalTests
         // p1 off it by 0.0003. The direction is then 0.0003 long and not 0, which is no gradient, as it is at the default instance.
         ColrTableBytes bytes = new();
         bytes.AddBaseGlyph(1, bytes.AddVarLinearGradient(0, [(0.0, 1, 0xFFFFFFFF), (1.0, 2, 0xFFFFFFFF)], 0, 0, 0, 50, 0, 100, 0));
+        bytes.AddClip(1, 1, Box);
         bytes.SetVariations(VariationBytes.Store(1, [[0, 16384, 16384]], new VariationBytes.ItemData([0], 1, [[0], [0], [5], [0], [0], [0]])));
         ColrTable table = ColrTable.Parse(bytes.ToArray())!;
 
@@ -625,6 +637,7 @@ public class ColrPaintTraversalTests
         // HarfBuzz 15.0.0 gives the radial gradient radius0 + delta without a clamp. Here 10 - 30 is -20.
         ColrTableBytes bytes = new();
         bytes.AddBaseGlyph(1, bytes.AddVarRadialGradient(0, [(0.0, 1, 0xFFFFFFFF), (1.0, 2, 0xFFFFFFFF)], 0, 0, 10, 0, 0, 100, 0));
+        bytes.AddClip(1, 1, Box);
         bytes.SetVariations(VariationBytes.Store(1, [[0, 16384, 16384]], new VariationBytes.ItemData([0], 1, [[0], [0], [-30], [0], [0], [0]])));
         ColrTable table = ColrTable.Parse(bytes.ToArray())!;
         RecordingColrPainter painter = new();
@@ -655,13 +668,14 @@ public class ColrPaintTraversalTests
         // past the last stop. The stops that the painter gets run from 0 to 1 in the order of the varied offsets.
         ColrTableBytes table = new();
         table.AddBaseGlyph(1, table.AddVarLinearGradient(0, [(0.0, 1, 0xFFFFFFFF), (0.5, 2, 0u), (1.0, 3, 0xFFFFFFFF)], 0, 0, 100, 0, 0, 50, -1));
+        table.AddClip(1, 1, Box);
         table.SetVariations(VariationBytes.Store(1, [[0, 16384, 16384]], new VariationBytes.ItemData([0], 1, [[12288], [0]])));
         ColrTable parsed = ColrTable.Parse(table.ToArray())!;
         RecordingColrPainter painter = new();
 
         ColrPaintTraversal.Paint(parsed, 1, GlyphCount, painter, parsed.CreateVariation([16384]));
 
-        object[][] stops = [.. ((object[])painter.Events.Single()[6]).Cast<object[]>()];
+        object[][] stops = [.. ((object[])painter.Of("linear").Single()[6]).Cast<object[]>()];
         await Assert.That(stops.Length).IsEqualTo(3);
         double[] expectedOffsets = [0.0, 0.8, 1.0];
         int[] expectedPalette = [1, 3, 2];
