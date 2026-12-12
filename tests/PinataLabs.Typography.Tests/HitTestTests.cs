@@ -524,6 +524,16 @@ public class HitTestTests
     }
 
     [Test]
+    public async Task APointFarOffTheLinesAtALargeOrigin_IsNotInside()
+    {
+        // At 2e7 a float steps by 2, so the line box edge less 1 is the edge itself.
+        LaidOutText text = Lay("abc\nabc\nabc", new TextOptions(WithCarets) { Origin = new Vector2(0, 2e7F) });
+
+        await AssertHit(text.HitTest(new Vector2(70, 2e7F - 500)), 1, false, false, 0);
+        await AssertHit(text.HitTest(new Vector2(70, 2e7F + 5000)), 9, false, false, 2);
+    }
+
+    [Test]
     public async Task APointAtInfinityBelowTextThatEndsInABreak_IsOnTheEmptyLine()
     {
         LaidOutText text = Lay("ab\n", new TextOptions(WithCarets));
