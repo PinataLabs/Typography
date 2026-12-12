@@ -268,6 +268,17 @@ internal sealed class IndicShaper : DefaultShaper
                 max++;
             }
 
+            // As in HarfBuzz, for legacy Kannada text Ra, Halant, ZWJ behaves as Ra, ZWJ, Halant.
+            if (this.ScriptClass == ScriptClass.Kannada &&
+                start + 3 <= end &&
+                substitutionCollection[start].IndicShapingEngineInfo?.Category == Categories.Ra &&
+                substitutionCollection[start + 1].IndicShapingEngineInfo?.Category == Categories.H &&
+                substitutionCollection[start + 2].IndicShapingEngineInfo?.Category == Categories.ZWJ)
+            {
+                substitutionCollection.MergeClusters(start + 1, start + 3);
+                substitutionCollection.MoveGlyphKeepingClusters(start + 2, start + 1);
+            }
+
             // 1. Find base consonant:
             //
             // The shaping engine finds the base consonant of the syllable, using the
@@ -962,16 +973,21 @@ internal sealed class IndicShaper : DefaultShaper
                                         basePosition++;
                                     }
 
-                                    IndicShapingEngineInfo? info = substitutionCollection[basePosition].IndicShapingEngineInfo;
-                                    if (info != null)
+                                    if (basePosition < end && substitutionCollection[basePosition].IndicShapingEngineInfo is { } info)
                                     {
                                         info.Position = Positions.Base_C;
-                                        tryPref = false;
                                     }
+
+                                    tryPref = false;
                                 }
 
                                 break;
                             }
+                        }
+
+                        if (basePosition == end)
+                        {
+                            break;
                         }
                     }
 
