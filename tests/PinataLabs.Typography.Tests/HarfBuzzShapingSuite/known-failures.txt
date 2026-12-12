@@ -85,7 +85,6 @@ in-house/khmer-misc.tests:47	Khmer below vowel under a coeng ligature: y offset 
 in-house/khmer-misc.tests:48	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
 in-house/cursive-positioning.tests:5	Cursive attachment of Miao (U+16F0A, U+16F57) is not applied: no y offset, and the first advance stays 548.
 in-house/indic-script-extensions.tests:1	Tamil with the Grantha nukta U+1133C (script extensions): the pre-base vowel sign is not reordered as HarfBuzz does.
-in-house/indic-special-cases.tests:3	Kannada ra, virama, ZWJ, ka: the library forms other glyphs than HarfBuzz.
 in-house/sinhala.tests:1	Sinhala ra, virama, ZWJ, ya: the library forms other glyphs than HarfBuzz.
 in-house/myanmar-misc.tests:2	Myanmar: e vowel sign and U+1084 come out in the other order.
 in-house/myanmar-syllable.tests:2	Myanmar ka, U+1032, visarga, U+1069: the library inserts a dotted circle, HarfBuzz does not.
