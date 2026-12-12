@@ -332,6 +332,37 @@ internal sealed class MyanmarShaper : DefaultShaper
             start,
             end,
             static (a, b) => PositionOf(a).CompareTo(PositionOf(b)));
+
+        // As in HarfBuzz, the pre-base vowel signs come out in the reverse of their order in the text, each with the
+        // variation selectors after it.
+        int firstPreM = end;
+        int lastPreM = end;
+        for (int i = start; i < end; i++)
+        {
+            if (PositionOf(collection[i]) == Positions.PreM)
+            {
+                if (firstPreM == end)
+                {
+                    firstPreM = i;
+                }
+
+                lastPreM = i;
+            }
+        }
+
+        if (firstPreM < lastPreM)
+        {
+            collection.ReverseKeepingClusters(firstPreM, lastPreM + 1);
+            int signStart = firstPreM;
+            for (int i = firstPreM; i <= lastPreM; i++)
+            {
+                if (CategoryOf(collection[i]) == Categories.VPre)
+                {
+                    collection.ReverseKeepingClusters(signStart, i + 1);
+                    signStart = i + 1;
+                }
+            }
+        }
     }
 
     private static void SetPosition(GlyphShapingData data, Positions position)
