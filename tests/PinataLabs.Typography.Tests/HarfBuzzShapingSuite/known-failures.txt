@@ -16,7 +16,6 @@ in-house/context-matching.tests:10	The library throws EndOfStreamException on a 
 in-house/context-matching.tests:11	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
 in-house/context-matching.tests:12	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
 in-house/harfbust.tests	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
-in-house/indic-pref-blocking.tests:2	IndicShaper.FinalReorder throws ArgumentOutOfRangeException for Malayalam ya, virama, ra, e vowel sign.
 in-house/sara-am.tests:1	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/sara-am.tests:2	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/sara-am.tests:3	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
