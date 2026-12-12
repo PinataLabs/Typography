@@ -45,7 +45,6 @@ in-house/sara-am.tests:38	Thai sara am (U+0E33): the decomposed nikhahit moves b
 in-house/sara-am.tests:39	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/cluster.tests:10	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/cluster.tests:14	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/tibetan-contractions-1.tests:1	A U+FEFF at the start of the text is removed, but its cluster is not merged into the next glyph.
 in-house/arabic-fallback-shaping.tests:3	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
 in-house/arabic-fallback-shaping.tests:4	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
 in-house/arabic-fallback-shaping.tests:5	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
