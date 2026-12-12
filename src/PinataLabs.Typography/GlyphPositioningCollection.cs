@@ -178,9 +178,26 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
+    /// Gets the index of the first glyph at each offset, for <see cref="TryGetGlyphMetricsAtOffset"/>. The index is valid
+    /// until the glyphs change.
+    /// </summary>
+    /// <returns>The index of the first glyph at each offset that has glyphs.</returns>
+    public Dictionary<int, int> GetFirstGlyphIndices()
+    {
+        Dictionary<int, int> indices = [];
+        for (int i = 0; i < this.glyphs.Count; i++)
+        {
+            indices.TryAdd(this.glyphs[i].Offset, i);
+        }
+
+        return indices;
+    }
+
+    /// <summary>
     /// Gets the glyph metrics at the given codepoint offset.
     /// </summary>
     /// <param name="offset">The zero-based index within the input codepoint collection.</param>
+    /// <param name="firstGlyphIndices">The index of the first glyph at each offset, from <see cref="GetFirstGlyphIndices"/>.</param>
     /// <param name="pointSize">The font size in PT units of the font containing this glyph.</param>
     /// <param name="isDecomposed">Whether the glyph is the result of a decomposition substitution.</param>
     /// <param name="isInUprightRun">Whether the glyph was shaped in a run of upright glyphs.</param>
@@ -192,7 +209,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// This parameter is passed uninitialized.
     /// </param>
     /// <returns>The metrics.</returns>
-    public bool TryGetGlyphMetricsAtOffset(int offset, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<int> clusters, out bool joinsNext, [NotNullWhen(true)] out IReadOnlyList<GlyphMetrics>? metrics)
+    public bool TryGetGlyphMetricsAtOffset(int offset, Dictionary<int, int> firstGlyphIndices, out float pointSize, out bool isDecomposed, out bool isInUprightRun, out IReadOnlyList<int> clusters, out bool joinsNext, [NotNullWhen(true)] out IReadOnlyList<GlyphMetrics>? metrics)
     {
         List<GlyphMetrics> match = [];
         List<int> matchClusters = [];
@@ -200,9 +217,9 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         isDecomposed = false;
         isInUprightRun = false;
         joinsNext = false;
-        for (int i = 0; i < this.glyphs.Count; i++)
+        if (firstGlyphIndices.TryGetValue(offset, out int first))
         {
-            if (this.glyphs[i].Offset == offset)
+            for (int i = first; i < this.glyphs.Count && this.glyphs[i].Offset == offset; i++)
             {
                 GlyphPositioningData glyph = this.glyphs[i];
 
@@ -218,11 +235,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 pointSize = glyph.PointSize;
                 match.AddRange(glyph.Metrics);
                 matchClusters.AddRange(Enumerable.Repeat(glyph.Data.Cluster, glyph.Metrics.Length));
-            }
-            else if (match.Count > 0)
-            {
-                // Offsets, though non-sequential, are sorted, so we can stop searching.
-                break;
             }
         }
 
