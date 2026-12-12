@@ -165,7 +165,8 @@ internal static class ColrPaintTraversal
             bool hasClip = this.table.TryGetClipBox(glyph, out ColrClipBox box, this.variation);
             if (hasClip)
             {
-                this.painter.PushClipBox(box, this.matrix);
+                // HarfBuzz 15.0.0 clips with an inverted box as an empty clip, and the painter gets no inverted box.
+                this.painter.PushClipBox(box.XMin > box.XMax || box.YMin > box.YMax ? default : box, this.matrix);
             }
 
             this.Visit(paint);
