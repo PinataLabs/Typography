@@ -471,7 +471,8 @@ internal sealed class MyanmarShaper : DefaultShaper
     /// consonant_syllable = kinzi? (C | Ra | IV | GB) VS? syllable_tail
     /// broken_cluster     = kinzi? VS? syllable_tail
     /// syllable_tail      = (H (C | Ra | IV) VS?)* (H | complex_tail)
-    /// complex_tail       = As* medial vowel_group post_vowel_group* tone_group* SM* J?
+    /// complex_tail       = As* medial vowel_group post_vowel_group* tone_group* J?
+    /// tone_group         = SM | PT A* DB? As?
     /// </code>
     /// </summary>
     private static int MatchSyllable(Categories[] c, int start, out string type)
@@ -566,15 +567,17 @@ internal sealed class MyanmarShaper : DefaultShaper
             p = SkipDotBelow(c, p);
         }
 
-        // Tone groups: (PT A* DB? As?)*
-        while (p < c.Length && c[p] == Categories.PT)
+        // Tone groups, as in HarfBuzz: (SM | PT A* DB? As?)*
+        while (p < c.Length && c[p] is Categories.SM or Categories.PT)
         {
-            p = Skip(c, p + 1, Categories.A);
-            p = SkipOne(c, p, Categories.DB);
-            p = SkipOne(c, p, Categories.As);
+            if (c[p++] == Categories.PT)
+            {
+                p = Skip(c, p, Categories.A);
+                p = SkipOne(c, p, Categories.DB);
+                p = SkipOne(c, p, Categories.As);
+            }
         }
 
-        p = Skip(c, p, Categories.SM);
         return SkipOne(c, p, Categories.J);
     }
 
