@@ -52,17 +52,13 @@ public class ColrPaintRenderingTests
 
     private static readonly Font PaintFont = new FontCollection().Add(TestFonts.GetPath("ColrPaint.ttf")).CreateFont(100);
 
-    // HarfBuzz paints nothing for a fill outside any clip in a glyph that has no clip box, and ColrPaintTraversal emits the fill
-    // (issue #310), so the reference has no events for noclip_bare_solid and the traversal has one.
     public static IEnumerable<Func<string>> Glyphs()
         => Reference.RootElement.GetProperty("glyphs").EnumerateObject()
-            .Where(glyph => glyph.Value.GetProperty("name").GetString() != "noclip_bare_solid")
             .Select<JsonProperty, Func<string>>(glyph => () => glyph.Name);
 
     // Each glyph at each instance of the reference, which the generator paints with HarfBuzz at two sets of axis values.
     public static IEnumerable<Func<(int Instance, string Glyph)>> InstanceGlyphs()
         => Reference.RootElement.GetProperty("instances").EnumerateArray().SelectMany((instance, index) => instance.GetProperty("glyphs").EnumerateObject()
-            .Where(glyph => glyph.Value.GetProperty("name").GetString() != "noclip_bare_solid")
             .Select<JsonProperty, Func<(int Instance, string Glyph)>>(glyph => () => (index, glyph.Name)));
 
     [Test]

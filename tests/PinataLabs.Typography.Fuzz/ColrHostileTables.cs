@@ -10,7 +10,8 @@ namespace PinataLabs.Typography.Fuzz;
 /// <summary>
 /// COLR version 1 tables whose paint graphs are the ones that the limits of the traversal exist for: graphs that lead back to
 /// a paint above them, and graphs that fan out until they are too large to walk. No font tool writes them. They are seeds of
-/// the <c>colr-paint</c> target, and the tests of the traversal build them too.
+/// the <c>colr-paint</c> target, and the tests of the traversal build them too. A glyph whose fills are outside any PaintGlyph
+/// has a clip box, as HarfBuzz paints nothing for an unbounded graph without one.
 /// </summary>
 internal static class ColrHostileTables
 {
@@ -24,6 +25,8 @@ internal static class ColrHostileTables
     /// traversal, so that the budget ends at a whole gradient.
     /// </summary>
     public const int FanOutStops = 4096;
+
+    private static readonly (short XMin, short YMin, short XMax, short YMax) ClipBox = (0, 0, 1000, 1000);
 
     /// <summary>
     /// Gets each table, with the name of its seed.
@@ -130,6 +133,7 @@ internal static class ColrHostileTables
             table.AddBaseGlyph(glyph, table.AddColrLayers(2, (uint)first));
         }
 
+        table.AddClip(1, 2, ClipBox);
         return table.ToArray();
     }
 
@@ -208,6 +212,7 @@ internal static class ColrHostileTables
         }
 
         table.AddBaseGlyph(1, chain[0]);
+        table.AddClip(1, 1, ClipBox);
         return table.ToArray();
     }
 
@@ -234,6 +239,7 @@ internal static class ColrHostileTables
         int first = table.AddLayer(chain[0]);
         table.AddLayer(table.AddSolid(2));
         table.AddBaseGlyph(1, table.AddColrLayers(2, (uint)first));
+        table.AddClip(1, 1, ClipBox);
         return table.ToArray();
     }
 
@@ -276,6 +282,7 @@ internal static class ColrHostileTables
         }
 
         table.AddBaseGlyph(1, paints[0]);
+        table.AddClip(1, 1, ClipBox);
         return table.ToArray();
     }
 }

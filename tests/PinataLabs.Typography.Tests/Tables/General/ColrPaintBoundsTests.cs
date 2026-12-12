@@ -62,17 +62,18 @@ public class ColrPaintBoundsTests
         bool found = font.TryGetColrPaintBounds(ushort.Parse(glyphId), out Bounds bounds);
 
         // HarfBuzz gives a box of no area for a glyph that draws nothing, which has no bounds here.
-        if (box[0] >= box[2] || box[1] >= box[3])
+        if (box[0] == box[2] || box[1] == box[3])
         {
             await Assert.That(found).IsFalse();
             return;
         }
 
+        // An inverted clip box is the extents as it is, and the bounds hold the same corners.
         await Assert.That(found).IsTrue();
-        await Assert.That(Math.Abs(bounds.Min.X - box[0])).IsLessThanOrEqualTo(Tolerance);
-        await Assert.That(Math.Abs(bounds.Min.Y - box[1])).IsLessThanOrEqualTo(Tolerance);
-        await Assert.That(Math.Abs(bounds.Max.X - box[2])).IsLessThanOrEqualTo(Tolerance);
-        await Assert.That(Math.Abs(bounds.Max.Y - box[3])).IsLessThanOrEqualTo(Tolerance);
+        await Assert.That(Math.Abs(bounds.Min.X - Math.Min(box[0], box[2]))).IsLessThanOrEqualTo(Tolerance);
+        await Assert.That(Math.Abs(bounds.Min.Y - Math.Min(box[1], box[3]))).IsLessThanOrEqualTo(Tolerance);
+        await Assert.That(Math.Abs(bounds.Max.X - Math.Max(box[0], box[2]))).IsLessThanOrEqualTo(Tolerance);
+        await Assert.That(Math.Abs(bounds.Max.Y - Math.Max(box[1], box[3]))).IsLessThanOrEqualTo(Tolerance);
     }
 
     [Test]

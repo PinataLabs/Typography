@@ -252,7 +252,7 @@ internal sealed class ColrTable : Table
     /// Finds the clip box of a glyph in the version 1 <c>ClipList</c>.
     /// </summary>
     /// <param name="glyph">The base glyph.</param>
-    /// <param name="box">The box in font units.</param>
+    /// <param name="box">The box in font units, which is inverted when the font gives a minimum past its maximum.</param>
     /// <param name="variation">The deltas of the instance, which a box of format 2 takes. The default has none.</param>
     /// <returns><see langword="true"/> if a clip record covers the glyph and its box is valid.</returns>
     internal bool TryGetClipBox(ushort glyph, out ColrClipBox box, ColrVariation variation = default)
@@ -319,9 +319,8 @@ internal sealed class ColrTable : Table
             yMax = MathF.Ceiling(yMax + variation.GetDelta(varIndexBase, 3));
         }
 
-        // HarfBuzz 15.0.0 pushes a clip rectangle whose minimum is past its maximum as an empty clip, which paints nothing, and
-        // its extents keep the negative size. A box has no inverted form here, so the box of no area stands for it.
-        box = xMin > xMax || yMin > yMax ? default : new ColrClipBox(xMin, yMin, xMax, yMax);
+        // A minimum past its maximum stays, as the extents of HarfBuzz 15.0.0 keep it.
+        box = new ColrClipBox(xMin, yMin, xMax, yMax);
         return true;
     }
 

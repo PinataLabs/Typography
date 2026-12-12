@@ -53,7 +53,8 @@ internal static class TextHitTester
         {
             // A point is moved to just outside the lines, so that its distance to each of them is exact, whatever its
             // size. Infinity is as far as any other point past the first or the last line, and is no farther from one of
-            // them than from the rest.
+            // them than from the rest. Where a float steps by more than 1 the moved point can be on a line, so whether the
+            // point is in a line is decided before the move.
             float lowest = float.PositiveInfinity;
             float highest = float.NegativeInfinity;
             for (int i = 0; i < count; i++)
@@ -63,7 +64,7 @@ internal static class TextHitTester
                 highest = Math.Max(highest, high);
             }
 
-            across = Math.Clamp(across, lowest - 1, highest + 1);
+            float moved = Math.Clamp(across, lowest - 1, highest + 1);
             float nearest = float.PositiveInfinity;
             for (int i = 0; i < count; i++)
             {
@@ -75,7 +76,7 @@ internal static class TextHitTester
                     break;
                 }
 
-                float distance = across < low ? low - across : across - high;
+                float distance = moved < low ? low - moved : moved - high;
                 if (distance < nearest)
                 {
                     nearest = distance;
