@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
@@ -29,6 +30,8 @@ internal class DefaultShaper : BaseShaper
     protected static readonly Tag NumrTag = Tag.Parse("numr");
 
     protected static readonly Tag DnomTag = Tag.Parse("dnom");
+
+    protected static readonly Tag RandTag = Tag.Parse("rand");
 
     protected static readonly Tag CcmpTag = Tag.Parse("ccmp");
 
@@ -161,6 +164,8 @@ internal class DefaultShaper : BaseShaper
                 this.AddFeature(collection, i, 1, RtlmTag);
             }
         }
+
+        this.AddFeature(collection, index, count, RandTag);
 
         // TODO: Fractional feature should be assigned here but disabled.
         // They should then be enabled in AssignFeatures.
@@ -394,7 +399,11 @@ internal class DefaultShaper : BaseShaper
     /// <param name="feature">The tag of the feature.</param>
     /// <returns>The planned feature.</returns>
     protected PlannedFeature Plan(Tag feature)
-        => new(feature, this.manualJoiners.TryGetValue(feature, out ManualJoiners joiners) ? joiners : ManualJoiners.None, this.IsPerSyllable(feature));
+        => new(
+            feature,
+            this.manualJoiners.TryGetValue(feature, out ManualJoiners joiners) ? joiners : ManualJoiners.None,
+            this.IsPerSyllable(feature),
+            Random: feature == RandTag && !this.featureTags.Contains(RandTag));
 
     /// <summary>
     /// Gets a value indicating whether the GSUB lookups of a feature match only glyphs of the syllable of the glyph that

@@ -103,10 +103,16 @@ internal sealed class LookupType3Format1SubTable : LookupSubTable
 
         if (offset > -1)
         {
-            // TODO: We're just choosing the first alternative here.
-            // It looks like the choice is arbitrary and should be determined by
-            // the client.
-            collection.Replace(index, this.alternateSetTables[offset].AlternateGlyphs[0]);
+            // A feature that is on takes the first alternate. HarfBuzz gives rand, when the caller does not, a value that
+            // picks one at random.
+            ushort[] alternates = this.alternateSetTables[offset].AlternateGlyphs;
+            if (alternates.Length == 0)
+            {
+                return false;
+            }
+
+            int alternate = features.Random ? (int)(collection.NextRandom() % (uint)alternates.Length) : 0;
+            collection.Replace(index, alternates[alternate]);
             return true;
         }
 
