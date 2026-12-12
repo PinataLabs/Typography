@@ -65,7 +65,6 @@ in-house/automatic-fractions.tests:1	No automatic fractions: HarfBuzz applies nu
 in-house/automatic-fractions.tests:2	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
 in-house/automatic-fractions.tests:3	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
 in-house/arabic-stch.tests	No Arabic stch: HarfBuzz stretches the glyphs of U+06DC and repeats the .repeat glyph.
-in-house/rand.tests:3	No rand: HarfBuzz picks an alternate with its fixed pseudo-random seed; the library picks the first.
 in-house/variations.tests:7	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
 in-house/variations.tests:8	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
 in-house/variations.tests:9	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
