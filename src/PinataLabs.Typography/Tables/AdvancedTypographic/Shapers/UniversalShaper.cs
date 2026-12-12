@@ -384,16 +384,16 @@ internal sealed class UniversalShaper : DefaultShaper
             // Move things forward
             if (info?.Category == "R" && end - start > 1)
             {
-                // Got a repha. Reorder it to after first base, before first halant.
+                // Got a repha. Reorder it towards the end, but before the first post-base glyph.
                 for (int i = start + 1; i < end; i++)
                 {
                     GlyphShapingData current = substitutionCollection[i];
-                    info = current.UniversalShapingEngineInfo;
-                    if (IsBase(info) || IsHalant(current))
+                    bool isPostBase = IsPostBase(current.UniversalShapingEngineInfo) || IsHalant(current);
+                    if (isPostBase || i == end - 1)
                     {
-                        // If we hit a halant, move before it; otherwise it's a base: move to it's
-                        // place, and shift things in between backward.
-                        if (IsHalant(current))
+                        // If we hit a post-base glyph, move before it; otherwise move to the end. Shift things in
+                        // between backward.
+                        if (isPostBase)
                         {
                             i--;
                         }
@@ -461,4 +461,8 @@ internal sealed class UniversalShaper : DefaultShaper
 
     private static bool IsBase(UniversalShapingEngineInfo? info)
         => info?.Category is "B" or "GB";
+
+    private static bool IsPostBase(UniversalShapingEngineInfo? info)
+        => info?.Category is "FAbv" or "FBlw" or "FPst" or "FMAbv" or "FMBlw" or "FMPst" or "MAbv" or "MBlw" or "MPst"
+            or "MPre" or "VAbv" or "VBlw" or "VPst" or "VPre" or "VMAbv" or "VMBlw" or "VMPst" or "VMPre";
 }
