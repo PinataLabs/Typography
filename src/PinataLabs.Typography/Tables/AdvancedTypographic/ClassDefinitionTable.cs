@@ -34,6 +34,51 @@ internal abstract class ClassDefinitionTable
             _ => throw new InvalidFontFileException($"Invalid value for 'classFormat' {classFormat}. Should be '1' or '2'.")
         };
     }
+
+    /// <summary>
+    /// Reads a class definition table that may be damaged. As in HarfBuzz, a table of a format that is not known puts
+    /// every glyph in class 0.
+    /// </summary>
+    /// <param name="reader">The big endian binary reader of the table that holds the class definition table.</param>
+    /// <param name="offset">The position of the class definition table from the beginning of that table.</param>
+    /// <returns>The class definition table, or <see langword="null"/> if it does not fit within the table.</returns>
+    public static ClassDefinitionTable? TryLoad(BigEndianBinaryReader reader, long offset)
+    {
+        if (!reader.IsWithinTable(offset, 2))
+        {
+            return null;
+        }
+
+        reader.Seek(offset, SeekOrigin.Begin);
+        ushort classFormat = reader.ReadUInt16();
+
+        // Format 1 has startGlyphID and glyphCount before 2-byte class values, format 2 has classRangeCount before 6-byte records.
+        (int headerSize, int recordSize) = classFormat switch
+        {
+            1 => (6, 2),
+            2 => (4, 6),
+            _ => (2, 0)
+        };
+
+        if (!reader.IsWithinTable(offset, headerSize))
+        {
+            return null;
+        }
+
+        reader.Seek(offset + headerSize - 2, SeekOrigin.Begin);
+        if (recordSize > 0 && !reader.IsWithinTable(offset + headerSize, (long)recordSize * reader.ReadUInt16()))
+        {
+            return null;
+        }
+
+        reader.Seek(offset + 2, SeekOrigin.Begin);
+        return classFormat switch
+        {
+            1 => ClassDefinitionFormat1Table.Load(reader),
+            2 => ClassDefinitionFormat2Table.Load(reader),
+            _ => ClassDefinitionFormat1Table.Empty
+        };
+    }
 }
 
 internal sealed class ClassDefinitionFormat1Table : ClassDefinitionTable
@@ -46,6 +91,11 @@ internal sealed class ClassDefinitionFormat1Table : ClassDefinitionTable
         this.startGlyphId = startGlyphId;
         this.classValueArray = classValueArray;
     }
+
+    /// <summary>
+    /// Gets a table that puts every glyph in class 0.
+    /// </summary>
+    public static ClassDefinitionFormat1Table Empty { get; } = new(0, []);
 
     public static ClassDefinitionFormat1Table Load(BigEndianBinaryReader reader)
     {

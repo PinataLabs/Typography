@@ -31,6 +31,37 @@ internal abstract class CoverageTable
         };
     }
 
+    /// <summary>
+    /// Reads a coverage table that may be damaged. As in HarfBuzz, a table of a format that is not known covers no glyph.
+    /// </summary>
+    /// <param name="reader">The big endian binary reader of the table that holds the coverage table.</param>
+    /// <param name="offset">The position of the coverage table from the beginning of that table.</param>
+    /// <returns>The coverage table, or <see langword="null"/> if it does not fit within the table.</returns>
+    public static CoverageTable? TryLoad(BigEndianBinaryReader reader, long offset)
+    {
+        if (!reader.IsWithinTable(offset, 2))
+        {
+            return null;
+        }
+
+        reader.Seek(offset, SeekOrigin.Begin);
+        ushort coverageFormat = reader.ReadUInt16();
+        if (coverageFormat is not (1 or 2))
+        {
+            return CoverageFormat1Table.Empty;
+        }
+
+        // Both formats have a count after the format, of 2-byte glyph IDs in format 1 and of 6-byte range records in format 2.
+        int recordSize = coverageFormat == 1 ? 2 : 6;
+        if (!reader.IsWithinTable(offset, 4) || !reader.IsWithinTable(offset + 4, (long)recordSize * reader.ReadUInt16()))
+        {
+            return null;
+        }
+
+        reader.Seek(offset + 2, SeekOrigin.Begin);
+        return coverageFormat == 1 ? CoverageFormat1Table.Load(reader) : CoverageFormat2Table.Load(reader);
+    }
+
     public static CoverageTable[] LoadArray(BigEndianBinaryReader reader, long offset, ReadOnlySpan<ushort> coverageOffsets)
     {
         var tables = new CoverageTable[coverageOffsets.Length];
@@ -49,6 +80,11 @@ internal sealed class CoverageFormat1Table : CoverageTable
 
     internal CoverageFormat1Table(ushort[] glyphArray)
         => this.glyphArray = glyphArray;
+
+    /// <summary>
+    /// Gets a table that covers no glyph.
+    /// </summary>
+    public static CoverageFormat1Table Empty { get; } = new([]);
 
     public override int CoverageIndexOf(ushort glyphId)
     {
