@@ -83,35 +83,34 @@ internal static class LookupType3SubTable
             out int next)
         {
             next = index + 1;
-            if (count <= 1)
-            {
-                return false;
-            }
 
             // Implements Cursive Attachment Positioning Subtable:
             // https://docs.microsoft.com/en-us/typography/opentype/spec/gpos#lookup-type-3-cursive-attachment-positioning-subtable
-            ushort glyphId = collection[index].GlyphId;
+            // As in HarfBuzz, the lookup applies to the glyph that enters, and attaches it to the glyph before it, past the
+            // glyphs that the lookup flags skip and the joiners that the lookup skips. A context that applies the lookup to
+            // the second glyph of a pair so attaches the pair.
+            int entryIndex = index;
+            ushort glyphId = collection[entryIndex].GlyphId;
             if (glyphId == 0)
             {
                 return false;
             }
 
-            // As in HarfBuzz, the next glyph is past the glyphs that the lookup flags skip and the joiners that the lookup skips.
-            int nextIndex = new SkippingGlyphIterator(fontMetrics, collection, index, this.LookupFlags, features.InputIgnorables).Next();
-            if (nextIndex >= index + count)
+            int exitIndex = new SkippingGlyphIterator(fontMetrics, collection, entryIndex, this.LookupFlags, features.InputIgnorables).Increment(-1);
+            if (exitIndex < collection.RunStart)
             {
                 return false;
             }
 
-            ushort nextGlyphId = collection[nextIndex].GlyphId;
-            if (nextGlyphId == 0)
+            ushort exitGlyphId = collection[exitIndex].GlyphId;
+            if (exitGlyphId == 0)
             {
                 return false;
             }
 
-            bool horizontal = !collection[index].IsInUprightRun;
+            bool horizontal = !collection[exitIndex].IsInUprightRun;
 
-            int entryCoverage = this.coverageTable.CoverageIndexOf(collection[nextIndex].GlyphId);
+            int entryCoverage = this.coverageTable.CoverageIndexOf(glyphId);
             if (entryCoverage < 0)
             {
                 return false;
@@ -123,7 +122,7 @@ internal static class LookupType3SubTable
                 return false;
             }
 
-            int exitCoverage = this.coverageTable.CoverageIndexOf(collection[index].GlyphId);
+            int exitCoverage = this.coverageTable.CoverageIndexOf(exitGlyphId);
             if (exitCoverage < 0)
             {
                 return false;
@@ -135,8 +134,8 @@ internal static class LookupType3SubTable
                 return false;
             }
 
-            GlyphShapingData exitGlyph = collection[index];
-            GlyphShapingData entryGlyph = collection[nextIndex];
+            GlyphShapingData exitGlyph = collection[exitIndex];
+            GlyphShapingData entryGlyph = collection[entryIndex];
 
             // The delta of a variation instance makes an anchor fractional. As in HarfBuzz, the advance of each glyph takes
             // its anchor rounded on its own, and the offset between the glyphs is the difference of the anchors rounded once.
@@ -168,16 +167,16 @@ internal static class LookupType3SubTable
             else
             {
                 // Vertical, top to bottom. The advance height goes down the line, against y.
-                exitGlyph.Bounds.Height = -(exitXY.YCoordinate + exitGlyph.Bounds.Y - OriginY(collection, index));
+                exitGlyph.Bounds.Height = -(exitXY.YCoordinate + exitGlyph.Bounds.Y - OriginY(collection, exitIndex));
 
-                int delta = entryXY.YCoordinate + entryGlyph.Bounds.Y - OriginY(collection, nextIndex);
+                int delta = entryXY.YCoordinate + entryGlyph.Bounds.Y - OriginY(collection, entryIndex);
                 entryGlyph.Bounds.Height += delta;
                 entryGlyph.Bounds.Y -= delta;
             }
 
             // As in HarfBuzz, the first glyph of a chain is its root, or the last one with the RightToLeft flag.
-            int child = index;
-            int parent = nextIndex;
+            int child = exitIndex;
+            int parent = entryIndex;
             int xOffset = AdvancedTypographicUtils.Round(entryAnchor.XCoordinate - exitAnchor.XCoordinate);
             int yOffset = AdvancedTypographicUtils.Round(entryAnchor.YCoordinate - exitAnchor.YCoordinate);
             if (!this.LookupFlags.HasFlag(LookupFlags.RightToLeft))
@@ -192,7 +191,7 @@ internal static class LookupType3SubTable
             // chain and reverse the link direction, such that the whole tree of its
             // previous connection now attaches to new parent.Watch out for case
             // where new parent is on the path from old chain...
-            ReverseCursiveMinorOffset(collection, index, child, horizontal, parent);
+            ReverseCursiveMinorOffset(collection, exitIndex, child, horizontal, parent);
 
             GlyphShapingData c = collection[child];
             c.CursiveAttachment = parent - child;
