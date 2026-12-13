@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Add PinataLabs.Typography to a .NET project, from a project reference or from a local NuGet package.
+description: Add PinataLabs.Typography to a .NET project from NuGet, or build it from source.
 ---
 
 ## Requirements
@@ -14,7 +14,24 @@ description: Add PinataLabs.Typography to a .NET project, from a project referen
 
 ## Get the package
 
-The package is not yet published to NuGet. Until it is, build it from source.
+Install the package from [NuGet](https://www.nuget.org/packages/PinataLabs.Typography):
+
+```bash
+dotnet add package PinataLabs.Typography
+```
+
+NuGet also installs `PinataLabs.Typography.Unicode`, at the same version.
+
+To use only the Unicode algorithms and character properties, without the font code, install
+[`PinataLabs.Typography.Unicode`](https://www.nuget.org/packages/PinataLabs.Typography.Unicode) on its own:
+
+```bash
+dotnet add package PinataLabs.Typography.Unicode
+```
+
+## Build from source
+
+Build from source to try a change that is not yet released.
 
 1. Clone the repository and build it:
 
