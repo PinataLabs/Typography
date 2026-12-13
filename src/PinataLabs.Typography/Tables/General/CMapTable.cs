@@ -229,6 +229,12 @@ internal sealed class CMapTable : Table
                 case 4:
                     tables.AddRange(Format4SubTable.Load(encoding, reader));
                     break;
+                case 6:
+                    tables.AddRange(TrimmedSubTable.Load(encoding, reader, wide: false));
+                    break;
+                case 10:
+                    tables.AddRange(TrimmedSubTable.Load(encoding, reader, wide: true));
+                    break;
                 case 12:
                     tables.AddRange(Format12SubTable.Load(encoding, reader, manyToOne: false));
                     break;
