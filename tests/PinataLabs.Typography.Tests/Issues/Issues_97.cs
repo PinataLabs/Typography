@@ -9,8 +9,10 @@ namespace PinataLabs.Typography.Tests.Issues;
 public class Issues_97
 {
     [Test]
-    public async Task ShouldNotThrowNullReferenceExceptionWhenReaderCannotBeCreatedForTable()
+    public async Task FontWithoutNameTableHasEmptyNames()
     {
-        await Assert.That(() => FontDescription.LoadDescription(TestFonts.Issues.Issue97File)).ThrowsExactly<InvalidFontTableException>();
+        FontDescription description = FontDescription.LoadDescription(TestFonts.Issues.Issue97File);
+
+        await Assert.That(description.FontNameInvariantCulture).IsEqualTo(string.Empty);
     }
 }

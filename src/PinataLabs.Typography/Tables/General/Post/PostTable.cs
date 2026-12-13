@@ -60,11 +60,12 @@ internal class PostTable : Table
 
     public uint MaxMemType1 { get; }
 
-    public static PostTable? Load(FontReader fontReader)
+    // HarfBuzz shapes a font that has no 'post' table, so the font loads as if the table had no glyph names and its values were 0.
+    public static PostTable Load(FontReader fontReader)
     {
         if (!fontReader.TryGetReaderAtTablePosition(TableName, out BigEndianBinaryReader? binaryReader))
         {
-            return null;
+            return new PostTable(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, []);
         }
 
         using (binaryReader)

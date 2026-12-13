@@ -145,11 +145,12 @@ internal class NameTable : Table
         return usaVersion ?? firstWindows ?? first;
     }
 
-    public static NameTable? Load(FontReader fontReader)
+    // HarfBuzz shapes a font that has no 'name' table, so the font loads with no names, as if its table had no records.
+    public static NameTable Load(FontReader fontReader)
     {
         if (!fontReader.TryGetReaderAtTablePosition(TableName, out BigEndianBinaryReader? binaryReader))
         {
-            throw new InvalidFontTableException($"Table '{TableName}' is missing", TableName);
+            return new NameTable([], []);
         }
 
         using (binaryReader)
