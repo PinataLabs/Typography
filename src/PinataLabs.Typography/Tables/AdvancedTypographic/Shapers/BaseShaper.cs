@@ -41,6 +41,8 @@ internal abstract class BaseShaper
 
         RecalculateCount(collection, ref collectionCount, ref count);
 
+        // HarfBuzz sets up the masks of the automatic fractions before those of the shaper, for every shaper.
+        this.AssignAutomaticFractions(collection, index, count);
         this.AssignFeatures(collection, index, count);
     }
 
@@ -74,7 +76,17 @@ internal abstract class BaseShaper
     /// <param name="collection">The glyph shaping collection.</param>
     /// <param name="index">The zero-based index of the elements to assign.</param>
     /// <param name="count">The number of elements to assign.</param>
-    protected abstract void AssignFeatures(IGlyphShapingCollection collection, int index, int count);
+    protected virtual void AssignFeatures(IGlyphShapingCollection collection, int index, int count)
+    {
+    }
+
+    /// <summary>
+    /// Assigns the fraction features to the decimal digits around each fraction slash within the collection.
+    /// </summary>
+    /// <param name="collection">The glyph shaping collection.</param>
+    /// <param name="index">The zero-based index of the elements to assign.</param>
+    /// <param name="count">The number of elements to assign.</param>
+    protected abstract void AssignAutomaticFractions(IGlyphShapingCollection collection, int index, int count);
 
     public abstract IReadOnlyList<ShapingStage> GetShapingStages();
 

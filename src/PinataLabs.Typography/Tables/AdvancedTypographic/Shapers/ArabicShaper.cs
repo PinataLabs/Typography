@@ -126,10 +126,7 @@ internal sealed class ArabicShaper : DefaultShaper
 
     /// <inheritdoc/>
     protected override void AssignFeatures(IGlyphShapingCollection collection, int index, int count)
-    {
-        base.AssignFeatures(collection, index, count);
-        AssignJoiningForms(collection, index, count, this.DisabledFeatureTags);
-    }
+        => AssignJoiningForms(collection, index, count, this.DisabledFeatureTags);
 
     /// <summary>
     /// Enables on each glyph the feature of the joining form that its letter takes between its neighbours.
