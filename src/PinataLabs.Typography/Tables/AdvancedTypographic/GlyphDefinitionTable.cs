@@ -42,10 +42,15 @@ internal sealed class GlyphDefinitionTable : Table
             return null;
         }
 
-        GlyphDefinitionTable table;
+        GlyphDefinitionTable? table;
         using (binaryReader)
         {
             table = Load(binaryReader);
+        }
+
+        if (table is null)
+        {
+            return null;
         }
 
         // The store reads its deltas from the bytes of the table, which the reader of the other subtables does not give.
@@ -86,7 +91,12 @@ internal sealed class GlyphDefinitionTable : Table
         return true;
     }
 
-    public static GlyphDefinitionTable Load(BigEndianBinaryReader reader)
+    /// <summary>
+    /// Reads the GDEF header and its subtables as HarfBuzz sanitizes them.
+    /// </summary>
+    /// <param name="reader">The big endian binary reader of the GDEF table.</param>
+    /// <returns>The table, or <see langword="null"/> if its major version is not 1 or the table is shorter than the header of its version.</returns>
+    public static GlyphDefinitionTable? Load(BigEndianBinaryReader reader)
     {
         // Header version 1.0
         // Type      | Name                     | Description
@@ -141,8 +151,28 @@ internal sealed class GlyphDefinitionTable : Table
         // ----------|--------------------------|--------------------------------------------------------------------------------------------------------
         // Offset32  | itemVarStoreOffset       | Offset to the Item Variation Store table, from beginning of GDEF header (may be NULL).
         // ----------|--------------------------|--------------------------------------------------------------------------------------------------------
+        if (!reader.IsWithinTable(0, 4))
+        {
+            return null;
+        }
+
         ushort majorVersion = reader.ReadUInt16();
         ushort minorVersion = reader.ReadUInt16();
+
+        // A minor version above 3 has the header of version 1.4, which adds five 32-bit offsets for fonts of more than
+        // 65535 glyphs. HarfBuzz requires the room for them, and this reads the fields of version 1.3.
+        int headerSize = minorVersion switch
+        {
+            < 2 => 12,
+            2 => 14,
+            3 => 18,
+            _ => 38
+        };
+
+        if (majorVersion != 1 || !reader.IsWithinTable(0, headerSize))
+        {
+            return null;
+        }
 
         ushort glyphClassDefOffset = reader.ReadUInt16();
         _ = reader.ReadUInt16(); // attachListOffset, which shaping does not use.
@@ -151,19 +181,14 @@ internal sealed class GlyphDefinitionTable : Table
         ushort markGlyphSetsDefOffset = 0;
         uint itemVarStoreOffset = 0;
 
-        switch (minorVersion)
+        if (minorVersion >= 2)
         {
-            case 0:
-                break;
-            case 2:
-                markGlyphSetsDefOffset = reader.ReadUInt16();
-                break;
-            case 3:
-                markGlyphSetsDefOffset = reader.ReadUInt16();
-                itemVarStoreOffset = reader.ReadUInt32();
-                break;
-            default:
-                throw new InvalidFontFileException($"Invalid value for 'minor version' {minorVersion} of GDEF table. Should be '0', '2' or '3'.");
+            markGlyphSetsDefOffset = reader.ReadUInt16();
+        }
+
+        if (minorVersion >= 3)
+        {
+            itemVarStoreOffset = reader.ReadUInt32();
         }
 
         ClassDefinitionTable? classDefinitionTable = glyphClassDefOffset is 0 ? null : ClassDefinitionTable.TryLoad(reader, glyphClassDefOffset);
