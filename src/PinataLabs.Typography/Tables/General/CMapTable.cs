@@ -19,15 +19,18 @@ internal sealed class CMapTable : Table
     // HarfBuzz looks a code point of U+0000 to U+00FF that a symbol subtable lacks up again at U+F000 plus the code point.
     private const int SymbolPrivateUseBase = 0xF000;
 
+    private const ushort SimplifiedArabicFontPage = 0xB200;
+    private const ushort TraditionalArabicFontPage = 0xB300;
+
     private const int NotRead = int.MaxValue;
 
     private readonly CMapSubTable? subtable;
-    private readonly bool symbol;
+    private readonly SymbolRemap symbolRemap;
     private readonly bool macRoman;
     private readonly Format14SubTable? variationSequences;
     private CodePoint[]? codepoints;
 
-    public CMapTable(IEnumerable<CMapSubTable> tables, IReadOnlyList<EncodingRecord>? encodingRecords = null)
+    public CMapTable(IEnumerable<CMapSubTable> tables, IReadOnlyList<EncodingRecord>? encodingRecords = null, ushort fontPage = 0)
     {
         this.EncodingRecords = encodingRecords ?? [];
         this.Tables = tables.ToArray();
@@ -35,10 +38,25 @@ internal sealed class CMapTable : Table
             .Where(t => t is not Format14SubTable && GetPreferredOrder(t.Platform, t.Encoding) != NotRead)
             .OrderBy(t => GetPreferredOrder(t.Platform, t.Encoding))
             .FirstOrDefault();
-        this.symbol = this.subtable is { Platform: PlatformIDs.Windows, Encoding: 0 };
+        this.symbolRemap = this.subtable is not { Platform: PlatformIDs.Windows, Encoding: 0 } ? SymbolRemap.None : fontPage switch
+        {
+            0 => SymbolRemap.LowByte,
+            SimplifiedArabicFontPage => SymbolRemap.SimplifiedArabic,
+            TraditionalArabicFontPage => SymbolRemap.TraditionalArabic,
+            _ => SymbolRemap.None,
+        };
         this.macRoman = this.subtable is { Platform: PlatformIDs.Macintosh };
         this.variationSequences = this.Tables.OfType<Format14SubTable>()
             .FirstOrDefault(t => t.Platform == PlatformIDs.Unicode && t.Encoding == 5);
+    }
+
+    // How HarfBuzz looks a code point that a symbol subtable lacks up again, which the font page of the OS/2 table decides.
+    private enum SymbolRemap
+    {
+        None,
+        LowByte,
+        SimplifiedArabic,
+        TraditionalArabic,
     }
 
     internal CMapSubTable[] Tables { get; }
@@ -149,10 +167,15 @@ internal sealed class CMapTable : Table
             return true;
         }
 
-        if (this.symbol
-            && codePoint.Value <= 0xFF
-            && this.subtable.TryGetGlyphId(new CodePoint(SymbolPrivateUseBase + codePoint.Value), out glyphId)
-            && glyphId > 0)
+        int remapped = this.symbolRemap switch
+        {
+            SymbolRemap.LowByte when codePoint.Value <= 0xFF => SymbolPrivateUseBase + codePoint.Value,
+            SymbolRemap.SimplifiedArabic => ArabicPuaTable.GetSimplified(codePoint.Value),
+            SymbolRemap.TraditionalArabic => ArabicPuaTable.GetTraditional(codePoint.Value),
+            _ => 0,
+        };
+
+        if (remapped > 0 && this.subtable.TryGetGlyphId(new CodePoint(remapped), out glyphId) && glyphId > 0)
         {
             return true;
         }
@@ -179,16 +202,16 @@ internal sealed class CMapTable : Table
         }
 
         HashSet<int> values = [.. subtableValues];
-        if (this.symbol)
+        values.UnionWith(this.symbolRemap switch
         {
-            values.UnionWith(values
-                .Where(v => v is >= SymbolPrivateUseBase and <= SymbolPrivateUseBase + 0xFF)
-                .Select(v => v - SymbolPrivateUseBase)
-                .ToArray());
-        }
+            SymbolRemap.LowByte => Enumerable.Range(0, 0x100),
+            SymbolRemap.SimplifiedArabic => ArabicPuaTable.GetSimplifiedCodePoints(),
+            SymbolRemap.TraditionalArabic => ArabicPuaTable.GetTraditionalCodePoints(),
+            _ => [],
+        });
 
         // The subtable may list code points that give no glyph: all 256 of format 0, the 0xFFFF sentinel of format 4,
-        // and the U+00xx of a symbol subtable that lacks the U+F0xx.
+        // and the code points of a symbol remap whose PUA code point the subtable lacks.
         return this.codepoints = values
             .OrderBy(v => v)
             .Select(v => new CodePoint(v))
@@ -198,11 +221,12 @@ internal sealed class CMapTable : Table
 
     public static CMapTable Load(FontReader reader)
     {
+        ushort fontPage = reader.TryGetTable<OS2Table>()?.FontPage ?? 0;
         using BigEndianBinaryReader binaryReader = reader.GetReaderAtTablePosition(TableName);
-        return Load(binaryReader);
+        return Load(binaryReader, fontPage);
     }
 
-    public static CMapTable Load(BigEndianBinaryReader reader)
+    public static CMapTable Load(BigEndianBinaryReader reader, ushort fontPage = 0)
     {
         ushort version = reader.ReadUInt16();
         ushort numTables = reader.ReadUInt16();
@@ -241,6 +265,6 @@ internal sealed class CMapTable : Table
             }
         }
 
-        return new CMapTable(tables, encodings);
+        return new CMapTable(tables, encodings, fontPage);
     }
 }
