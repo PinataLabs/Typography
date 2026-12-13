@@ -90,10 +90,11 @@ internal sealed class ShapingSuiteOptions
     /// Reads the options of a case.
     /// </summary>
     /// <param name="text">The options, such as <c>--features="test" --no-glyph-names</c>.</param>
+    /// <param name="input">The text that the case shapes.</param>
     /// <param name="options">The options, when the runner can map them.</param>
     /// <param name="skip">Why the case is skipped, when it cannot.</param>
     /// <returns><see langword="true"/> when the runner can map every option.</returns>
-    public static bool TryParse(string text, out ShapingSuiteOptions? options, out string? skip)
+    public static bool TryParse(string text, string input, out ShapingSuiteOptions? options, out string? skip)
     {
         options = null;
         List<ShapingFeature> features = [];
