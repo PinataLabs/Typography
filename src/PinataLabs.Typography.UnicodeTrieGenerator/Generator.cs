@@ -495,6 +495,7 @@ public static partial class Generator
         GenerateLineBreakTrie();
         UnicodeTrie ugc = GenerateUnicodeCategoryTrie();
         GenerateScriptTrie();
+        GenerateScriptExtensions();
         GenerateGraphemeBreakTrie();
         GenerateWordBreakTrie();
         GenerateSentenceBreakTrie();
@@ -789,7 +790,6 @@ public static partial class Generator
         var regex = new Regex(@"^([0-9A-F]+)(?:\.\.([0-9A-F]+))?\s*;\s*(.*?)\s*#");
         var builder = new UnicodeTrieBuilder((uint)ScriptClass.Unknown);
 
-        // TODO: Figure out how to map to shared categories via ScripExtensions.txt
         using (StreamReader sr = GetStreamReader("Scripts.txt"))
         {
             string? line;

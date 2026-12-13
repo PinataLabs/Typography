@@ -18,6 +18,7 @@ internal static class UnicodeData
     private static readonly Lazy<UnicodeTrie> LazyWordBreakTrie = new(() => GetWordBreakTrie());
     private static readonly Lazy<UnicodeTrie> LazySentenceBreakTrie = new(() => GetSentenceBreakTrie());
     private static readonly Lazy<UnicodeTrie> LazyScriptTrie = new(() => GetScriptTrie());
+    private static readonly Lazy<UnicodeTrie> LazyScriptExtensionsTrie = new(() => GetScriptExtensionsTrie());
     private static readonly Lazy<UnicodeTrie> LazyCategoryTrie = new(() => GetCategoryTrie());
     private static readonly Lazy<UnicodeTrie> LazyArabicShapingTrie = new(() => GetArabicShapingTrie());
     private static readonly Lazy<UnicodeTrie> LazyIndicSyllabicCategoryTrie = new(() => GetIndicSyllabicCategoryTrie());
@@ -66,6 +67,12 @@ internal static class UnicodeData
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ScriptClass GetScriptClass(uint codePoint) => (ScriptClass)LazyScriptTrie.Value.Get(codePoint);
 
+    /// <summary>
+    /// Gets the Script_Extensions of the code point, or an empty set when they are its Script alone.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ScriptClass[] GetScriptExtensions(uint codePoint) => ScriptExtensionsData.Sets[LazyScriptExtensionsTrie.Value.Get(codePoint)];
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static uint GetJoiningClass(uint codePoint) => LazyArabicShapingTrie.Value.Get(codePoint);
 
@@ -107,6 +114,8 @@ internal static class UnicodeData
     private static UnicodeTrie GetSentenceBreakTrie() => new(SentenceBreakTrie.DeflatedData);
 
     private static UnicodeTrie GetScriptTrie() => new(ScriptTrie.DeflatedData);
+
+    private static UnicodeTrie GetScriptExtensionsTrie() => new(ScriptExtensionsTrie.DeflatedData);
 
     private static UnicodeTrie GetCategoryTrie() => new(UnicodeCategoryTrie.DeflatedData);
 

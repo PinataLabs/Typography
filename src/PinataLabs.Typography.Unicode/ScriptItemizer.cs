@@ -30,8 +30,11 @@ namespace PinataLabs.Typography.Unicode;
 /// before it takes the script of the text before it.
 /// </para>
 /// <para>
-/// This reads the Script property and not Script_Extensions. A character that several scripts use, such as
-/// U+0640 ARABIC TATWEEL, takes the script it is named for.
+/// A character of another script whose Script_Extensions contain the script of the run stays in the run, as
+/// <see cref="ScriptExtensions"/> says: U+1133C GRANTHA SIGN NUKTA in Tamil text is Tamil. A run whose first character
+/// with a script has Script_Extensions takes the script of the next character with a script when its Script_Extensions
+/// contain that script, and its own Script otherwise. A character of the scripts Common or Inherited joins any run,
+/// whatever its Script_Extensions.
 /// </para>
 /// <para>
 /// Han, Hiragana and Katakana are one run in Japanese text, as <see cref="HanAndKana"/> joins them, when the caller
@@ -65,6 +68,9 @@ internal static class ScriptItemizer
 
         List<OpenBracket>? brackets = null;
         ScriptClass script = ScriptClass.Common;
+
+        // The first character of the run with a script, while no other character with a script follows it.
+        CodePoint? first = null;
         bool onlyUnknown = true;
         int from = start;
         for (int index = start; index < end;)
@@ -86,17 +92,29 @@ internal static class ScriptItemizer
                 if (script == ScriptClass.Common)
                 {
                     script = codePointScript;
+                    first = codePoint;
                     ResolveOpenBrackets(brackets, script);
                 }
                 else if (joinsHanAndKana && HanAndKana.Contains(script) && HanAndKana.Contains(codePointScript))
                 {
                     script = HanAndKana.Join(script, codePointScript);
+                    first = null;
                 }
-                else if (codePointScript != script)
+                else if (codePointScript == script || ScriptExtensions.Contains(codePoint, script))
+                {
+                    first = null;
+                }
+                else if (first is CodePoint only && ScriptExtensions.Contains(only, codePointScript))
+                {
+                    script = codePointScript;
+                    first = null;
+                }
+                else
                 {
                     runs.Add(new ScriptRun(from, index - from, script));
                     from = index;
                     script = codePointScript;
+                    first = codePoint;
                 }
             }
 
