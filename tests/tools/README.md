@@ -1345,10 +1345,11 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 
 `generate_cmap_format4_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/CMapFormat4.ttf` and writes
 `CMapFormat4.harfbuzz.json` next to it (issue #344). Each row is a `cmap` table with one (3,1) format 4 subtable built
-by hand, and the glyphs that HarfBuzz 15.0.0 gives for some code points. The cases cover idRangeOffset with a non-zero
-idDelta, a glyph past 65535, a glyph ID array entry of 0, an index past the array, and segments that are unsorted,
-overlap or start after their end. `CMapFormat4Tests` writes each table over the `cmap` table of the font and checks
-that the library gives the glyphs that HarfBuzz gives.
+by hand, the glyphs that HarfBuzz 15.0.0 gives for some code points, and the code points that HarfBuzz lists for the
+face (`hb_face_collect_unicodes`). The cases cover idRangeOffset with a non-zero idDelta, a glyph past 65535, a glyph
+ID array entry of 0, an index past the array, segments that are unsorted, overlap or start after their end, and a
+later segment that removes code points that an earlier one added. `CMapFormat4Tests` writes each table over the `cmap`
+table of the font and checks that the library gives the glyphs and lists the code points that HarfBuzz does.
 
 To write the reference again, install fontTools and uharfbuzz and run this from the repository root:
 
