@@ -30,39 +30,36 @@ internal sealed class Format4SubTable : CMapSubTable
 
     public override bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
     {
-        int charAsInt = codePoint.Value;
+        glyphId = 0;
+        int code = codePoint.Value;
 
-        for (int i = 0; i < this.Segments.Length; i++)
+        // As in HarfBuzz, the segments are neither sorted nor checked, so the end is compared before the start.
+        int i = BinarySearch(this.Segments, code, static (s, key) => key > s.End ? 1 : key < s.Start ? -1 : 0);
+        if (i < 0)
         {
-            ref Segment seg = ref this.Segments[i];
-
-            if (seg.End >= charAsInt && seg.Start <= charAsInt)
-            {
-                if (seg.Offset == 0)
-                {
-                    glyphId = (ushort)((charAsInt + seg.Delta) & ushort.MaxValue);
-                    return true;
-                }
-                else
-                {
-                    long offset = (seg.Offset / 2) + (charAsInt - seg.Start);
-                    long index = offset - this.Segments.Length + seg.Index;
-
-                    // The offset is untrusted and may point outside the glyph id array.
-                    if ((ulong)index >= (ulong)this.GlyphIds.Length)
-                    {
-                        glyphId = 0;
-                        return false;
-                    }
-
-                    glyphId = this.GlyphIds[index];
-                    return true;
-                }
-            }
+            return false;
         }
 
-        glyphId = 0;
-        return false;
+        Segment seg = this.Segments[i];
+        int glyph;
+        if (seg.Offset == 0)
+        {
+            glyph = code + seg.Delta;
+        }
+        else
+        {
+            // HarfBuzz computes the index in unsigned arithmetic, so a negative index wraps past the end of the array.
+            uint index = (uint)(seg.Offset / 2) + (uint)(code - seg.Start) + (uint)i - (uint)this.Segments.Length;
+            if (index >= (uint)this.GlyphIds.Length || this.GlyphIds[index] == 0)
+            {
+                return false;
+            }
+
+            glyph = this.GlyphIds[index] + seg.Delta;
+        }
+
+        glyphId = (ushort)glyph;
+        return glyphId != 0;
     }
 
     public override IEnumerable<int> GetAvailableCodePoints()
