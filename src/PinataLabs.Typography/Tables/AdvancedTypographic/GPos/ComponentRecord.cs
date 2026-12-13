@@ -25,7 +25,7 @@ internal class ComponentRecord
         // | Offset16     | ligatureAnchorOffsets[markClassCount] | Array of offsets (one per class) to Anchor tables. Offsets are from                    |
         // |              |                                       | beginning of LigatureAttach table, ordered by class (offsets may be NULL).             |
         // +--------------+---------------------------------------+----------------------------------------------------------------------------------------+
-        this.LigatureAnchorTables = new AnchorTable[markClassCount];
+        this.LigatureAnchorTables = new AnchorTable?[markClassCount];
         ushort[] ligatureAnchorOffsets = new ushort[markClassCount];
         for (int i = 0; i < markClassCount; i++)
         {
@@ -37,12 +37,17 @@ internal class ComponentRecord
         {
             if (ligatureAnchorOffsets[i] is not 0)
             {
-                this.LigatureAnchorTables[i] = AnchorTable.Load(reader, offset + ligatureAnchorOffsets[i]);
+                this.LigatureAnchorTables[i] = AnchorTable.TryLoad(reader, offset + ligatureAnchorOffsets[i]);
             }
         }
 
         reader.BaseStream.Position = position;
     }
 
-    public AnchorTable[] LigatureAnchorTables { get; }
+    /// <summary>
+    /// Gets the ligature anchor tables, one per mark class. An entry is null when its offset is null, or when its anchor
+    /// does not fit within the table: HarfBuzz checks these anchors only when it applies the lookup, and attaches no mark
+    /// by one that fails.
+    /// </summary>
+    public AnchorTable?[] LigatureAnchorTables { get; }
 }

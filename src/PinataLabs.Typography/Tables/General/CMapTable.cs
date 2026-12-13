@@ -34,10 +34,16 @@ internal sealed class CMapTable : Table
     {
         this.EncodingRecords = encodingRecords ?? [];
         this.Tables = tables.ToArray();
-        this.subtable = this.Tables
-            .Where(t => t is not Format14SubTable && GetPreferredOrder(t.Platform, t.Encoding) != NotRead)
-            .OrderBy(t => GetPreferredOrder(t.Platform, t.Encoding))
-            .FirstOrDefault();
+
+        // HarfBuzz picks the record by its platform and encoding before it looks at the format of its subtable, so a
+        // subtable of a format that it does not read, such as 2 or 8, hides those below it.
+        int preferred = this.EncodingRecords.Select(r => GetPreferredOrder(r.PlatformID, r.EncodingID))
+            .Concat(this.Tables.Select(t => GetPreferredOrder(t.Platform, t.Encoding)))
+            .DefaultIfEmpty(NotRead)
+            .Min();
+        this.subtable = preferred == NotRead
+            ? null
+            : this.Tables.FirstOrDefault(t => t is not Format14SubTable && GetPreferredOrder(t.Platform, t.Encoding) == preferred);
         this.symbolRemap = this.subtable is not { Platform: PlatformIDs.Windows, Encoding: 0 } ? SymbolRemap.None : fontPage switch
         {
             0 => SymbolRemap.LowByte,

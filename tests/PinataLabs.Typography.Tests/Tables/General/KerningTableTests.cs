@@ -49,7 +49,7 @@ public class KerningTableTests
 
         writer.WriteUInt16(0);
         writer.WriteUInt16(10);
-        writer.Write((byte)3);
+        writer.Write((byte)9);
         writer.Write((byte)1);
         writer.WriteUInt32(0xFFFFFFFF);
 

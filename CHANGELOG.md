@@ -164,6 +164,10 @@ Unicode conformance suites to that version.
   SYRIAC ABBREVIATION MARK, stretches over the glyphs after it, as in HarfBuzz. The glyphs that the font marks as fixed
   are placed once, and the glyphs that it marks as repeating are repeated to fill the width, in `TextShaper.Shape` and in
   layout (#276).
+- **The `kern` table formats 1 and 3, and cross-stream kerning.** Format 1 (Apple's state table) and format 3 (class
+  index) kern as in HarfBuzz 15.0.0, in OpenType and Apple `kern` tables alike. A cross-stream subtable moves the
+  second glyph of a pair across the line, and the glyphs after it keep that offset, as in HarfBuzz. A font whose
+  `kern` table has a cross-stream subtable gets no fallback mark placement (#334).
 
 ### Changed
 
@@ -280,6 +284,18 @@ Unicode conformance suites to that version.
   HarfBuzz. The font threw `EndOfStreamException` while it loaded. A null class definition offset in a context, chained
   context or pair adjustment subtable is a class definition that puts every glyph in class 0, and an anchor of a format
   that is not known is at 0,0. A cursive attachment whose anchor runs past the table attaches nothing (#273).
+- **The `kern` table is checked and applied as HarfBuzz does.** A `kern` table with a subtable whose header, length or
+  data runs past the table is dropped as a whole. Before, the subtables before it kerned, and a pair count past the end
+  threw `EndOfStreamException`. Each subtable splits its own value between the two glyphs of a pair, so two subtables
+  of -1 move the glyphs as HarfBuzz does, and a subtable with the override bit adds its value like any other. A pair
+  that includes glyph 0 is kerned (#334).
+- **The cmap subtable is picked by its platform and encoding before its format.** As in HarfBuzz, a (0,3) subtable of
+  format 2 or a (3,10) subtable of format 8, which the library does not read, hides a subtable of a lower rank, so the
+  font maps no character. Before, the library skipped it and mapped through the lower subtable (#334).
+- **GSUB and GPOS read Coverage and ClassDef formats 3 and 4, and a table of an unknown format is empty.** These are
+  the 24-bit forms of formats 1 and 2, which HarfBuzz 15.0.0 reads. A null Coverage offset is an empty coverage. An
+  anchor of a mark-to-base, mark-to-ligature or mark-to-mark lookup that runs past the table attaches nothing, and the
+  table is kept, as in HarfBuzz. Before, these threw `InvalidFontFileException`, or dropped the table (#336).
 
 ### Fixed
 
@@ -352,6 +368,13 @@ Unicode conformance suites to that version.
 - The cmap formats 6 and 10 are read. A font with only such a subtable had no glyphs mapped (#279).
 - The `kern` table format 2 (class kerning) is read, and so is the Apple `kern` header. Each subtable is found by its
   length (#280).
+- A ZWJ emoji sequence with U+FE0F forms its ligature, as in HarfBuzz. The lookup of a variation sequence paired a
+  character with the one two places after it, and after a match it dropped every later character of the grapheme
+  (#331).
+- The Arabic fallback forms the private use area ligatures of HarfBuzz, such as U+F201 for lam lam heh in a legacy
+  Traditional Arabic font. Its ligatures now come from the tables of HarfBuzz 15.0.0, in HarfBuzz's order (#333).
+- The Hangul, Indic, Khmer and universal shapers apply automatic fractions around U+2044, as HarfBuzz does for every
+  shaper (#335).
 
 ## [1.0.1] - 2026-12-10
 

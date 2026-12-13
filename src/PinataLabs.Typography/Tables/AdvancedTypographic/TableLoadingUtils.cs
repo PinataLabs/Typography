@@ -39,7 +39,7 @@ internal static class TableLoadingUtils
             seqRuleSets[i] = seqRuleSetOffsets[i] is 0 ? SequenceRuleSetTable.Empty : SequenceRuleSetTable.Load(reader, offset + seqRuleSetOffsets[i]);
         }
 
-        coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+        coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
         return seqRuleSets;
     }
 
@@ -71,7 +71,7 @@ internal static class TableLoadingUtils
         Span<ushort> classSeqRuleSetOffsets = classSeqRuleSetOffsetsBuffer.GetSpan();
         reader.ReadUInt16Array(classSeqRuleSetOffsets);
 
-        var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+        var coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
         classDefTable = ClassDefinitionTable.Load(reader, offset, classDefOffset);
 
         classSeqRuleSets = new ClassSequenceRuleSetTable[classSeqRuleSetCount];
@@ -108,11 +108,7 @@ internal static class TableLoadingUtils
         ushort[] coverageOffsets = reader.ReadUInt16Array(glyphCount);
         SequenceLookupRecord[] seqLookupRecords = SequenceLookupRecord.LoadArray(reader, seqLookupCount);
 
-        coverageTables = new CoverageTable[glyphCount];
-        for (int i = 0; i < coverageTables.Length; i++)
-        {
-            coverageTables[i] = CoverageTable.Load(reader, offset + coverageOffsets[i]);
-        }
+        coverageTables = CoverageTable.LoadArray(reader, offset, coverageOffsets);
 
         return seqLookupRecords;
     }
@@ -152,7 +148,7 @@ internal static class TableLoadingUtils
                 : ChainedSequenceRuleSetTable.Load(reader, offset + chainedSeqRuleSetOffsets[i]);
         }
 
-        coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+        coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
         return seqRuleSets;
     }
 
@@ -214,7 +210,7 @@ internal static class TableLoadingUtils
             }
         }
 
-        coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+        coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
         backtrackClassDefTable = ClassDefinitionTable.Load(reader, offset, backtrackClassDefOffset);
         inputClassDefTable = ClassDefinitionTable.Load(reader, offset, inputClassDefOffset);
         lookaheadClassDefTable = ClassDefinitionTable.Load(reader, offset, lookaheadClassDefOffset);

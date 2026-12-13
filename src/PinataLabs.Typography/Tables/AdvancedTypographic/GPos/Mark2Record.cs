@@ -25,7 +25,7 @@ internal class Mark2Record
         // |              |                                    | Mark2Array table, in class order (offsets may be NULL).                              |
         // +--------------+------------------------------------+--------------------------------------------------------------------------------------+
         ushort[] mark2AnchorOffsets = new ushort[markClassCount];
-        this.MarkAnchorTable = new AnchorTable[markClassCount];
+        this.MarkAnchorTable = new AnchorTable?[markClassCount];
         for (int i = 0; i < markClassCount; i++)
         {
             mark2AnchorOffsets[i] = reader.ReadOffset16();
@@ -36,7 +36,7 @@ internal class Mark2Record
         {
             if (mark2AnchorOffsets[i] != 0)
             {
-                this.MarkAnchorTable[i] = AnchorTable.Load(reader, offset + mark2AnchorOffsets[i]);
+                this.MarkAnchorTable[i] = AnchorTable.TryLoad(reader, offset + mark2AnchorOffsets[i]);
             }
         }
 
@@ -44,7 +44,9 @@ internal class Mark2Record
     }
 
     /// <summary>
-    /// Gets the mark anchor table.
+    /// Gets the mark2 anchor tables, one per mark class. An entry is null when its offset is null, or when its anchor
+    /// does not fit within the table: HarfBuzz checks these anchors only when it applies the lookup, and attaches no mark
+    /// by one that fails.
     /// </summary>
-    public AnchorTable[] MarkAnchorTable { get; }
+    public AnchorTable?[] MarkAnchorTable { get; }
 }

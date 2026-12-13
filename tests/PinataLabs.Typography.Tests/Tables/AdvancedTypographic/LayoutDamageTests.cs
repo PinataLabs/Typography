@@ -17,8 +17,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// <summary>
 /// A GSUB or GPOS table with a list, lookup or subtable that does not fit within it is dropped as a whole, and the font
 /// still loads and shapes, as HarfBuzz 15.0.0 drops a table that fails to sanitize (issue #273). A lookup of a type, or a
-/// subtable of a format, that HarfBuzz does not know is kept. tests/tools/generate_layout_damage_reference.py patches one
-/// field of the table for each case and records whether HarfBuzz keeps it.
+/// subtable, Coverage or ClassDef of a format, that HarfBuzz does not know is kept (issue #336). tests/tools/generate_layout_damage_reference.py patches one
+/// field of the table for each case and records whether HarfBuzz keeps it and how it positions a text with the font.
 /// </summary>
 public class LayoutDamageTests
 {
@@ -44,7 +44,9 @@ public class LayoutDamageTests
         Table? loaded = row.Table == "GSUB" ? reader.TryGetTable<GSubTable>() : reader.TryGetTable<GPosTable>();
 
         await Assert.That(loaded is not null).IsEqualTo(row.Kept);
-        await Assert.That(TextShaper.Shape(VariationFontBytes.Load(font).CreateFont(12), "ffi Aa")).IsNotEmpty();
+        ShapedGlyph[] glyphs = TextShaper.Shape(VariationFontBytes.Load(font).CreateFont(12), row.Text);
+        string actual = string.Join(" ", glyphs.Select(g => $"{g.GlyphId},{g.XAdvance},{g.XOffset},{g.YOffset}"));
+        await Assert.That(actual).IsEqualTo(string.Join(" ", row.Glyphs.Select(g => string.Join(",", g))));
     }
 
     private sealed class Reference
@@ -63,6 +65,10 @@ public class LayoutDamageTests
         public int[][] Patches { get; set; } = [];
 
         public bool Kept { get; set; }
+
+        public string Text { get; set; } = string.Empty;
+
+        public int[][] Glyphs { get; set; } = [];
 
         public string Key => $"{this.Table}: {this.Case}";
     }

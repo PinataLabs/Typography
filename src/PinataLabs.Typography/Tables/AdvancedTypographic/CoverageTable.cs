@@ -3,6 +3,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace PinataLabs.Typography.Tables.AdvancedTypographic;
@@ -19,15 +20,30 @@ internal abstract class CoverageTable
 {
     public abstract int CoverageIndexOf(ushort glyphId);
 
-    public static CoverageTable Load(BigEndianBinaryReader reader, long offset)
+    /// <summary>
+    /// Reads a coverage table of a GSUB or GPOS subtable. As in HarfBuzz, a null offset, or a table of a format that is
+    /// not known, covers no glyph.
+    /// </summary>
+    /// <param name="reader">The big endian binary reader of the table that holds the coverage table.</param>
+    /// <param name="parentOffset">The position of the subtable from the beginning of that table.</param>
+    /// <param name="offset">The offset of the coverage table from the beginning of the subtable.</param>
+    /// <returns>The coverage table.</returns>
+    public static CoverageTable Load(BigEndianBinaryReader reader, long parentOffset, ushort offset)
     {
-        reader.Seek(offset, SeekOrigin.Begin);
+        if (offset == 0)
+        {
+            return CoverageFormat1Table.Empty;
+        }
+
+        reader.Seek(parentOffset + offset, SeekOrigin.Begin);
         ushort coverageFormat = reader.ReadUInt16();
         return coverageFormat switch
         {
             1 => CoverageFormat1Table.Load(reader),
             2 => CoverageFormat2Table.Load(reader),
-            _ => throw new InvalidFontFileException($"Invalid value for 'coverageFormat' {coverageFormat}. Should be '1' or '2'.")
+            3 => CoverageFormat1Table.Load24(reader),
+            4 => CoverageFormat2Table.Load24(reader),
+            _ => CoverageFormat1Table.Empty
         };
     }
 
@@ -67,7 +83,7 @@ internal abstract class CoverageTable
         var tables = new CoverageTable[coverageOffsets.Length];
         for (int i = 0; i < tables.Length; i++)
         {
-            tables[i] = Load(reader, offset + coverageOffsets[i]);
+            tables[i] = Load(reader, offset, coverageOffsets[i]);
         }
 
         return tables;
@@ -107,6 +123,28 @@ internal sealed class CoverageFormat1Table : CoverageTable
         ushort[] glyphArray = reader.ReadUInt16Array(glyphCount);
 
         return new CoverageFormat1Table(glyphArray);
+    }
+
+    /// <summary>
+    /// Reads format 3, which is format 1 with a 3-byte count and 3-byte glyph IDs. A glyph ID past 65535 names no glyph
+    /// of the font, so the array keeps the glyph IDs before the first such one, whose coverage indices do not change.
+    /// </summary>
+    /// <param name="reader">The reader, after the format of the table.</param>
+    /// <returns>The coverage table.</returns>
+    public static CoverageFormat1Table Load24(BigEndianBinaryReader reader)
+    {
+        int glyphCount = reader.ReadUInt24();
+        List<ushort> glyphArray = [];
+        for (int i = 0; i < glyphCount; i++)
+        {
+            int glyphId = reader.ReadUInt24();
+            if (glyphId <= ushort.MaxValue && glyphArray.Count == i)
+            {
+                glyphArray.Add((ushort)glyphId);
+            }
+        }
+
+        return new CoverageFormat1Table([.. glyphArray]);
     }
 }
 
@@ -163,5 +201,33 @@ internal sealed class CoverageFormat2Table : CoverageTable
         }
 
         return new CoverageFormat2Table(records);
+    }
+
+    /// <summary>
+    /// Reads format 4, which is format 2 with a 3-byte count and range records of 3-byte glyph IDs and coverage index.
+    /// A range keeps the glyph IDs up to 65535, and a coverage index past 65535 becomes 65535, which is past the end of
+    /// every array that a coverage index selects from.
+    /// </summary>
+    /// <param name="reader">The reader, after the format of the table.</param>
+    /// <returns>The coverage table.</returns>
+    public static CoverageFormat2Table Load24(BigEndianBinaryReader reader)
+    {
+        int rangeCount = reader.ReadUInt24();
+        List<CoverageRangeRecord> records = [];
+        for (int i = 0; i < rangeCount; i++)
+        {
+            int startGlyphId = reader.ReadUInt24();
+            int endGlyphId = reader.ReadUInt24();
+            int startCoverageIndex = reader.ReadUInt24();
+            if (startGlyphId <= ushort.MaxValue)
+            {
+                records.Add(new CoverageRangeRecord(
+                    (ushort)startGlyphId,
+                    (ushort)Math.Min(endGlyphId, ushort.MaxValue),
+                    (ushort)Math.Min(startCoverageIndex, ushort.MaxValue)));
+            }
+        }
+
+        return new CoverageFormat2Table([.. records]);
     }
 }

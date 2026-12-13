@@ -2,51 +2,18 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
-using System.Numerics;
-
 namespace PinataLabs.Typography.Tables.General.Kern;
 
 internal abstract class KerningSubTable
 {
-    private readonly KerningCoverage coverage;
+    protected KerningSubTable(KerningCoverage coverage)
+        => this.Coverage = coverage;
 
-    public KerningSubTable(KerningCoverage coverage)
-        => this.coverage = coverage;
+    public KerningCoverage Coverage { get; }
 
-    protected abstract bool TryGetOffset(ushort index1, ushort index2, out short offset);
-
-    public bool TryApplyOffset(ushort index1, ushort index2, ref Vector2 result)
-    {
-        if (this.TryGetOffset(index1, index2, out short offset))
-        {
-            if (this.coverage.Horizontal)
-            {
-                // apply to X
-                if (this.coverage.OverrideAccumulator)
-                {
-                    result.X = offset;
-                }
-                else
-                {
-                    result.X += offset;
-                }
-            }
-            else
-            {
-                // apply to Y
-                if (this.coverage.OverrideAccumulator)
-                {
-                    result.Y = offset;
-                }
-                else
-                {
-                    result.Y += offset;
-                }
-            }
-
-            return true;
-        }
-
-        return false;
-    }
+    /// <summary>
+    /// Kerns the glyphs of a run of horizontal text.
+    /// </summary>
+    /// <param name="run">The glyphs of the run, in the order of the line.</param>
+    public abstract void Apply(ref KerningRun run);
 }

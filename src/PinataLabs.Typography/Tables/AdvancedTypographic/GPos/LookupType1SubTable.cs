@@ -61,7 +61,7 @@ internal sealed class LookupType1Format1SubTable : LookupSubTable
         ValueFormat valueFormat = reader.ReadUInt16<ValueFormat>();
         var valueRecord = new ValueRecord(reader, valueFormat, offset);
 
-        var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+        var coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
 
         return new LookupType1Format1SubTable(valueRecord, coverageTable, lookupFlags);
     }
@@ -134,7 +134,7 @@ internal sealed class LookupType1Format2SubTable : LookupSubTable
             valueRecords[i] = new ValueRecord(reader, valueFormat, offset);
         }
 
-        var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+        var coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
 
         return new LookupType1Format2SubTable(valueRecords, coverageTable, lookupFlags);
     }

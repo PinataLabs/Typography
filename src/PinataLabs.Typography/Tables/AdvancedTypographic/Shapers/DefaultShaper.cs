@@ -163,7 +163,7 @@ internal class DefaultShaper : BaseShaper
             }
         }
 
-        // HarfBuzz plans the automatic fractions here, and AssignFeatures gives them to the glyphs around a fraction slash.
+        // HarfBuzz plans the automatic fractions here. AssignAutomaticFractions gives them to the glyphs around a slash.
         this.AddFeature(collection, index, 0, FracTag);
         this.AddFeature(collection, index, 0, NumrTag);
         this.AddFeature(collection, index, 0, DnomTag);
@@ -254,10 +254,6 @@ internal class DefaultShaper : BaseShaper
             }
         }
     }
-
-    /// <inheritdoc />
-    protected override void AssignFeatures(IGlyphShapingCollection collection, int index, int count)
-        => this.AssignAutomaticFractions(collection, index, count);
 
     /// <summary>
     /// Replaces each vowel sign of the range that has parts with the glyphs of its parts, as HarfBuzz decomposes such a
@@ -445,7 +441,7 @@ internal class DefaultShaper : BaseShaper
     // As HarfBuzz does, a fraction slash with decimal digits on both sides gets frac, the digits before it numr and frac,
     // and the digits after it frac and dnom, when the font has frac, or numr and dnom. In a run shaped from right to left
     // the digits before the slash get dnom and those after it numr.
-    private void AssignAutomaticFractions(IGlyphShapingCollection collection, int index, int count)
+    protected sealed override void AssignAutomaticFractions(IGlyphShapingCollection collection, int index, int count)
     {
         if (collection is not GlyphSubstitutionCollection substitutionCollection)
         {

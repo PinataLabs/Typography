@@ -79,7 +79,7 @@ internal class LookupType2Format1SubTable : LookupSubTable
             sequenceTables[i] = new SequenceTable(reader.ReadUInt16Array(glyphCount));
         }
 
-        var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+        var coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
 
         return new LookupType2Format1SubTable(sequenceTables, coverageTable, lookupFlags);
     }
