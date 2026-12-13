@@ -275,6 +275,28 @@ public class TextItemizerTests
             new ItemizedRun(2, 1, ScriptClass.Hiragana, 0));
 
     [Test]
+    public async Task TamilWithTheGranthaNuktaIsOneTamilRun()
+    {
+        // U+1133C GRANTHA SIGN NUKTA has the Script Grantha and the Script_Extensions Grantha and Tamil.
+        await AssertRuns(
+            "தெ\U0001133Cப\U0001133C",
+            BidiParagraphDirection.Auto,
+            new ItemizedRun(0, 7, ScriptClass.Tamil, 0));
+        await AssertRuns(
+            "\U0001133Cத",
+            BidiParagraphDirection.Auto,
+            new ItemizedRun(0, 3, ScriptClass.Tamil, 0));
+    }
+
+    [Test]
+    public async Task AGranthaLetterAfterTheGranthaNuktaInTamilStartsAGranthaRun()
+        => await AssertRuns(
+            "த\U0001133C\U00011305",
+            BidiParagraphDirection.Auto,
+            new ItemizedRun(0, 3, ScriptClass.Tamil, 0),
+            new ItemizedRun(3, 2, ScriptClass.Grantha, 0));
+
+    [Test]
     public async Task ALineOfAJapaneseParagraphJoinsHanAndKana()
     {
         BidiParagraph paragraph = BidiParagraph.Resolve(Japanese, BidiParagraphDirection.Auto);

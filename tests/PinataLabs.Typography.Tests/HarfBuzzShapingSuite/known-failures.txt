@@ -81,4 +81,3 @@ in-house/mark-attachment.tests:8	An Arabic mark on a ligature component gets no 
 in-house/khmer-misc.tests:46	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
 in-house/khmer-misc.tests:47	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
 in-house/khmer-misc.tests:48	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
-in-house/indic-script-extensions.tests:1	Tamil with the Grantha nukta U+1133C (script extensions): the pre-base vowel sign is not reordered as HarfBuzz does.
