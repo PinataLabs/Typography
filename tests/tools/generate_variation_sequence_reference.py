@@ -24,9 +24,17 @@ and U+E0100 have no glyph. The format 14 subtable has these records:
 The reference holds each text and the glyph ID, cluster (an index of UTF-16 code units) and advance of each glyph, as
 HarfBuzz gives them. VariationSequenceTests reads it. The output is deterministic for one HarfBuzz version. The
 reference records the version that wrote it.
+
+It also writes VariationSequenceDamage.harfbuzz.json, how HarfBuzz shapes DAMAGE_TEXT when one field of the format 14
+subtable is damaged (issue #341). Each row names the case, the patches to the cmap table as [position, size in bytes,
+value] that write big-endian values at positions from the start of the table, and the glyphs as above. HarfBuzz
+15.0.0 neuters no offset: when the record array, or a default or non-default UVS table, does not fit within cmap, the
+whole cmap table fails to sanitize and HarfBuzz drops it, so no character has a glyph. HarfBuzz binary-searches the records by selector and the ranges and mappings by code point, in the order of the file, so the
+search decides which of two equal entries wins, and an entry out of order can be missed.
 """
 
 import os
+import struct
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 
@@ -38,6 +46,7 @@ from harfbuzz_reference import FONTS, build_font, load_font, write_reference
 
 FONT = "VariationSequences.ttf"
 REFERENCE = os.path.join(FONTS, "VariationSequences.harfbuzz.json")
+DAMAGE_REFERENCE = os.path.join(FONTS, "VariationSequenceDamage.harfbuzz.json")
 
 A, B, C, D, E, F, G = (ord(c) for c in "ABCDEFG")
 VS1, VS2, VS17 = 0xFE00, 0xFE01, 0xE0100
@@ -57,6 +66,10 @@ TEXTS = [
     "xC\uFE01G\U000E0100x",
 ]
 
+DAMAGE_TEXT = "xA\uFE00D\uFE00E\uFE00G\uFE00A\uFE01B\uFE01G\U000E0100x"
+
+RECORD_SIZE = 11
+
 
 def build():
     path = build_font(FONT, [0x20, ord("x"), A, B, C, D, E, G, VS1], extra_glyphs=["altA", "altB", "altD", "altG"])
@@ -75,6 +88,50 @@ def build():
     return load_font(path)
 
 
+def cmap_table(data):
+    """Gives the start and length of the cmap table in the font file."""
+    for i in range(struct.unpack_from(">H", data, 4)[0]):
+        tag, _, start, length = struct.unpack_from(">4sIII", data, 12 + 16 * i)
+        if tag == b"cmap":
+            return start, length
+    raise ValueError("no cmap table")
+
+
+def damage_cases(cmap):
+    """Gives the name and the patches of each case, from the layout of the format 14 subtable in the cmap table."""
+    length = len(cmap)
+    subtable = next(offset for platform, encoding, offset in
+                    (struct.unpack_from(">HHI", cmap, 4 + 8 * i) for i in range(struct.unpack_from(">H", cmap, 2)[0]))
+                    if (platform, encoding) == (0, 5))
+
+    def record(index):
+        return subtable + 10 + RECORD_SIZE * index
+
+    def uvs(index, field):
+        return subtable + struct.unpack_from(">I", cmap, record(index) + 3 + 4 * field)[0]
+
+    # The records are those of U+FE00, U+FE01 and U+E0100, in this order. The non-default UVS table of U+FE01 maps A
+    # and then B.
+    return [
+        ("intact", []),
+        ("record count past the table", [[subtable + 6, 4, 0xFFFFFF]]),
+        ("default UVS past the table", [[record(0) + 3, 4, length - subtable]]),
+        ("non-default UVS past the table", [[record(0) + 7, 4, length - subtable]]),
+        ("default UVS count past the table", [[uvs(0, 0), 4, 0xFFFFFF]]),
+        ("non-default UVS count past the table", [[uvs(1, 1), 4, 0xFFFFFF]]),
+        ("duplicated selector record", [[record(1), 3, VS1]]),
+        ("duplicated mapping", [[uvs(1, 1) + 4 + 5, 3, A]]),
+        ("unsorted records", [[record(0), 3, VS17], [record(2), 3, VS1]]),
+    ]
+
+
+def apply(data, start, patches):
+    patched = bytearray(data)
+    for position, size, value in patches:
+        patched[start + position:start + position + size] = value.to_bytes(size, "big")
+    return bytes(patched)
+
+
 def shape(font, text):
     buffer = hb.Buffer()
     buffer.add_str(text)
@@ -90,6 +147,15 @@ def shape(font, text):
 def main():
     font = build()
     write_reference(REFERENCE, [[text, shape(font, text)] for text in TEXTS])
+
+    with open(os.path.join(FONTS, FONT), "rb") as file:
+        data = file.read()
+    start, length = cmap_table(data)
+    rows = []
+    for name, patches in damage_cases(data[start:start + length]):
+        damaged = hb.Font(hb.Face(apply(data, start, patches)))
+        rows.append({"case": name, "patches": patches, "glyphs": shape(damaged, DAMAGE_TEXT)})
+    write_reference(DAMAGE_REFERENCE, rows, text=DAMAGE_TEXT)
 
 
 if __name__ == "__main__":

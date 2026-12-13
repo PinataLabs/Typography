@@ -1,11 +1,13 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using PinataLabs.Typography.Tests.Tables.Variations;
 
 namespace PinataLabs.Typography.Tests;
 
@@ -20,6 +22,12 @@ public class VariationSequenceTests
     private static readonly Reference HarfBuzz = JsonSerializer.Deserialize<Reference>(
         File.ReadAllText(TestFonts.GetPath("VariationSequences.harfbuzz.json")),
         Options)!;
+
+    private static readonly DamageReference HarfBuzzDamage = JsonSerializer.Deserialize<DamageReference>(
+        File.ReadAllText(TestFonts.GetPath("VariationSequenceDamage.harfbuzz.json")),
+        Options)!;
+
+    public static IEnumerable<string> DamageCases => HarfBuzzDamage.Rows.Select(r => r.Case);
 
     [Test]
     [Arguments("\U0001F481\U0001F3FB\u200D\u2642\uFE0F", 7133)]
@@ -72,11 +80,50 @@ public class VariationSequenceTests
         await Assert.That(different).IsEmpty();
     }
 
+    // A record array or a UVS table that does not fit within the cmap table makes HarfBuzz drop the whole table, and the
+    // search of a record or mapping that is duplicated or out of order finds what a binary search finds (#341).
+    // tests/tools/generate_variation_sequence_reference.py says what each case patches.
+    [Test]
+    [MethodDataSource(nameof(DamageCases))]
+    public async Task DamagedFormat14SubtableShapesAsInHarfBuzz(string name)
+    {
+        DamageRow row = HarfBuzzDamage.Rows.Single(r => r.Case == name);
+        byte[] font = VariationFontBytes.Read("VariationSequences.ttf");
+        Span<byte> cmap = VariationFontBytes.Table(font, "cmap");
+        foreach (long[] patch in row.Patches)
+        {
+            for (int i = 0; i < patch[1]; i++)
+            {
+                cmap[(int)patch[0] + i] = (byte)(patch[2] >> (8 * (int)(patch[1] - 1 - i)));
+            }
+        }
+
+        ShapedGlyph[] glyphs = TextShaper.Shape(VariationFontBytes.Load(font).CreateFont(12), HarfBuzzDamage.Text);
+
+        await Assert.That(Describe(glyphs)).IsEqualTo(string.Join(' ', row.Glyphs.Select(g => $"{g[0]}@{g[1]}+{g[2]}")));
+    }
+
     private static string Describe(IEnumerable<ShapedGlyph> glyphs)
         => string.Join(' ', glyphs.Select(g => $"{g.GlyphId}@{g.Cluster}+{g.XAdvance}"));
 
     private sealed class Reference
     {
         public JsonElement[][] Rows { get; set; } = [];
+    }
+
+    private sealed class DamageReference
+    {
+        public string Text { get; set; } = string.Empty;
+
+        public DamageRow[] Rows { get; set; } = [];
+    }
+
+    private sealed class DamageRow
+    {
+        public string Case { get; set; } = string.Empty;
+
+        public long[][] Patches { get; set; } = [];
+
+        public int[][] Glyphs { get; set; } = [];
     }
 }
