@@ -41,7 +41,7 @@ internal sealed class TrimmedSubTable : CMapSubTable
     }
 
     public override IEnumerable<int> GetAvailableCodePoints()
-        => Enumerable.Range((int)this.startCodePoint, this.glyphIds.Length);
+        => Enumerable.Range(0, this.glyphIds.Length).Where(i => this.glyphIds[i] != 0).Select(i => (int)this.startCodePoint + i);
 
     /// <summary>
     /// Reads the subtable for each of its encodings.

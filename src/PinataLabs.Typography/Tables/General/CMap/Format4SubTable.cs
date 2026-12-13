@@ -30,43 +30,91 @@ internal sealed class Format4SubTable : CMapSubTable
 
     public override bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
     {
-        int charAsInt = codePoint.Value;
+        glyphId = 0;
+        int code = codePoint.Value;
 
-        for (int i = 0; i < this.Segments.Length; i++)
+        // As in HarfBuzz, the segments are neither sorted nor checked, so the end is compared before the start.
+        int i = BinarySearch(this.Segments, code, static (s, key) => key > s.End ? 1 : key < s.Start ? -1 : 0);
+        if (i < 0)
         {
-            ref Segment seg = ref this.Segments[i];
+            return false;
+        }
 
-            if (seg.End >= charAsInt && seg.Start <= charAsInt)
+        Segment seg = this.Segments[i];
+        int glyph;
+        if (seg.Offset == 0)
+        {
+            glyph = code + seg.Delta;
+        }
+        else
+        {
+            // HarfBuzz computes the index in unsigned arithmetic, so a negative index wraps past the end of the array.
+            uint index = (uint)(seg.Offset / 2) + (uint)(code - seg.Start) + (uint)i - (uint)this.Segments.Length;
+            if (index >= (uint)this.GlyphIds.Length || this.GlyphIds[index] == 0)
+            {
+                return false;
+            }
+
+            glyph = this.GlyphIds[index] + seg.Delta;
+        }
+
+        glyphId = (ushort)glyph;
+        return glyphId != 0;
+    }
+
+    // As HarfBuzz's collect_unicodes, which looks no code point up: it can list a code point that has no glyph, such as
+    // one that a binary search does not reach, and leave out one that has, which a later segment removed.
+    public override IEnumerable<int> GetAvailableCodePoints()
+    {
+        int count = this.Segments.Length;
+        if (count > 0 && this.Segments[count - 1].Start == 0xFFFF)
+        {
+            count--;
+        }
+
+        bool[] listed = new bool[ushort.MaxValue + 1];
+        for (int i = 0; i < count; i++)
+        {
+            Segment seg = this.Segments[i];
+            for (int code = seg.Start; code <= seg.End; code++)
+            {
+                listed[code] = true;
+            }
+
+            for (int code = seg.Start; code <= seg.End; code++)
             {
                 if (seg.Offset == 0)
                 {
-                    glyphId = (ushort)((charAsInt + seg.Delta) & ushort.MaxValue);
-                    return true;
-                }
-                else
-                {
-                    long offset = (seg.Offset / 2) + (charAsInt - seg.Start);
-                    long index = offset - this.Segments.Length + seg.Index;
-
-                    // The offset is untrusted and may point outside the glyph id array.
-                    if ((ulong)index >= (ulong)this.GlyphIds.Length)
+                    if (((code + seg.Delta) & 0xFFFF) == 0)
                     {
-                        glyphId = 0;
-                        return false;
+                        listed[code] = false;
                     }
 
-                    glyphId = this.GlyphIds[index];
-                    return true;
+                    continue;
+                }
+
+                uint index = (uint)(seg.Offset / 2) + (uint)(code - seg.Start) + (uint)i - (uint)this.Segments.Length;
+                if (index >= (uint)this.GlyphIds.Length)
+                {
+                    listed.AsSpan(code, seg.End - code + 1).Clear();
+                    break;
+                }
+
+                if (this.GlyphIds[index] == 0)
+                {
+                    listed[code] = false;
                 }
             }
         }
 
-        glyphId = 0;
-        return false;
+        for (int code = 0; code < listed.Length; code++)
+        {
+            if (listed[code])
+            {
+                yield return code;
+            }
+        }
     }
-
-    public override IEnumerable<int> GetAvailableCodePoints()
-        => this.Segments.SelectMany(segment => Enumerable.Range(segment.Start, segment.End - segment.Start + 1));
 
     /// <summary>
     /// Reads the subtable for each of its encodings.
@@ -142,16 +190,13 @@ internal sealed class Format4SubTable : CMapSubTable
 
     internal readonly struct Segment
     {
-        public Segment(ushort index, ushort end, ushort start, short delta, ushort offset)
+        public Segment(ushort end, ushort start, short delta, ushort offset)
         {
-            this.Index = index;
             this.End = end;
             this.Start = start;
             this.Delta = delta;
             this.Offset = offset;
         }
-
-        public ushort Index { get; }
 
         public short Delta { get; }
 
@@ -165,13 +210,13 @@ internal sealed class Format4SubTable : CMapSubTable
         {
             int count = endCounts.Length;
             var segments = new Segment[count];
-            for (ushort i = 0; i < count; i++)
+            for (int i = 0; i < count; i++)
             {
                 ushort start = startCode[i];
                 ushort end = endCounts[i];
                 short delta = idDelta[i];
                 ushort offset = idRangeOffset[i];
-                segments[i] = new Segment(i, end, start, delta, offset);
+                segments[i] = new Segment(end, start, delta, offset);
             }
 
             return segments;

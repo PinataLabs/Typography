@@ -190,32 +190,6 @@ internal sealed class Format14SubTable : CMapSubTable
     private static int Compare(int key, int start, int end)
         => key < start ? -1 : key > end ? 1 : 0;
 
-    // HarfBuzz's hb_bsearch_impl, which gives the first entry that it meets that matches, or -1.
-    private static int BinarySearch<T>(T[] items, int key, Func<T, int, int> compare)
-    {
-        int min = 0;
-        int max = items.Length - 1;
-        while (min <= max)
-        {
-            int mid = (int)(((uint)min + (uint)max) / 2);
-            int c = compare(items[mid], key);
-            if (c < 0)
-            {
-                max = mid - 1;
-            }
-            else if (c > 0)
-            {
-                min = mid + 1;
-            }
-            else
-            {
-                return mid;
-            }
-        }
-
-        return -1;
-    }
-
     private readonly record struct VariationSelectorRecord(int Selector, UnicodeRange[] DefaultRanges, UVSMapping[] Mappings);
 
     private readonly record struct UnicodeRange(int Start, int End);

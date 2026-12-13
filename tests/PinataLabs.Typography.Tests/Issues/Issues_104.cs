@@ -17,7 +17,6 @@ public class Issues_104
         Segment[] segments = new[]
         {
             new Segment(
-                0,
                 ushort.MaxValue, // end
                 ushort.MinValue, // start of range
                 short.MaxValue, // delta

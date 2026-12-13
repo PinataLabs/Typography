@@ -39,7 +39,7 @@ internal sealed class Format0SubTable : CMapSubTable
     }
 
     public override IEnumerable<int> GetAvailableCodePoints()
-        => Enumerable.Range(0, this.GlyphIds.Length);
+        => Enumerable.Range(0, this.GlyphIds.Length).Where(c => this.GlyphIds[c] != 0);
 
     /// <summary>
     /// Reads the subtable for each of its encodings.

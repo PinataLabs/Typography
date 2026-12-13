@@ -271,7 +271,7 @@ public abstract class FontMetrics
         [NotNullWhen(true)] out IReadOnlyList<GlyphMetrics>? metrics);
 
     /// <summary>
-    /// Gets the unicode codepoints for which a glyph exists in the font.
+    /// Gets the code points that the cmap table of the font lists.
     /// </summary>
     /// <returns>The <see cref="IReadOnlyList{CodePoint}"/>.</returns>
     internal abstract IReadOnlyList<CodePoint> GetAvailableCodePoints();

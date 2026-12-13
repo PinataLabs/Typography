@@ -397,6 +397,11 @@ Unicode conformance suites to that version.
   default glyph (#337).
 - A cmap format 14 subtable with a duplicated selector record or mapping no longer throws while the font loads. Its
   records are binary-searched as HarfBuzz searches them (#341).
+- A cmap format 4 segment that uses `idRangeOffset` now adds its `idDelta` to the glyph from the glyph ID array, as the
+  OpenType spec and HarfBuzz do. Before, a font whose segments used both mapped characters to the wrong glyphs. A glyph
+  array entry of 0, or a glyph that is 0 after the delta, now means the character is not mapped. The segment is found by
+  the same binary search as in HarfBuzz, so a font with unsorted or overlapping segments maps each character as
+  HarfBuzz does (#344).
 
 ## [1.0.1] - 2026-12-10
 
