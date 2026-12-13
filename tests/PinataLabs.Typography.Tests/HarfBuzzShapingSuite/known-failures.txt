@@ -9,4 +9,3 @@ text-rendering-tests/SHBALI-3.tests:4	Runner: with --font-size, HarfBuzz rounds 
 text-rendering-tests/SHBALI-3.tests:5	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
 in-house/emoji.tests:3	A U+FE0F after a ZWJ emoji sequence stops its GSUB ligature from forming: gid6 for the first two code points, not gid7 for all four. HarfBuzz forms it.
 in-house/emoji.tests:4	A U+FE0F after a ZWJ emoji sequence stops its GSUB ligature from forming: gid6 for the first two code points, not gid7 for all four. HarfBuzz forms it.
-in-house/arabic-fallback-shaping.tests:8	The Arabic fallback has no PUA ligatures of legacy Traditional Arabic fonts, such as U+F201 for lam lam heh; HarfBuzz gives the Allah glyph.
