@@ -1,0 +1,22 @@
+{
+  "harfbuzz": "15.0.0",
+  "text": "AB",
+  "rows": [
+    {"case":"intact","patches":[],"glyphs":[1,2]},
+    {"case":"version 1","patches":[[0,2,1]],"glyphs":[0,0]},
+    {"case":"encoding records past the table","patches":[[2,2,65535]],"glyphs":[0,0]},
+    {"case":"subtable past the table","patches":[[72,4,1043]],"glyphs":[0,0]},
+    {"case":"null subtable offset","patches":[[56,4,0]],"glyphs":[2,2]},
+    {"case":"format 0 past the table","patches":[[48,4,1041]],"glyphs":[0,0]},
+    {"case":"format 0 length short","patches":[[56,4,781],[783,2,6]],"glyphs":[2,1]},
+    {"case":"format 4 segments past the table","patches":[[209,2,65534]],"glyphs":[0,0]},
+    {"case":"format 4 length short","patches":[[205,2,32]],"glyphs":[1,2]},
+    {"case":"format 4 length past the table","patches":[[205,2,65535]],"glyphs":[1,2]},
+    {"case":"format 6 glyphs past the table","patches":[[84,2,65535]],"glyphs":[0,0]},
+    {"case":"format 10 glyphs past the table","patches":[[106,4,16777215]],"glyphs":[0,0]},
+    {"case":"format 12 groups past the table","patches":[[126,4,16777215]],"glyphs":[0,0]},
+    {"case":"format 13 groups past the table","patches":[[166,4,16777215]],"glyphs":[0,0]},
+    {"case":"format 14 records past the table","patches":[[188,4,16777215]],"glyphs":[0,0]},
+    {"case":"format 2 and 8 lengths past the table","patches":[[241,2,65535],[773,4,4294967295]],"glyphs":[1,2]}
+  ]
+}
