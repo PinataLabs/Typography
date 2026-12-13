@@ -112,7 +112,7 @@ internal static class LookupType5SubTable
             }
 
             // Search backward in the run for a base glyph.
-            int baseGlyphIndex = AdvancedTypographicUtils.FindMarkBaseIndex(fontMetrics, collection, features, index, this, null);
+            int baseGlyphIndex = AdvancedTypographicUtils.FindMarkBaseIndex(fontMetrics, collection, features, index, this, this.ligatureCoverage, ligature: true);
             if (baseGlyphIndex < 0)
             {
                 return false;
