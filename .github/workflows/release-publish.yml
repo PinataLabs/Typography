@@ -5,16 +5,37 @@ name: Release Publish
 # the nuget.org trusted publishing policy. nuget.org matches the policy against the token's
 # job_workflow_ref claim, which names this file even when another workflow calls it.
 #
-# It is never run directly. Two workflows call it:
+# Two workflows call it:
 #
 #   release-prepare.yml     stable — rolls the changelog, tags vX.Y.Z, then calls this
 #   release-prerelease.yml  alpha, beta or rc — calls this with the label
+#
+# Run it directly only to publish a stable tag that already exists, when a Release run pushed
+# the tag and then failed. Re-run failed jobs replays the workflow files of the failed run, so
+# it cannot pick up a fix to this file. See docs/releasing.md.
 #
 # The work is split in two jobs. `build` needs no secrets and runs on any ref. `publish`
 # holds the NuGet token, so it runs in the `nuget` environment, which allows deployments
 # from main only — nuget.org has no branch restriction of its own.
 
 on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: 'Only stable: a pre-release has no tag to publish'
+        required: true
+        type: choice
+        options:
+          - stable
+      tag:
+        description: 'Existing tag to publish, for example v1.1.0'
+        required: true
+        type: string
+      dry-run:
+        description: 'Build, test and pack, but publish nothing'
+        required: false
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       kind:

@@ -49,9 +49,16 @@ summary, then run again with dry-run off.
      [CycloneDX files](#software-bill-of-materials).
 
 If a stable release fails after the tag is pushed, do not run **Release** again: the tag
-already exists, so it stops. Open the failed run and use **Re-run failed jobs**. That runs
-the publish part again from the tag, and the NuGet push skips a version that is already
-there.
+already exists, so it stops. Recover in one of two ways. In both, the NuGet push skips a
+version that is already there.
+
+- If nothing in the repository has to change, for example after a network failure, open the
+  failed run and use **Re-run failed jobs**. That runs the publish part again from the tag.
+- If a workflow file had to be fixed, a re-run does not help: it uses the workflow files of
+  the failed run. Merge the fix to `main`, then run **Release Publish** from `main` with the
+  tag, for example `v1.1.0`. Do a dry run first, then run it again with **dry-run** cleared.
+  The build checks out the tag, so a fix to the library itself needs a new release instead.
+  Do not run **Release Publish** while a **Release** or **Pre-release** run is in progress.
 
 ## Pre-release
 
