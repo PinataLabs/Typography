@@ -587,6 +587,21 @@ python tests/tools/generate_arabic_fallback_table.py
 The output is deterministic for one HarfBuzz version and one `UnicodeData.txt`. The file records the HarfBuzz version.
 The Arabic cases of the normalization reference check the table and its use against HarfBuzz.
 
+## Arabic PUA table
+
+`generate_arabic_pua_table.py` writes `ArabicPuaTable.Generated.cs` in `src/PinataLabs.Typography/Tables/General/CMap`.
+A legacy Simplified Arabic or Traditional Arabic font has only a (3,0) symbol cmap, with its Arabic glyphs in the
+private use area. Its OS/2 table has version 0, and the high byte of fsSelection is 0xB2 or 0xB3. HarfBuzz looks a code
+point that such a subtable lacks up again at the PUA code point of the font's encoding. The script fetches HarfBuzz's
+data for the two encodings, `ArabicPUASimplified.txt` and `ArabicPUATraditional.txt`, from the HarfBuzz release that
+the library matches. To write the table again, run this from the repository root, with network access:
+
+```
+python tests/tools/generate_arabic_pua_table.py
+```
+
+The cases of `arabic-fallback-shaping.tests` in the HarfBuzz shaping suite check the table.
+
 ## Script tags
 
 `derive_harfbuzz_script_tags.py` writes `tests/PinataLabs.Typography.Tests/Fonts/ScriptTags.harfbuzz.json`. For each
