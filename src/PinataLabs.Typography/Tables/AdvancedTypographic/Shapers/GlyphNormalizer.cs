@@ -194,7 +194,7 @@ internal ref struct GlyphNormalizer
 
     /// <summary>
     /// Splits each vowel of the run that the shaper splits, before the run is normalized. The mark of the vowel moves
-    /// before the marks right before the vowel that the shaper moves it past.
+    /// before the marks right before the vowel that the shaper moves it past, and the clusters it crosses merge.
     /// </summary>
     private void SplitVowels()
     {
@@ -229,6 +229,18 @@ internal ref struct GlyphNormalizer
 
             items[count++] = new Item(new CodePoint(rest), this.GetGlyphOrMissing(rest), i - start);
             this.collection.ReplaceNormalized(start, i + 1 - start, items.Slice(0, count));
+
+            // As HarfBuzz does, the moved mark joins the cluster of the marks it moves before. With no marks to move,
+            // the mark still combines, so it joins the cluster before it.
+            if (start < i)
+            {
+                this.collection.MergeClusters(start, i + 2);
+            }
+            else if (start > this.runStart)
+            {
+                this.collection.MergeClusters(start - 1, i + 2);
+            }
+
             this.runEnd++;
             i++;
         }
