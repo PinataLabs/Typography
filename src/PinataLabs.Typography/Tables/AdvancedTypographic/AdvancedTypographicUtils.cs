@@ -364,9 +364,10 @@ internal static class AdvancedTypographicUtils
     /// <param name="index">The index of the mark.</param>
     /// <param name="subTable">The subtable of the mark.</param>
     /// <param name="baseCoverage">
-    /// The base coverage of a mark to base subtable. As in HarfBuzz, a glyph that the mark does not attach to is then
-    /// skipped too, unless the lookup covers it. A mark to ligature subtable passes <see langword="null"/>.
+    /// The base or ligature coverage of the subtable. As in HarfBuzz, a glyph that the mark does not attach to is
+    /// skipped too, unless the subtable covers it.
     /// </param>
+    /// <param name="ligature">Whether the subtable is a mark to ligature subtable.</param>
     /// <returns>The index of the base glyph, or -1 when the run has none.</returns>
     public static int FindMarkBaseIndex(
         FontMetrics fontMetrics,
@@ -374,7 +375,8 @@ internal static class AdvancedTypographicUtils
         LookupFeatures features,
         int index,
         LookupSubTable subTable,
-        CoverageTable? baseCoverage)
+        CoverageTable baseCoverage,
+        bool ligature)
     {
         // As in HarfBuzz, the search continues from the mark that the subtable searched for last, so that a run of n
         // marks takes n steps rather than n squared. GPOS changes no glyph, so the glyphs searched before keep their answer.
@@ -392,7 +394,7 @@ internal static class AdvancedTypographicUtils
             GlyphShapingData data = collection[baseGlyphIndex];
             if (!IsMarkGlyph(fontMetrics, data)
                 && !SkippingGlyphIterator.MaySkip(data, features.InputIgnorables)
-                && (baseCoverage is null || AttachesMarks(fontMetrics, collection, baseGlyphIndex) || baseCoverage.CoverageIndexOf(data.GlyphId) >= 0))
+                && (AttachesMarks(fontMetrics, collection, baseGlyphIndex, ligature) || baseCoverage.CoverageIndexOf(data.GlyphId) >= 0))
             {
                 last.Base = baseGlyphIndex;
                 break;
@@ -406,12 +408,24 @@ internal static class AdvancedTypographicUtils
     /// <summary>
     /// Gets a value indicating whether a mark attaches to the glyph. As in HarfBuzz, it does not attach to a glyph
     /// that a multiple substitution made, other than the first, right after the glyph that the substitution made
-    /// before it. So of those glyphs, a mark attaches to the first, or to one after a mark.
+    /// before it. So of those glyphs, a mark attaches to the first, or to one after a mark. A mark to ligature
+    /// subtable attaches only to the first, so a mark after the rest of a sequence whose first glyph is now part of a
+    /// ligature attaches to that ligature (HarfBuzz issue 4969).
     /// </summary>
-    private static bool AttachesMarks(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index)
+    private static bool AttachesMarks(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index, bool ligature)
     {
         GlyphShapingData data = collection[index];
-        if (!data.IsMultiplied || data.LigatureComponent <= 0 || index == collection.RunStart)
+        if (!data.IsMultiplied || data.LigatureComponent <= 0)
+        {
+            return true;
+        }
+
+        if (ligature)
+        {
+            return false;
+        }
+
+        if (index == collection.RunStart)
         {
             return true;
         }

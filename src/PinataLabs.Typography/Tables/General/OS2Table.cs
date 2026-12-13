@@ -207,6 +207,12 @@ internal sealed class OS2Table : Table
 
     public FontStyleSelection FontStyle { get; }
 
+    /// <summary>
+    /// Gets the Windows 3.1 font page of a legacy font, such as 0xB200 for Simplified Arabic: the high byte of
+    /// fsSelection in a table of version 0, and 0 in any other.
+    /// </summary>
+    public ushort FontPage => this.Version == 0 ? (ushort)((ushort)this.FontStyle & 0xFF00) : (ushort)0;
+
     public ushort WeightClass => this.weightClass;
 
     public ushort WidthClass => this.widthClass;
