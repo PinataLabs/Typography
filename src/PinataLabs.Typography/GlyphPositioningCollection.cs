@@ -990,6 +990,36 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         }
     }
 
+    /// <summary>
+    /// Inserts a copy of the glyph at the given index after it, with its position.
+    /// </summary>
+    /// <param name="index">The zero-based index of the glyph to copy.</param>
+    public void InsertCopy(int index)
+    {
+        GlyphPositioningData glyph = this.glyphs[index];
+        GlyphShapingData data = new(glyph.Data) { Bounds = new(glyph.Data.Bounds) };
+        GlyphMetrics[] metrics = Array.ConvertAll(glyph.Metrics, m => m.CloneForRendering(data.TextRun, m.CodePoint));
+        this.glyphs.Insert(index + 1, new(glyph.Offset, data, glyph.PointSize, metrics));
+    }
+
+    /// <summary>
+    /// Gives the glyph at the given index an offset along the line, in place of the one that positioning gave it, and no
+    /// advance, as HarfBuzz places a part of a glyph that it stretches.
+    /// </summary>
+    /// <param name="index">The zero-based index of the glyph.</param>
+    /// <param name="x">The offset along the line.</param>
+    public void PlaceStretchTile(int index, int x)
+    {
+        GlyphShapingData data = this[index];
+        data.Bounds.X = x;
+        if (!data.IsInUprightRun)
+        {
+            data.Bounds.Width = 0;
+        }
+
+        this.UpdatePosition(this.GetMetrics(index).FontMetrics, index);
+    }
+
     // As HarfBuzz deletes a glyph, its cluster merges into the glyphs before it, or into the next glyph when no glyph is
     // before it, unless the next glyph shares its cluster.
     private void RemoveMergingClusters(int index)
