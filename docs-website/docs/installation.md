@@ -41,8 +41,8 @@ Build from source to try a change that is not yet released.
    dotnet build PinataLabs.Typography.slnx -c Release
    ```
 
-   To build the repository you must install the **.NET 11 SDK, RC2 or later**
-   (`11.0.100-rc.2`). The file `global.json` pins this SDK. If it is not installed, `dotnet build`
+   To build the repository you must install the **.NET 11 SDK**, version `11.0.100` or later.
+   The file `global.json` pins this SDK. If it is not installed, `dotnet build`
    stops with an SDK-not-found error. This applies only to building the library. Your own project
    can use any SDK that supports its target framework.
 

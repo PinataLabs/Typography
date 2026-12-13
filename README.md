@@ -35,7 +35,7 @@ Read the [documentation](https://pinatalabs.github.io/Typography/) for guides, t
 ## Requirements
 
 - The library targets `netstandard2.1`, `net8.0`, `net10.0` and `net11.0`.
-- To build the repository, you must install the **.NET 11 SDK, RC2 or later** (`11.0.100-rc.2`). `global.json` pins this SDK. If it is not installed, `dotnet build` stops with an SDK-not-found error.
+- To build the repository, you must install the **.NET 11 SDK**, version `11.0.100` or later. `global.json` pins this SDK. If it is not installed, `dotnet build` stops with an SDK-not-found error.
 
 ## Install
 
