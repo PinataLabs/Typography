@@ -85,22 +85,6 @@ public class FontWithoutOutlinesTests
     }
 
     [Test]
-    public async Task SystemFonts_FontWithoutOutlines_IsListed()
-    {
-        string font = WriteWithTablesRenamed(TestFonts.SimpleFontFile, "glyf");
-        try
-        {
-            FontCollection fonts = SystemFontCollection.CreateSystemFontCollection([TestFonts.OpenSansFile, font], []);
-
-            await Assert.That(fonts.Families.Count()).IsEqualTo(2);
-        }
-        finally
-        {
-            File.Delete(font);
-        }
-    }
-
-    [Test]
     public async Task FontWithAppleTrueTypeVersion_DrawsItsOutlines()
     {
         byte[] data = File.ReadAllBytes(TestFonts.OpenSansFile);
@@ -149,7 +133,7 @@ public class FontWithoutOutlinesTests
     }
 
     // Renames tables of each face of a font or font collection to tags that no reader knows, in a new temporary file.
-    private static string WriteWithTablesRenamed(string source, params string[] tables)
+    internal static string WriteWithTablesRenamed(string source, params string[] tables)
     {
         byte[] data = File.ReadAllBytes(source);
         int[] faces = BinaryPrimitives.ReadUInt32BigEndian(data) == 0x74746366
