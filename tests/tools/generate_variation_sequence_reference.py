@@ -14,14 +14,16 @@ additionalCount code points after it, so a range with an additionalCount of 0 ho
 has no record, or its record lists neither, the pair is not found. The selector then stays as a glyph of its own, which
 HarfBuzz hides as a default ignorable: it gives it the glyph of the space and no advance.
 
-The font has a glyph for the space, x, A to E, G, U+FE00, and the glyphs altA, altB, altD and altG. F, U+FE01, U+FE02
-and U+E0100 have no glyph. The format 14 subtable has these records:
+The font has a glyph for the space, x, A to E, G, the Hangul syllable U+B098, U+FE00, and the glyphs altA, altB, altD
+and altG. F, the Hangul syllable U+AC00, its jamo, U+FE01, U+FE02 and U+E0100 have no glyph. The format 14 subtable has
+these records:
 
-* U+FE00: the default ranges A to C and E, and the non-default mapping D to altD.
+* U+FE00: the default ranges A to C and E, and the non-default mappings D to altD and U+B098 to altA. The Hangul
+  shaper shapes the syllables before HarfBuzz looks the sequences up.
 * U+FE01: the default ranges B and F, and the non-default mappings A to altA and B to altB. B is in both, so it is
   default. F is in a default range but has no glyph, so the pair is not found and the selector stays.
-* U+E0100: the non-default mappings F to altD and G to altG. F has no glyph of its own, which a non-default mapping
-  does not need (issue #340).
+* U+E0100: the non-default mappings F to altD, G to altG and U+AC00 to altB. F and U+AC00 have no glyph of their own,
+  which a non-default mapping does not need (issue #340).
 
 The reference holds each text and the glyph ID, cluster (an index of UTF-16 code units) and advance of each glyph, as
 HarfBuzz gives them. VariationSequenceTests reads it. The output is deterministic for one HarfBuzz version. The
@@ -51,6 +53,7 @@ REFERENCE = os.path.join(FONTS, "VariationSequences.harfbuzz.json")
 DAMAGE_REFERENCE = os.path.join(FONTS, "VariationSequenceDamage.harfbuzz.json")
 
 A, B, C, D, E, F, G = (ord(c) for c in "ABCDEFG")
+GA, NA = 0xAC00, 0xB098
 VS1, VS2, VS17 = 0xFE00, 0xFE01, 0xE0100
 
 TEXTS = [
@@ -66,6 +69,8 @@ TEXTS = [
     "A\uFE02",
     "G\U000E0100",
     "F\U000E0100",
+    "\uB098\uFE00",
+    "\uAC00\U000E0100",
     "xA\uFE00B\uFE00C\uFE00D\uFE00F\uFE00x",
     "xC\uFE01G\U000E0100x",
 ]
@@ -76,16 +81,16 @@ RECORD_SIZE = 11
 
 
 def build():
-    path = build_font(FONT, [0x20, ord("x"), A, B, C, D, E, G, VS1], extra_glyphs=["altA", "altB", "altD", "altG"])
+    path = build_font(FONT, [0x20, ord("x"), A, B, C, D, E, G, NA, VS1], extra_glyphs=["altA", "altB", "altD", "altG"])
     font = TTFont(path)
     alt_a, alt_b, alt_d, alt_g = font.getGlyphOrder()[-4:]
     uvs = _c_m_a_p.CmapSubtable.newSubtable(14)
     uvs.platformID, uvs.platEncID, uvs.language = 0, 5, 0xFF
     uvs.cmap = {}
     uvs.uvsDict = {
-        VS1: [(A, None), (B, None), (C, None), (E, None), (D, alt_d)],
+        VS1: [(A, None), (B, None), (C, None), (E, None), (D, alt_d), (NA, alt_a)],
         VS2: [(B, None), (F, None), (A, alt_a), (B, alt_b)],
-        VS17: [(F, alt_d), (G, alt_g)],
+        VS17: [(F, alt_d), (G, alt_g), (GA, alt_b)],
     }
     font["cmap"].tables.append(uvs)
     font.save(path)
