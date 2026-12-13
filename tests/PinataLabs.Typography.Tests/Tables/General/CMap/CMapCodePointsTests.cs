@@ -14,7 +14,9 @@ namespace PinataLabs.Typography.Tests.Tables.General.CMap;
 /// <summary>
 /// The code points that a font lists are those that HarfBuzz 15.0.0 lists for the face: the code points of the subtable
 /// that it reads, as that subtable has them, so a Macintosh subtable lists Mac Roman codes and a symbol subtable lists
-/// none of the code points that HarfBuzz looks up again in the private use area (issue #348).
+/// none of the code points that HarfBuzz looks up again in the private use area (issue #348). A format 12 or 13 subtable
+/// lists its groups as HarfBuzz does, cut by the number of glyphs, also a group whose start is after its end or whose
+/// end is past U+10FFFF (issue #347).
 /// tests/tools/generate_cmap_code_points_reference.py builds each cmap table and records the code points.
 /// </summary>
 public class CMapCodePointsTests
