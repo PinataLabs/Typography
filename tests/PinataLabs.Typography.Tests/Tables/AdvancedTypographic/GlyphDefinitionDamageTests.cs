@@ -24,14 +24,7 @@ public class GlyphDefinitionDamageTests
 
     private const string MyanmarText = "မြန်မာ";
 
-    // The GDEF of Devanagari has an AttachList, and the GDEF of Myanmar has a MarkGlyphSetsDef.
-    private const string Devanagari = "NotoSansDevanagari-Regular.ttf";
-
-    private const string DevanagariText = "हिन्दी";
-
     private const int GlyphClassDefOffset = 4;
-
-    private const int AttachListOffset = 6;
 
     private const int MarkAttachClassDefOffset = 10;
 
@@ -46,17 +39,6 @@ public class GlyphDefinitionDamageTests
 
         await Assert.That(ReadGdef(font).GlyphClassDefinition).IsNull();
         await AssertShapes(font, MyanmarText);
-    }
-
-    [Test]
-    [Arguments(Damage.Offset)]
-    [Arguments(Damage.Count)]
-    public async Task ADamagedAttachListIsEmpty(Damage damage)
-    {
-        byte[] font = Patch(Devanagari, AttachListOffset, damage, countPosition: 2);
-
-        await Assert.That(ReadGdef(font).AttachmentListTable).IsNull();
-        await AssertShapes(font, DevanagariText);
     }
 
     [Test]

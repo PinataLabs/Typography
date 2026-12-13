@@ -20,8 +20,6 @@ internal sealed class GlyphDefinitionTable : Table
 
     public ClassDefinitionTable? GlyphClassDefinition { get; private set; }
 
-    public AttachmentListTable? AttachmentListTable { get; private set; }
-
     public LigatureCaretList? LigatureCaretList { get; private set; }
 
     public ClassDefinitionTable? MarkAttachmentClassDef { get; private set; }
@@ -147,7 +145,7 @@ internal sealed class GlyphDefinitionTable : Table
         ushort minorVersion = reader.ReadUInt16();
 
         ushort glyphClassDefOffset = reader.ReadUInt16();
-        ushort attachListOffset = reader.ReadUInt16();
+        _ = reader.ReadUInt16(); // attachListOffset, which shaping does not use.
         ushort ligatureCaretListOffset = reader.ReadUInt16();
         ushort markAttachClassDefOffset = reader.ReadUInt16();
         ushort markGlyphSetsDefOffset = 0;
@@ -169,7 +167,6 @@ internal sealed class GlyphDefinitionTable : Table
         }
 
         ClassDefinitionTable? classDefinitionTable = glyphClassDefOffset is 0 ? null : ClassDefinitionTable.TryLoad(reader, glyphClassDefOffset);
-        AttachmentListTable? attachmentListTable = attachListOffset is 0 ? null : AttachmentListTable.TryLoad(reader, attachListOffset);
         LigatureCaretList? ligatureCaretList = ligatureCaretListOffset is 0 ? null : LigatureCaretList.Create(reader, ligatureCaretListOffset);
         ClassDefinitionTable? markAttachmentClassDef = markAttachClassDefOffset is 0 ? null : ClassDefinitionTable.TryLoad(reader, markAttachClassDefOffset);
         MarkGlyphSetsTable? markGlyphSetsTable = markGlyphSetsDefOffset is 0 ? null : MarkGlyphSetsTable.TryLoad(reader, markGlyphSetsDefOffset);
@@ -177,7 +174,6 @@ internal sealed class GlyphDefinitionTable : Table
         var glyphDefinitionTable = new GlyphDefinitionTable()
         {
             GlyphClassDefinition = classDefinitionTable,
-            AttachmentListTable = attachmentListTable,
             LigatureCaretList = ligatureCaretList,
             MarkAttachmentClassDef = markAttachmentClassDef,
             MarkGlyphSetsTable = markGlyphSetsTable,
