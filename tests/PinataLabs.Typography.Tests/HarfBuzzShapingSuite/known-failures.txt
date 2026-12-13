@@ -56,8 +56,6 @@ in-house/arabic-fallback-shaping.tests:11	A font with only a symbol (3,0) cmap: 
 in-house/arabic-fallback-shaping.tests:12	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
 in-house/arabic-fallback-shaping.tests:13	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
 in-house/arabic-fallback-shaping.tests:14	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/kern-format2.tests:1	kern table format 2 (class kerning) is not read.
-in-house/kern-format2.tests:3	kern table format 2 (class kerning) is not read.
 in-house/automatic-fractions.tests:1	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
 in-house/automatic-fractions.tests:2	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
 in-house/automatic-fractions.tests:3	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
