@@ -289,6 +289,19 @@ public class TextItemizerTests
     }
 
     [Test]
+    public async Task ABracketAroundTheGranthaNuktaAndTamilClosesInTheTamilRun()
+    {
+        await AssertRuns(
+            "(\U0001133Cத)",
+            BidiParagraphDirection.Auto,
+            new ItemizedRun(0, 5, ScriptClass.Tamil, 0));
+        await AssertRuns(
+            "\U0001133C(த)",
+            BidiParagraphDirection.Auto,
+            new ItemizedRun(0, 5, ScriptClass.Tamil, 0));
+    }
+
+    [Test]
     public async Task AGranthaLetterAfterTheGranthaNuktaInTamilStartsAGranthaRun()
         => await AssertRuns(
             "த\U0001133C\U00011305",
