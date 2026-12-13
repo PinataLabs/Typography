@@ -16,34 +16,6 @@ in-house/context-matching.tests:10	The library throws EndOfStreamException on a 
 in-house/context-matching.tests:11	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
 in-house/context-matching.tests:12	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
 in-house/harfbust.tests	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
-in-house/sara-am.tests:1	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:2	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:3	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:4	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:5	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:6	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:7	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:8	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:9	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:10	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:11	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:12	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:13	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:27	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:28	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:29	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:30	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:31	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:32	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:33	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:34	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:35	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:36	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:37	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:38	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/sara-am.tests:39	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/cluster.tests:10	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/cluster.tests:14	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/arabic-fallback-shaping.tests:3	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
 in-house/arabic-fallback-shaping.tests:4	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
 in-house/arabic-fallback-shaping.tests:5	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
