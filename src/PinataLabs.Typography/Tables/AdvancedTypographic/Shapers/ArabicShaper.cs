@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
@@ -15,6 +16,8 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 /// </summary>
 internal sealed class ArabicShaper : DefaultShaper
 {
+    private static readonly Tag StchTag = Tag.Parse("stch");
+
     private static readonly Tag MsetTag = Tag.Parse("mset");
 
     private static readonly Tag FinaTag = Tag.Parse("fina");
@@ -34,6 +37,9 @@ internal sealed class ArabicShaper : DefaultShaper
     // As in HarfBuzz, ZWJ means "do not join" in Arabic too, so its forms and its ligating features keep ZWJ.
     private static readonly IReadOnlyDictionary<Tag, ManualJoiners> ManualJoinerFeatures = WithCommonManualJoiners(
         ManualJoiners.Zwj, CcmpTag, LoclTag, IsolTag, FinaTag, Fin2Tag, Fin3Tag, MediTag, Med2Tag, InitTag, MsetTag, RligTag, CaltTag, LigaTag, CligTag);
+
+    // As in HarfBuzz, a stretched glyph takes no more glyphs than this.
+    private const int MaxStretchGlyphs = 256;
 
     private const byte None = 0;
 
@@ -77,16 +83,19 @@ internal sealed class ArabicShaper : DefaultShaper
         { new byte[] { None, None, 0 }, new byte[] { None, Isol, 2 }, new byte[] { None, Isol, 1 }, new byte[] { None, Isol, 2 }, new byte[] { None, Fin3, 5 }, new byte[] { None, Isol, 6 } },
     };
 
+    private readonly Tag? language;
+
     public ArabicShaper(ScriptClass script, TextOptions textOptions)
         : base(script, MarkZeroingMode.PostGpos, textOptions, ManualJoinerFeatures)
-    {
-    }
+        => this.language = textOptions.Language;
 
     /// <inheritdoc/>
     protected override void PlanFeatures(IGlyphShapingCollection collection, int index, int count)
     {
         // The directional features planned before these run to completion first.
         this.EndStage();
+
+        this.AddFeature(collection, index, count, StchTag, postAction: this.RecordStretchTiles);
 
         this.AddFeature(collection, index, count, CcmpTag);
         this.AddFeature(collection, index, count, LoclTag);
@@ -339,6 +348,191 @@ internal sealed class ArabicShaper : DefaultShaper
         ArabicJoiningType.Transparent => 6,
         _ => 0,
     };
+
+    /// <summary>
+    /// Stretches each glyph whose parts <see cref="RecordStretchTiles"/> marked over the rest of its word, as HarfBuzz
+    /// does once it has positioned the glyphs (apply_stch). The repeating parts repeat as often as the width needs, and
+    /// every part hangs over the glyphs after it, in the order of shaping, with no advance of its own.
+    /// </summary>
+    /// <param name="collection">The positioned glyphs of the text, with the default-ignorable characters hidden.</param>
+    internal static void ApplyStretch(GlyphPositioningCollection collection)
+    {
+        ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
+        while (runs.MoveNext())
+        {
+            int start = runs.Start;
+            int end = runs.End;
+            if (!HasStretchTile(collection, start, end))
+            {
+                continue;
+            }
+
+            // HarfBuzz stretches in the order of shaping, which is the reverse of the text in a run shaped in reverse.
+            bool reversed = collection[start].IsShapedInReverse;
+            if (reversed)
+            {
+                collection.ReverseGlyphs(start, end - start);
+            }
+
+            end = Stretch(collection, start, end);
+            if (reversed)
+            {
+                collection.ReverseGlyphs(start, end - start);
+            }
+        }
+    }
+
+    private static bool HasStretchTile(GlyphPositioningCollection collection, int start, int end)
+    {
+        for (int i = start; i < end; i++)
+        {
+            if (collection[i].StretchTile != StretchTile.None)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Returns the end of the run, after the copies of the repeating parts.
+    private static int Stretch(GlyphPositioningCollection collection, int start, int end)
+    {
+        bool rtl = collection[start].ShapingDirection == TextDirection.RightToLeft;
+        int i = start;
+        while (i < end)
+        {
+            if (collection[i].StretchTile == StretchTile.None)
+            {
+                i++;
+                continue;
+            }
+
+            long fixedWidth = 0;
+            long repeatingWidth = 0;
+            int fixedCount = 0;
+            int repeatingCount = 0;
+            int first = i;
+            for (; i < end && collection[i].StretchTile != StretchTile.None; i++)
+            {
+                if (collection[i].StretchTile == StretchTile.Fixed)
+                {
+                    fixedWidth += collection.GetMetrics(i).FontAdvanceWidth;
+                    fixedCount++;
+                }
+                else
+                {
+                    repeatingWidth += collection.GetMetrics(i).FontAdvanceWidth;
+                    repeatingCount++;
+                }
+            }
+
+            int last = i;
+            long totalWidth = 0;
+            for (int c = last; c < end && collection[c].StretchTile == StretchTile.None && IsInWord(collection[c]); c++)
+            {
+                totalWidth += collection[c].IsInUprightRun ? 0 : collection.GetMetrics(c).AdvanceWidth;
+            }
+
+            long remaining = totalWidth - fixedWidth;
+            long copies = 0;
+            if (remaining > repeatingWidth && repeatingWidth > 0)
+            {
+                copies = (remaining / repeatingWidth) - 1;
+            }
+
+            // A copy more, with the copies overlapping a little, can fill the width better.
+            long overlap = 0;
+            if (remaining - (repeatingWidth * (copies + 1)) > 0 && repeatingCount > 0)
+            {
+                copies++;
+                long excess = ((copies + 1) * repeatingWidth) - remaining;
+                if (excess > 0)
+                {
+                    overlap = excess / (copies * repeatingCount);
+                    remaining = 0;
+                }
+            }
+
+            int baseCount = fixedCount + repeatingCount;
+            long maxCopies = repeatingCount > 0 && baseCount < MaxStretchGlyphs ? (MaxStretchGlyphs - baseCount) / repeatingCount : 0;
+            copies = Math.Min(copies, maxCopies);
+
+            long x = remaining / 2;
+            for (int k = first; k < last; k++)
+            {
+                int width = collection.GetMetrics(k).FontAdvanceWidth;
+                long repeat = collection[k].StretchTile == StretchTile.Repeating ? copies + 1 : 1;
+                for (int n = 0; n < repeat; n++)
+                {
+                    if (n > 0)
+                    {
+                        collection.InsertCopy(k++);
+                        last++;
+                        end++;
+                    }
+
+                    if (rtl)
+                    {
+                        x -= width;
+                        x += n > 0 ? overlap : 0;
+                    }
+
+                    collection.PlaceStretchTile(k, (int)x);
+                    if (!rtl)
+                    {
+                        x += width;
+                        x -= n > 0 ? overlap : 0;
+                    }
+                }
+            }
+
+            i = last;
+        }
+
+        return end;
+    }
+
+    // The glyphs that a stretched glyph stretches over: as in HarfBuzz, those of letters, marks, numbers and symbols,
+    // and of unassigned, private-use and default-ignorable characters.
+    private static bool IsInWord(GlyphShapingData data)
+        => data.IsDefaultIgnorable || CodePoint.GetGeneralCategory(data.UnicodePropertiesCodePoint) is UnicodeCategory.OtherNotAssigned
+            or UnicodeCategory.PrivateUse
+            or UnicodeCategory.ModifierLetter
+            or UnicodeCategory.OtherLetter
+            or UnicodeCategory.SpacingCombiningMark
+            or UnicodeCategory.EnclosingMark
+            or UnicodeCategory.NonSpacingMark
+            or UnicodeCategory.DecimalDigitNumber
+            or UnicodeCategory.LetterNumber
+            or UnicodeCategory.OtherNumber
+            or UnicodeCategory.CurrencySymbol
+            or UnicodeCategory.ModifierSymbol
+            or UnicodeCategory.MathSymbol
+            or UnicodeCategory.OtherSymbol;
+
+    /// <summary>
+    /// Marks the glyphs that a multiple substitution made, once <c>stch</c> has applied, as the parts of a glyph to
+    /// stretch, as HarfBuzz does (record_stch): the parts at even places are drawn once and those at odd places repeat.
+    /// It marks none when the font has no <c>stch</c> for the text.
+    /// </summary>
+    private void RecordStretchTiles(IGlyphShapingCollection collection, int index, int count)
+    {
+        if (collection is not GlyphSubstitutionCollection substitutions
+            || !substitutions.GetFontMetrics(substitutions[index]).GetGSubTable().TryGetFeatureLookups(StchTag, this.ScriptClass, this.language, this.DisabledFeatureTags, out _))
+        {
+            return;
+        }
+
+        for (int i = index; i < index + count; i++)
+        {
+            GlyphShapingData data = substitutions[i];
+            if (data.IsMultiplied)
+            {
+                data.StretchTile = data.LigatureComponent % 2 == 1 ? StretchTile.Repeating : StretchTile.Fixed;
+            }
+        }
+    }
 
     private void ApplyFallback(IGlyphShapingCollection collection, int index, int count)
         => ArabicFallbackShaper.Apply(collection, index, count, this.DisabledFeatureTags);

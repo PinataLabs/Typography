@@ -364,9 +364,10 @@ internal static class AdvancedTypographicUtils
     /// <param name="index">The index of the mark.</param>
     /// <param name="subTable">The subtable of the mark.</param>
     /// <param name="baseCoverage">
-    /// The base coverage of a mark to base subtable. As in HarfBuzz, a glyph that the mark does not attach to is then
-    /// skipped too, unless the lookup covers it. A mark to ligature subtable passes <see langword="null"/>.
+    /// The base or ligature coverage of the subtable. As in HarfBuzz, a glyph that the mark does not attach to is
+    /// skipped too, unless the subtable covers it.
     /// </param>
+    /// <param name="ligature">Whether the subtable is a mark to ligature subtable.</param>
     /// <returns>The index of the base glyph, or -1 when the run has none.</returns>
     public static int FindMarkBaseIndex(
         FontMetrics fontMetrics,
@@ -374,7 +375,8 @@ internal static class AdvancedTypographicUtils
         LookupFeatures features,
         int index,
         LookupSubTable subTable,
-        CoverageTable? baseCoverage)
+        CoverageTable baseCoverage,
+        bool ligature)
     {
         // As in HarfBuzz, the search continues from the mark that the subtable searched for last, so that a run of n
         // marks takes n steps rather than n squared. GPOS changes no glyph, so the glyphs searched before keep their answer.
@@ -392,7 +394,7 @@ internal static class AdvancedTypographicUtils
             GlyphShapingData data = collection[baseGlyphIndex];
             if (!IsMarkGlyph(fontMetrics, data)
                 && !SkippingGlyphIterator.MaySkip(data, features.InputIgnorables)
-                && (baseCoverage is null || AttachesMarks(fontMetrics, collection, baseGlyphIndex) || baseCoverage.CoverageIndexOf(data.GlyphId) >= 0))
+                && (AttachesMarks(fontMetrics, collection, baseGlyphIndex, ligature) || baseCoverage.CoverageIndexOf(data.GlyphId) >= 0))
             {
                 last.Base = baseGlyphIndex;
                 break;
@@ -406,12 +408,24 @@ internal static class AdvancedTypographicUtils
     /// <summary>
     /// Gets a value indicating whether a mark attaches to the glyph. As in HarfBuzz, it does not attach to a glyph
     /// that a multiple substitution made, other than the first, right after the glyph that the substitution made
-    /// before it. So of those glyphs, a mark attaches to the first, or to one after a mark.
+    /// before it. So of those glyphs, a mark attaches to the first, or to one after a mark. A mark to ligature
+    /// subtable attaches only to the first, so a mark after the rest of a sequence whose first glyph is now part of a
+    /// ligature attaches to that ligature (HarfBuzz issue 4969).
     /// </summary>
-    private static bool AttachesMarks(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index)
+    private static bool AttachesMarks(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index, bool ligature)
     {
         GlyphShapingData data = collection[index];
-        if (!data.IsMultiplied || data.LigatureComponent <= 0 || index == collection.RunStart)
+        if (!data.IsMultiplied || data.LigatureComponent <= 0)
+        {
+            return true;
+        }
+
+        if (ligature)
+        {
+            return false;
+        }
+
+        if (index == collection.RunStart)
         {
             return true;
         }
@@ -525,8 +539,42 @@ internal static class AdvancedTypographicUtils
 
         markData.Bounds.X = Round(baseXY.XCoordinate - markXY.XCoordinate);
         markData.Bounds.Y = Round(baseXY.YCoordinate - markXY.YCoordinate);
+        if (markData.IsInUprightRun)
+        {
+            // The offset of an upright glyph is from its vertical origin, and HarfBuzz attaches from horizontal origins.
+            markData.Bounds.X += GetCrossOffset(collection, baseGlyphIndex, upright: true) + Round(collection.GetMetrics(index).VerticalOrigin.X);
+        }
+        else
+        {
+            markData.Bounds.Y += GetCrossOffset(collection, baseGlyphIndex, upright: false);
+        }
+
         markData.MarkAttachment = baseGlyphIndex;
         return true;
+    }
+
+    /// <summary>
+    /// Gets the offset across the line that a glyph has now, with the offsets of the glyphs it is cursively attached to,
+    /// as <c>resolve_cross_offset</c> of HarfBuzz 15.0.0 does. A mark takes it when it attaches, so a base that moves
+    /// across the line later leaves the mark where it is. Only the offset along the line follows the base afterwards.
+    /// </summary>
+    private static int GetCrossOffset(GlyphPositioningCollection collection, int index, bool upright)
+    {
+        GlyphShapingData data = collection[index];
+        int offset = upright ? data.Bounds.X - Round(collection.GetMetrics(index).VerticalOrigin.X) : data.Bounds.Y;
+        while (data.CursiveAttachment != 0)
+        {
+            index += data.CursiveAttachment;
+            if (index < collection.RunStart || index >= collection.RunEnd)
+            {
+                break;
+            }
+
+            data = collection[index];
+            offset += upright ? data.Bounds.X - Round(collection.GetMetrics(index).VerticalOrigin.X) : data.Bounds.Y;
+        }
+
+        return offset;
     }
 
     public static void ApplyPosition(

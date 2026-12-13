@@ -160,6 +160,10 @@ Unicode conformance suites to that version.
   whole. A line break has no width and adds no rectangle. A `length` of 0 gives an empty array, and a range outside the
   text throws `ArgumentOutOfRangeException`. The rectangles come back in the order of the first character that each
   covers (#301, part E of #262; ADR 0003).
+- **The Arabic `stch` feature.** A glyph that `stch` substitutes, such as that of U+0891 PIASTRE MARK ABOVE or U+070F
+  SYRIAC ABBREVIATION MARK, stretches over the glyphs after it, as in HarfBuzz. The glyphs that the font marks as fixed
+  are placed once, and the glyphs that it marks as repeating are repeated to fill the width, in `TextShaper.Shape` and in
+  layout (#276).
 
 ### Changed
 
@@ -250,6 +254,33 @@ Unicode conformance suites to that version.
   script of the next character with a script when its Script_Extensions contain it. A character of Common or Inherited
   joins any run, as before (#323).
 
+- **A font with no `glyf`, `CFF ` or `CFF2` table, or with no `name`, `post`, `hhea` or `hmtx` table, loads.**
+  `FontCollection.Add` and `AddCollection` threw `InvalidFontFileException` for a font without outlines (since #136),
+  and a font without a `name` table threw `InvalidFontTableException`. HarfBuzz shapes such fonts, and so does the
+  library now: the font has no outlines, no names, a line height of 0 without `hhea`, and an advance of half an em for
+  each glyph without `hmtx`. A font with a `true` header (Apple TrueType) is read by its tables. `SystemFonts` still
+  leaves out each face without outlines, so font fallback does not pick a font that draws nothing, and in a `.ttc` it
+  keeps the faces that have outlines. `FontProgram` and the subsetter still reject a font without outlines
+  (#269, #271).
+- **The default shaper applies automatic fractions around U+2044 FRACTION SLASH, and U+002F no longer starts a
+  fraction.** As in HarfBuzz, digits before U+2044 take `numr`, digits after it take `dnom`, and the whole run takes
+  `frac`, when the font has `frac`, or both `numr` and `dnom`, in GSUB or GPOS. Before, a solidus (U+002F) between digits started a
+  fraction too. A `frac`, `numr` or `dnom` feature that the caller turns on applies to every glyph, as in HarfBuzz,
+  where it applied only around a slash (#275).
+- **A legacy Arabic symbol font maps Arabic text through its private use area.** As in HarfBuzz, the remap of a cmap
+  (3,0) symbol subtable depends on the font page, the high byte of `fsSelection` in an OS/2 table of version 0. Page 0
+  keeps the U+F000 remap of U+0000 to U+00FF, page 0xB2 maps through the Simplified Arabic encoding, page 0xB3 through
+  the Traditional Arabic one, and any other page has no remap. Fonts whose subtable is not a symbol one are not affected
+  (#272).
+- **A GDEF table that fails a check of HarfBuzz is dropped as a whole.** Any subtable of GDEF that runs past the table,
+  such as a ligature caret list, a caret value, a device table, a mark glyph set or the item variation store, makes the
+  font shape as one without GDEF, as HarfBuzz 15.0.0 does. Before, only the damaged subtable was empty. GDEF version 1.4
+  (minor version 4 and up) reads the 32-bit offsets of its subtables (#326).
+- **A GSUB or GPOS table with a list, lookup or subtable that runs past the table is dropped as a whole**, as in
+  HarfBuzz. The font threw `EndOfStreamException` while it loaded. A null class definition offset in a context, chained
+  context or pair adjustment subtable is a class definition that puts every glyph in class 0, and an anchor of a format
+  that is not known is at 0,0. A cursive attachment whose anchor runs past the table attaches nothing (#273).
+
 ### Fixed
 
 - A `ColorFontSupport` that has `MicrosoftColrFormat` and another flag turned color off. `GetCachedGlyphMetrics` compared
@@ -285,9 +316,9 @@ Unicode conformance suites to that version.
   for each code point. A line of 64k characters took several seconds. Each glyph is now found by an index of the glyphs
   by offset (#286).
 - A font whose GDEF glyph class definition, attachment point list, mark attachment class definition or mark glyph sets
-  have an offset or a count past the end of the table loads, and the damaged subtable is empty. It threw
-  `EndOfStreamException`, or read the bytes of another table, and the font failed to load. A class definition or a
-  coverage of a format that is not known is empty, as in HarfBuzz (#309).
+  have an offset or a count past the end of the table loads. It threw `EndOfStreamException`, or read the bytes of
+  another table, and the font failed to load. The font shapes as one without GDEF, as the Changed entry for #326 says. A class
+  definition or a coverage of a format that is not known is empty, as in HarfBuzz (#309).
 - A COLR version 1 glyph that has no clip box and fills outside any clip paints nothing, as in HarfBuzz. The fill had no
   bounds (#310).
 - A COLR version 1 clip box whose minimum is past its maximum clips everything, and the bounds of the glyph are the box as
@@ -308,6 +339,19 @@ Unicode conformance suites to that version.
   `InvalidFontFileException`. A GDEF table whose major version is not 1, or that is too short for the header of its
   version, is not read, and the font shapes as one without GDEF, as in HarfBuzz. A major version 2 table was read as
   version 1.2 (#324).
+- When the Thai sara am is split and its nikhahit moves before the marks, the clusters it passes merge, as in HarfBuzz
+  (#270).
+- A mark after the second glyph of a multiple substitution attaches to the ligature before it, as in HarfBuzz. A mark
+  to ligature lookup accepts a glyph that a multiple substitution made only when it is the first of its sequence or the
+  subtable covers it. An Arabic mark after such a glyph was left unpositioned (#277).
+- A mark takes the offset of its base across the line when it attaches, and only the offset along the line later, as
+  in HarfBuzz. A base that moved across the line after its mark attached, such as a Khmer coeng ligature, moved the mark
+  with it (#278).
+- Feature variations of GSUB and GPOS minor version 1 read their lookup variation records, so a custom axis picks the
+  alternates that HarfBuzz picks (#274).
+- The cmap formats 6 and 10 are read. A font with only such a subtable had no glyphs mapped (#279).
+- The `kern` table format 2 (class kerning) is read, and so is the Apple `kern` header. Each subtable is found by its
+  length (#280).
 
 ## [1.0.1] - 2026-12-10
 

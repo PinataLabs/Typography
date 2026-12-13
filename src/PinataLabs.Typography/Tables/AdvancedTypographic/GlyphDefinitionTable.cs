@@ -2,7 +2,9 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using PinataLabs.Typography.Tables.Variations;
 
 namespace PinataLabs.Typography.Tables.AdvancedTypographic;
@@ -28,12 +30,10 @@ internal sealed class GlyphDefinitionTable : Table
 
     /// <summary>
     /// Gets the Item Variation Store of a version 1.3 table, which holds the deltas of the <c>VariationIndex</c>
-    /// device tables of GPOS. A table that has none, or whose store is malformed, gives a <see langword="default"/> store,
-    /// which has no regions, so every delta from it is 0.
+    /// device tables of GPOS. A table that has none gives a <see langword="default"/> store, which has no regions, so every
+    /// delta from it is 0.
     /// </summary>
     public ItemVariationStore VariationStore { get; private set; }
-
-    private uint ItemVariationStoreOffset { get; init; }
 
     public static GlyphDefinitionTable? Load(FontReader reader)
     {
@@ -42,27 +42,10 @@ internal sealed class GlyphDefinitionTable : Table
             return null;
         }
 
-        GlyphDefinitionTable? table;
         using (binaryReader)
         {
-            table = Load(binaryReader);
+            return Load(binaryReader);
         }
-
-        if (table is null)
-        {
-            return null;
-        }
-
-        // The store reads its deltas from the bytes of the table, which the reader of the other subtables does not give.
-        if (table.ItemVariationStoreOffset != 0
-            && table.ItemVariationStoreOffset <= int.MaxValue
-            && reader.TryReadTableBytes(TableName) is { } bytes
-            && ItemVariationStore.TryRead(bytes, (int)table.ItemVariationStoreOffset, out ItemVariationStore store))
-        {
-            table.VariationStore = store;
-        }
-
-        return table;
     }
 
     public bool TryGetGlyphClass(ushort glyphId, [NotNullWhen(true)] out GlyphClassDef? glyphClass)
@@ -95,7 +78,7 @@ internal sealed class GlyphDefinitionTable : Table
     /// Reads the GDEF header and its subtables as HarfBuzz sanitizes them.
     /// </summary>
     /// <param name="reader">The big endian binary reader of the GDEF table.</param>
-    /// <returns>The table, or <see langword="null"/> if its major version is not 1 or the table is shorter than the header of its version.</returns>
+    /// <returns>The table, or <see langword="null"/> if its major version is not 1, or the header of its version or one of its subtables does not fit within it.</returns>
     public static GlyphDefinitionTable? Load(BigEndianBinaryReader reader)
     {
         // Header version 1.0
@@ -160,7 +143,7 @@ internal sealed class GlyphDefinitionTable : Table
         ushort minorVersion = reader.ReadUInt16();
 
         // A minor version above 3 has the header of version 1.4, which adds five 32-bit offsets for fonts of more than
-        // 65535 glyphs. HarfBuzz requires the room for them, and this reads the fields of version 1.3.
+        // 65535 glyphs.
         int headerSize = minorVersion switch
         {
             < 2 => 12,
@@ -174,37 +157,123 @@ internal sealed class GlyphDefinitionTable : Table
             return null;
         }
 
-        ushort glyphClassDefOffset = reader.ReadUInt16();
-        _ = reader.ReadUInt16(); // attachListOffset, which shaping does not use.
-        ushort ligatureCaretListOffset = reader.ReadUInt16();
-        ushort markAttachClassDefOffset = reader.ReadUInt16();
-        ushort markGlyphSetsDefOffset = 0;
-        uint itemVarStoreOffset = 0;
+        long glyphClassDefOffset = reader.ReadUInt16();
+        long attachListOffset = reader.ReadUInt16();
+        long ligatureCaretListOffset = reader.ReadUInt16();
+        long markAttachClassDefOffset = reader.ReadUInt16();
+        long markGlyphSetsDefOffset = minorVersion >= 2 ? reader.ReadUInt16() : 0;
+        uint itemVarStoreOffset = minorVersion >= 3 ? reader.ReadUInt32() : 0;
+        bool wideLigatureCaretList = false;
 
-        if (minorVersion >= 2)
+        // HarfBuzz uses each 32-bit offset that is not null in place of its 16-bit offset, and sanitizes only that subtable.
+        if (minorVersion >= 4)
         {
-            markGlyphSetsDefOffset = reader.ReadUInt16();
+            glyphClassDefOffset = ReadOffset32Or(reader, glyphClassDefOffset);
+            attachListOffset = ReadOffset32Or(reader, attachListOffset);
+            long ligatureCaretList2Offset = reader.ReadOffset32();
+            markAttachClassDefOffset = ReadOffset32Or(reader, markAttachClassDefOffset);
+            markGlyphSetsDefOffset = ReadOffset32Or(reader, markGlyphSetsDefOffset);
+            if (ligatureCaretList2Offset != 0)
+            {
+                ligatureCaretListOffset = ligatureCaretList2Offset;
+                wideLigatureCaretList = true;
+            }
         }
 
-        if (minorVersion >= 3)
+        // HarfBuzz drops the whole table when any subtable does not fit within it, and keeps a subtable of a format that it does not know.
+        ItemVariationStore variationStore = default;
+        if (!TryLoad(glyphClassDefOffset, o => ClassDefinitionTable.TryLoad(reader, o), out ClassDefinitionTable? glyphClassDef)
+            || (attachListOffset != 0 && !IsAttachListWithinTable(reader, attachListOffset))
+            || !TryLoad(ligatureCaretListOffset, o => LigatureCaretList.TryLoad(reader, o, wideLigatureCaretList), out LigatureCaretList? ligatureCaretList)
+            || !TryLoad(markAttachClassDefOffset, o => ClassDefinitionTable.TryLoad(reader, o), out ClassDefinitionTable? markAttachmentClassDef)
+            || !TryLoad(markGlyphSetsDefOffset, o => MarkGlyphSetsTable.TryLoad(reader, o), out MarkGlyphSetsTable? markGlyphSetsTable)
+            || (itemVarStoreOffset != 0 && !TryReadVariationStore(reader, itemVarStoreOffset, out variationStore)))
         {
-            itemVarStoreOffset = reader.ReadUInt32();
+            return null;
         }
-
-        ClassDefinitionTable? classDefinitionTable = glyphClassDefOffset is 0 ? null : ClassDefinitionTable.TryLoad(reader, glyphClassDefOffset);
-        LigatureCaretList? ligatureCaretList = ligatureCaretListOffset is 0 ? null : LigatureCaretList.Create(reader, ligatureCaretListOffset);
-        ClassDefinitionTable? markAttachmentClassDef = markAttachClassDefOffset is 0 ? null : ClassDefinitionTable.TryLoad(reader, markAttachClassDefOffset);
-        MarkGlyphSetsTable? markGlyphSetsTable = markGlyphSetsDefOffset is 0 ? null : MarkGlyphSetsTable.TryLoad(reader, markGlyphSetsDefOffset);
 
         var glyphDefinitionTable = new GlyphDefinitionTable()
         {
-            GlyphClassDefinition = classDefinitionTable,
+            GlyphClassDefinition = glyphClassDef,
             LigatureCaretList = ligatureCaretList,
             MarkAttachmentClassDef = markAttachmentClassDef,
             MarkGlyphSetsTable = markGlyphSetsTable,
-            ItemVariationStoreOffset = itemVarStoreOffset
+            VariationStore = variationStore
         };
 
         return glyphDefinitionTable;
+    }
+
+    private static long ReadOffset32Or(BigEndianBinaryReader reader, long offset16)
+    {
+        uint offset32 = reader.ReadOffset32();
+        return offset32 == 0 ? offset16 : offset32;
+    }
+
+    // A null offset has no subtable, which is valid.
+    private static bool TryLoad<T>(long offset, Func<long, T?> load, out T? subtable)
+        where T : class
+    {
+        subtable = offset == 0 ? null : load(offset);
+        return offset == 0 || subtable is not null;
+    }
+
+    // Nothing reads the AttachList, so it is only checked: a coverage table and a count of offsets to AttachPoint
+    // tables, which each have a count of 16-bit point indices.
+    private static bool IsAttachListWithinTable(BigEndianBinaryReader reader, long offset)
+    {
+        if (!reader.IsWithinTable(offset, 4))
+        {
+            return false;
+        }
+
+        reader.Seek(offset, SeekOrigin.Begin);
+        ushort coverageOffset = reader.ReadUInt16();
+        ushort attachPointCount = reader.ReadUInt16();
+        if (!reader.IsWithinTable(offset + 4, 2L * attachPointCount))
+        {
+            return false;
+        }
+
+        ushort[] attachPointOffsets = reader.ReadUInt16Array(attachPointCount);
+        if (coverageOffset != 0 && CoverageTable.TryLoad(reader, offset + coverageOffset) is null)
+        {
+            return false;
+        }
+
+        foreach (ushort attachPointOffset in attachPointOffsets)
+        {
+            long attachPoint = offset + attachPointOffset;
+            if (attachPointOffset == 0)
+            {
+                continue;
+            }
+
+            if (!reader.IsWithinTable(attachPoint, 2))
+            {
+                return false;
+            }
+
+            reader.Seek(attachPoint, SeekOrigin.Begin);
+            if (!reader.IsWithinTable(attachPoint + 2, 2L * reader.ReadUInt16()))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // The store reads its deltas from the bytes of the table. HarfBuzz requires its region list and each of its
+    // ItemVariationData subtables to fit.
+    private static bool TryReadVariationStore(BigEndianBinaryReader reader, uint offset, out ItemVariationStore store)
+    {
+        store = default;
+        reader.Seek(0, SeekOrigin.Begin);
+        long length = reader.EndOfTable - reader.BaseStream.Position;
+        return offset <= int.MaxValue
+            && length <= int.MaxValue
+            && ItemVariationStore.TryRead(reader.ReadBytes((int)length), (int)offset, out store)
+            && store.AreSubtablesWithinStore();
     }
 }

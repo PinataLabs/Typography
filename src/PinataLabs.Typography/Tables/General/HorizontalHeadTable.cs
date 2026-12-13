@@ -56,11 +56,12 @@ internal class HorizontalHeadTable : Table
 
     public short XMaxExtent { get; }
 
-    public static HorizontalHeadTable? Load(FontReader fontReader)
+    // HarfBuzz shapes a font that has no 'hhea' table, and reads each of its values as 0.
+    public static HorizontalHeadTable Load(FontReader fontReader)
     {
         if (!fontReader.TryGetReaderAtTablePosition(TableName, out BigEndianBinaryReader? binaryReader))
         {
-            return null;
+            return new HorizontalHeadTable(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         using (binaryReader)

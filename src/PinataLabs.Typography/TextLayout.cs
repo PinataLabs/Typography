@@ -238,6 +238,8 @@ internal static class TextLayout
             FallbackMarkPositioner.PlaceMarksAcrossFonts(positionings);
         }
 
+        ArabicShaper.ApplyStretch(positionings);
+
         SoftHyphens? softHyphens = SoftHyphens.Create(text, options, textRuns, textRuns.Select(run => run.Font!).Concat(fallbackFonts), bidiLevels.Levels, positionings);
         return BreakLines(text, options, bidiLevels, positionings, layoutMode, softHyphens);
     }

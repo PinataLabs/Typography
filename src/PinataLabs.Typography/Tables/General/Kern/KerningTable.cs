@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
@@ -38,27 +39,76 @@ internal sealed class KerningTable : Table
 
     public static KerningTable Load(BigEndianBinaryReader reader)
     {
-        // +--------+---------+-------------------------------------------+
-        // | Type   | Field   | Description                               |
-        // +========+=========+===========================================+
-        // | uint16 | version | Table version number(0)                   |
-        // +--------+---------+-------------------------------------------+
-        // | uint16 | nTables | Number of subtables in the kerning table. |
-        // +--------+---------+-------------------------------------------+
-        ushort version = reader.ReadUInt16();
-        ushort subTableCount = reader.ReadUInt16();
-
-        var tables = new List<KerningSubTable>(subTableCount);
-        for (int i = 0; i < subTableCount; i++)
+        // An OpenType table has a uint16 version of 0 and a uint16 count of subtables. An Apple table, which HarfBuzz
+        // also reads, has a 16.16 version of 1.0 and a uint32 count.
+        long tableLength = reader.EndOfTable - reader.BaseStream.Position;
+        ushort majorVersion = reader.ReadUInt16();
+        bool apple = majorVersion == 1;
+        if (majorVersion > 1)
         {
-            var t = KerningSubTable.Load(reader); // returns null for unknown/supported table format
-            if (t != null)
-            {
-                tables.Add(t);
-            }
+            return new KerningTable([]);
         }
 
-        return new KerningTable(tables.ToArray());
+        if (apple)
+        {
+            reader.ReadUInt16();
+        }
+
+        uint subTableCount = apple ? reader.ReadUInt32() : reader.ReadUInt16();
+
+        long start = apple ? 8 : 4;
+        int headerSize = apple ? 8 : 6;
+        List<KerningSubTable> tables = [];
+        for (uint i = 0; i < subTableCount && start + headerSize <= tableLength; i++)
+        {
+            // OpenType subtable header: uint16 version, uint16 length, uint8 format, uint8 coverage.
+            // Apple subtable header: uint32 length, uint8 coverage, uint8 format, uint16 tupleIndex.
+            reader.Seek(start, SeekOrigin.Begin);
+            uint length;
+            byte format;
+            byte coverageBits;
+            if (apple)
+            {
+                length = reader.ReadUInt32();
+                coverageBits = reader.ReadUInt8();
+                format = reader.ReadUInt8();
+                reader.ReadUInt16();
+            }
+            else
+            {
+                reader.ReadUInt16();
+                length = reader.ReadUInt16();
+                format = reader.ReadUInt8();
+                coverageBits = reader.ReadUInt8();
+            }
+
+            if (length < headerSize)
+            {
+                break;
+            }
+
+            // As HarfBuzz does, the last subtable runs to the end of the table whatever its length says, since the
+            // 16-bit length of a large OpenType format 0 subtable overflows.
+            long end = i == subTableCount - 1 ? tableLength : Math.Min(start + length, tableLength);
+            KerningCoverage coverage = apple ? KerningCoverage.FromApple(coverageBits) : KerningCoverage.FromOpenType(coverageBits);
+
+            // HarfBuzz skips an Apple variation subtable. The library also skips formats 1 and 3, which HarfBuzz reads.
+            KerningSubTable? table = (apple && (coverageBits & 0x20) != 0) ? null : format switch
+            {
+                0 => Format0SubTable.Load(reader, coverage),
+                2 => Format2SubTable.Load(reader, start, end, coverage),
+                _ => null,
+            };
+
+            if (table is not null)
+            {
+                tables.Add(table);
+            }
+
+            start += length;
+        }
+
+        return new KerningTable([.. tables]);
     }
 
     /// <summary>

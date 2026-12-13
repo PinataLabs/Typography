@@ -71,8 +71,6 @@ internal class DefaultShaper : BaseShaper
 
     private static readonly CodePoint FractionSlash = new(0x2044);
 
-    private static readonly CodePoint Slash = new(0x002F);
-
     private static readonly IReadOnlyDictionary<Tag, ManualJoiners> CommonManualJoiners = WithCommonManualJoiners();
 
     private static readonly Dictionary<Tag, bool> NoFeatureOverrides = [];
@@ -165,10 +163,12 @@ internal class DefaultShaper : BaseShaper
             }
         }
 
-        this.AddFeature(collection, index, count, RandTag);
+        // HarfBuzz plans the automatic fractions here, and AssignFeatures gives them to the glyphs around a fraction slash.
+        this.AddFeature(collection, index, 0, FracTag);
+        this.AddFeature(collection, index, 0, NumrTag);
+        this.AddFeature(collection, index, 0, DnomTag);
 
-        // TODO: Fractional feature should be assigned here but disabled.
-        // They should then be enabled in AssignFeatures.
+        this.AddFeature(collection, index, count, RandTag);
     }
 
     protected override void PlanPostprocessingFeatures(IGlyphShapingCollection collection, int index, int count)
@@ -228,12 +228,6 @@ internal class DefaultShaper : BaseShaper
         // Add user defined features.
         foreach (Tag feature in this.featureTags)
         {
-            // We've already dealt with fractional features.
-            if (feature == FracTag || feature == NumrTag || feature == DnomTag)
-            {
-                continue;
-            }
-
             // `vrt2` supplies pre-rotated glyphs. Glyphs that are rotated synthetically in vertical
             // mixed layout must not get it, or they would be rotated twice.
             if (feature == Vrt2Tag && layoutMode.IsVerticalMixed())
@@ -263,15 +257,7 @@ internal class DefaultShaper : BaseShaper
 
     /// <inheritdoc />
     protected override void AssignFeatures(IGlyphShapingCollection collection, int index, int count)
-    {
-        // TODO: We shouldn't be relying on the feature list
-        // User defined fractional features require special treatment.
-        // https://docs.microsoft.com/en-us/typography/opentype/spec/features_fj#tag-frac
-        if (this.HasFractions())
-        {
-            this.AssignFractionalFeatures(collection, index, count);
-        }
-    }
+        => this.AssignAutomaticFractions(collection, index, count);
 
     /// <summary>
     /// Replaces each vowel sign of the range that has parts with the glyphs of its parts, as HarfBuzz decomposes such a
@@ -456,78 +442,66 @@ internal class DefaultShaper : BaseShaper
         return disabled;
     }
 
-    private void AssignFractionalFeatures(IGlyphShapingCollection collection, int index, int count)
+    // As HarfBuzz does, a fraction slash with decimal digits on both sides gets frac, the digits before it numr and frac,
+    // and the digits after it frac and dnom, when the font has frac, or numr and dnom. In a run shaped from right to left
+    // the digits before the slash get dnom and those after it numr.
+    private void AssignAutomaticFractions(IGlyphShapingCollection collection, int index, int count)
     {
-        // Enable contextual fractions.
-        for (int i = index; i < index + count; i++)
+        if (collection is not GlyphSubstitutionCollection substitutionCollection)
         {
-            GlyphShapingData shapingData = collection[i];
-            if (shapingData.CodePoint == FractionSlash || shapingData.CodePoint == Slash)
+            return;
+        }
+
+        int end = index + count;
+        for (int i = index; i < end; i++)
+        {
+            GlyphShapingData slash = substitutionCollection[i];
+            if (slash.CodePoint != FractionSlash)
             {
-                int start = i;
-                int end = i + 1;
-
-                // Apply numerator.
-                if (start > 0)
-                {
-                    shapingData = collection[start - 1];
-                    while (start > 0 && CodePoint.IsDigit(shapingData.CodePoint))
-                    {
-                        this.AddFeature(collection, start - 1, 1, NumrTag);
-                        this.AddFeature(collection, start - 1, 1, FracTag);
-                        start--;
-                    }
-                }
-
-                // Apply denominator.
-                if (end < collection.Count)
-                {
-                    shapingData = collection[end];
-                    while (end < collection.Count && CodePoint.IsDigit(shapingData.CodePoint))
-                    {
-                        this.AddFeature(collection, end, 1, DnomTag);
-                        this.AddFeature(collection, end, 1, FracTag);
-                        end++;
-                    }
-                }
-
-                // Apply fraction slash.
-                this.AddFeature(collection, i, 1, FracTag);
-                i = end - 1;
+                continue;
             }
+
+            int first = i;
+            while (first > index && CodePoint.IsDigit(substitutionCollection[first - 1].CodePoint))
+            {
+                first--;
+            }
+
+            int last = i + 1;
+            while (last < end && CodePoint.IsDigit(substitutionCollection[last].CodePoint))
+            {
+                last++;
+            }
+
+            if (first == i || last == i + 1 || !this.HasFractionFeatures(substitutionCollection.GetFontMetrics(slash), collection.TextOptions.Language))
+            {
+                continue;
+            }
+
+            bool forward = slash.ShapingDirection == TextDirection.LeftToRight;
+            Tag before = forward ? NumrTag : DnomTag;
+            Tag after = forward ? DnomTag : NumrTag;
+            for (int j = first; j < last; j++)
+            {
+                this.AddFeature(collection, j, 1, FracTag);
+                if (j != i)
+                {
+                    this.AddFeature(collection, j, 1, j < i ? before : after);
+                }
+            }
+
+            i = last - 1;
         }
     }
 
-    private bool HasFractions()
+    private bool HasFractionFeatures(FontMetrics fontMetrics, Tag? language)
     {
-        bool hasNmr = false;
-        bool hasDnom = false;
+        GSubTable gsub = fontMetrics.GetGSubTable();
+        GPosTable? gpos = fontMetrics.GetGPosTable();
+        bool Has(Tag feature)
+            => gsub.TryGetFeatureLookups(in feature, this.ScriptClass, language, this.DisabledFeatureTags, out _)
+            || gpos?.HasFeature(this.ScriptClass, feature, language, this.DisabledFeatureTags) == true;
 
-        // My kingdom for a binary search on IReadOnlyList
-        for (int i = 0; i < this.featureTags.Count; i++)
-        {
-            Tag feature = this.featureTags[i];
-            if (feature == FracTag)
-            {
-                return true;
-            }
-
-            if (feature == DnomTag)
-            {
-                hasDnom = true;
-            }
-
-            if (feature == NumrTag)
-            {
-                hasNmr = true;
-            }
-
-            if (hasDnom && hasNmr)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return Has(FracTag) || (Has(NumrTag) && Has(DnomTag));
     }
 }

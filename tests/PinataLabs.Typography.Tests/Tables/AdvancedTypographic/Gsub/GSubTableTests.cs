@@ -3,6 +3,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 
@@ -73,24 +74,24 @@ public partial class GSubTableTests
         await Assert.That(glyphKey.GlyphId).IsEqualTo(expectedGlyphIndex);
     }
 
+    // The glyph ids are those that HarfBuzz gives.
     [Test]
-    public async Task ContextualFractions_WithFractionSlash_Works()
+    [Arguments(new string[0], new[] { 580, 404, 453 })]
+    [Arguments(new[] { "-frac" }, new[] { 580, 404, 453 })]
+    [Arguments(new[] { "-frac", "-numr", "-dnom" }, new[] { 29, 404, 22 })]
+    [Arguments(new[] { "+numr", "+dnom" }, new[] { 549, 404, 453 })]
+    public async Task AutomaticFractions_AroundFractionSlash_ShapeAsHarfBuzzDoes(string[] features, int[] expectedGlyphIndices)
     {
-        // arrange
         Font font = new FontCollection().Add(TestFonts.RobotoRegular).CreateFont(12);
         var renderer = new ColorGlyphRenderer();
-        string testStr = "9⁄2";
-        int[] expectedGlyphIndices = { 580, 404, 453 };
-
-        // act
-        TextRenderer.RenderTextTo(renderer, testStr, new TextOptions(font) { FeatureTags = new Tag[] { FeatureTags.Numerators, FeatureTags.Denominators } });
-
-        // assert
-        await Assert.That(renderer.GlyphKeys.Count).IsEqualTo(expectedGlyphIndices.Length);
-        for (int i = 0; i < expectedGlyphIndices.Length; i++)
+        TextOptions options = new(font)
         {
-            await Assert.That(renderer.GlyphKeys[i].GlyphId).IsEqualTo(expectedGlyphIndices[i]);
-        }
+            Features = [.. features.Select(f => new ShapingFeature(Tag.Parse(f[1..]), f[0] == '+'))],
+        };
+
+        TextRenderer.RenderTextTo(renderer, "9\u20442", options);
+
+        await Assert.That(string.Join(",", renderer.GlyphKeys.Select(k => k.GlyphId))).IsEqualTo(string.Join(",", expectedGlyphIndices));
     }
 
     [Test]

@@ -561,35 +561,14 @@ internal partial class StreamFontMetrics : FontMetrics
         return LoadFont(reader);
     }
 
+    // As HarfBuzz does, the tables decide the outlines and not the sfnt version: 'glyf' first, then 'CFF ' or 'CFF2'. A font
+    // with none of them, such as a bitmap font or PingFang of macOS with its outlines in Apple's 'hvgl' table, loads as a
+    // TrueType font whose glyphs have empty outlines.
     internal static StreamFontMetrics LoadFont(FontReader reader)
-    {
-        ThrowIfNoSupportedOutlines(reader);
-        if (reader.OutlineType == OutlineType.TrueType)
-        {
-            return LoadTrueTypeFont(reader);
-        }
-        else
-        {
-            return LoadCompactFont(reader);
-        }
-    }
-
-    /// <summary>
-    /// Throws when a face has no outline table that the loader reads: 'glyf' for a TrueType face, 'CFF ' or 'CFF2' for a CFF face.
-    /// The PingFang fonts of macOS keep their outlines in Apple's 'hvgl' table, and a bitmap font has no outlines.
-    /// </summary>
-    /// <param name="reader">The reader of the face.</param>
-    internal static void ThrowIfNoSupportedOutlines(FontReader reader)
-    {
-        bool hasOutlines = reader.OutlineType == OutlineType.TrueType
-            ? reader.GetHeader(GlyphTable.TableName) is not null
-            : reader.GetHeader(Cff1Table.TableName) is not null || reader.GetHeader(Cff2Table.TableName) is not null;
-
-        if (!hasOutlines)
-        {
-            throw new InvalidFontFileException("The font has no outlines in a format that the library reads ('glyf', 'CFF ' or 'CFF2').");
-        }
-    }
+        => reader.GetHeader(GlyphTable.TableName) is null
+            && (reader.GetHeader(Cff1Table.TableName) is not null || reader.GetHeader(Cff2Table.TableName) is not null)
+            ? LoadCompactFont(reader)
+            : LoadTrueTypeFont(reader);
 
     private (HorizontalMetrics HorizontalMetrics, VerticalMetrics VerticalMetrics) Initialize<T>(T tables, in MvarVariation mvar = default)
         where T : IFontTables

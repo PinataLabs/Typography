@@ -71,7 +71,7 @@ PANOSE_SERIF_STYLES = range(2, 11)
 
 
 GLYPHS = {".notdef": (0, 0, 0, 0), "H": (50, 0, 550, 700), "x": (50, 0, 450, 500), "A": (50, -150, 550, 650)}
-READ_CMAP_FORMATS = (0, 4, 12, 13)
+READ_CMAP_FORMATS = (0, 4, 6, 10, 12, 13)
 CMAP_ORDER = [(3, 0), (3, 10), (0, 6), (0, 4), (3, 1), (0, 3), (0, 2), (0, 1), (0, 0), (1, 0)]
 SYMBOL_OFFSET = 0xF000
 FS_TYPE_RESTRICTED_NO_SUBSETTING_BITMAP_ONLY = 0x0302
@@ -275,7 +275,7 @@ def build_synthetic(file_name, hhea=(800, -200), os2=None, symbol=False, fixed_p
         cmap.tables = [table for table in cmap.tables if (table.platformID, table.platEncID) == (3, 1)]
         cmap.tables[0].platEncID = 0
     if symbol_format6:
-        # A (3, 0) subtable of a format that the library does not read, next to the (3, 1) one that it does.
+        # A (3, 0) subtable of format 6, next to a (3, 1) one.
         table = CmapSubtable.newSubtable(6)
         table.platformID, table.platEncID, table.language = 3, 0, 0
         table.cmap = {code + SYMBOL_OFFSET: name for code, name in code_points.items()}
@@ -326,7 +326,7 @@ def build_synthetic_fonts():
         os2=dict(version=3, sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200,
                  sFamilyClass=0, fsSelection=1 << 9),
     )
-    # The only (3, 0) subtable has format 6, which the library does not read, and the font is still symbolic.
+    # The only (3, 0) subtable has format 6, and the font is symbolic.
     build_synthetic(
         "SymbolFormat6.ttf",
         os2=dict(version=4, sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200, sFamilyClass=0),

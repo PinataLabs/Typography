@@ -55,7 +55,16 @@ internal class GSubTable : Table
         uint featureVariationsOffset;
         using (binaryReader)
         {
-            table = Load(binaryReader, out featureVariationsOffset);
+            // HarfBuzz drops the whole table when a list, lookup or subtable does not fit within it.
+            binaryReader.LimitReadsToTable();
+            try
+            {
+                table = Load(binaryReader, out featureVariationsOffset);
+            }
+            catch (TableOverrunException)
+            {
+                return null;
+            }
         }
 
         // The FeatureVariations table checks its own offsets, so it reads from the bytes of the table.

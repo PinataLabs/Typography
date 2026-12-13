@@ -19,6 +19,35 @@ internal static class DeviceTable
     private const int Size = 6;
 
     /// <summary>
+    /// Gets a value indicating whether a Device or VariationIndex table fits within the table of the reader, as HarfBuzz
+    /// sanitizes it. A Device table holds a delta for each size from its start size to its end size, packed by its delta
+    /// format. A table of another delta format needs only its header.
+    /// </summary>
+    /// <param name="reader">The big endian binary reader.</param>
+    /// <param name="offset">The position of the device table from the beginning of the table of the reader.</param>
+    /// <returns><see langword="true"/> if the device table fits.</returns>
+    public static bool IsWithinTable(BigEndianBinaryReader reader, long offset)
+    {
+        if (!reader.IsWithinTable(offset, Size))
+        {
+            return false;
+        }
+
+        Stream stream = reader.BaseStream;
+        long resume = stream.Position;
+        reader.Seek(offset, SeekOrigin.Begin);
+        ushort startSize = reader.ReadUInt16();
+        ushort endSize = reader.ReadUInt16();
+        ushort deltaFormat = reader.ReadUInt16();
+        stream.Position = resume;
+
+        // Formats 1, 2 and 3 pack 8, 4 and 2 deltas of 2, 4 and 8 bits into each 16-bit word after the header.
+        return deltaFormat is < 1 or > 3
+            || startSize > endSize
+            || reader.IsWithinTable(offset, 2L * (4 + ((endSize - startSize) >> (4 - deltaFormat))));
+    }
+
+    /// <summary>
     /// Reads the device table that an offset points to, and leaves the reader where it was.
     /// </summary>
     /// <param name="reader">The big endian binary reader.</param>

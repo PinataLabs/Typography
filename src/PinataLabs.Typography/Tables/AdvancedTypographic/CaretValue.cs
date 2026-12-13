@@ -46,7 +46,7 @@ internal readonly struct CaretValue
     /// <param name="reader">The big endian binary reader of the ligature caret list.</param>
     /// <param name="offset">The position of the table from the beginning of the ligature caret list.</param>
     /// <param name="value">The caret value.</param>
-    /// <returns><see langword="false"/> if the table is not within the list.</returns>
+    /// <returns><see langword="false"/> if the table, or the device table of format 3, is not within the list.</returns>
     public static bool TryLoad(BigEndianBinaryReader reader, long offset, out CaretValue value)
     {
         // Format 1: uint16 format, int16 coordinate.
@@ -83,6 +83,11 @@ internal readonly struct CaretValue
             case 3:
                 short coordinate = reader.ReadInt16();
                 ushort deviceOffset = reader.ReadOffset16();
+                if (deviceOffset != 0 && !DeviceTable.IsWithinTable(reader, offset + deviceOffset))
+                {
+                    return false;
+                }
+
                 value = new CaretValue(format, coordinate, 0, DeviceTable.LoadVariationIndex(reader, offset, deviceOffset));
                 break;
             default:

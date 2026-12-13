@@ -32,14 +32,17 @@ public class HorizontalHeadTableTests
     }
 
     [Test]
-    public async Task ShouldReturnNullWhenTableCouldNotBeFound()
+    public async Task ShouldReadZerosWhenTableCouldNotBeFound()
     {
         var writer = new BigEndianBinaryWriter();
         writer.WriteTrueTypeFileHeader();
 
         using (System.IO.MemoryStream stream = writer.GetStream())
         {
-            await Assert.That(HorizontalHeadTable.Load(new FontReader(stream))).IsNull();
+            HorizontalHeadTable tbl = HorizontalHeadTable.Load(new FontReader(stream));
+
+            await Assert.That(tbl.Ascender).IsEqualTo((short)0);
+            await Assert.That(tbl.NumberOfHMetrics).IsEqualTo((ushort)0);
         }
     }
 }

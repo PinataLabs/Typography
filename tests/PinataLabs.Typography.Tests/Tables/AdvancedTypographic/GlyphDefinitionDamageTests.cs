@@ -3,122 +3,100 @@
 
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
-using PinataLabs.Typography.Tests.Tables.AdvancedTypographic.GPos;
 using PinataLabs.Typography.Tests.Tables.Variations;
 
 namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 
 /// <summary>
-/// A damaged offset or count in a subtable of GDEF leaves that subtable empty, as HarfBuzz does when a subtable fails to
-/// sanitize, and the font still loads and shapes (issue #309). Each test patches the GDEF table of a real font: an offset
-/// that points just past the end of the table, where the bytes of another table follow, or a count that runs past the end
-/// of the font file.
+/// A GDEF table with a damaged header or subtable is dropped as a whole, as HarfBuzz 15.0.0 drops a table that fails to
+/// sanitize, and a subtable of a format that HarfBuzz does not know is kept (issue #326).
+/// tests/tools/generate_gdef_damage_reference.py patches one field of the GDEF of a test font for each case and records
+/// whether HarfBuzz keeps the table, and the glyph classes that it gives.
 /// </summary>
 public class GlyphDefinitionDamageTests
 {
-    private const string Myanmar = "NotoSansMyanmar/NotoSansMyanmar-Regular.ttf";
+    private static readonly Reference HarfBuzz = JsonSerializer.Deserialize<Reference>(
+        File.ReadAllText(TestFonts.GetPath("GdefDamage.harfbuzz.json")),
+        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
-    private const string MyanmarText = "မြန်မာ";
-
-    private const int GlyphClassDefOffset = 4;
-
-    private const int MarkAttachClassDefOffset = 10;
-
-    private const int MarkGlyphSetsDefOffset = 12;
+    public static IEnumerable<string> Cases => HarfBuzz.Rows.Select(r => r.Key);
 
     [Test]
-    [Arguments(Damage.Offset)]
-    [Arguments(Damage.Count)]
-    public async Task ADamagedGlyphClassDefIsEmpty(Damage damage)
+    [MethodDataSource(nameof(Cases))]
+    public async Task GdefIsKeptOrDroppedAsInHarfBuzz(string key)
     {
-        byte[] font = Patch(Myanmar, GlyphClassDefOffset, damage, countPosition: 2);
-
-        await Assert.That(ReadGdef(font).GlyphClassDefinition).IsNull();
-        await AssertShapes(font, MyanmarText);
-    }
-
-    [Test]
-    [Arguments(Damage.Offset)]
-    [Arguments(Damage.Count)]
-    public async Task ADamagedMarkAttachClassDefIsEmpty(Damage damage)
-    {
-        byte[] font = Patch(Myanmar, MarkAttachClassDefOffset, damage, countPosition: 2);
-
-        await Assert.That(ReadGdef(font).MarkAttachmentClassDef).IsNull();
-        await AssertShapes(font, MyanmarText);
-    }
-
-    [Test]
-    [Arguments(Damage.Offset)]
-    [Arguments(Damage.Count)]
-    public async Task ADamagedMarkGlyphSetsDefIsEmpty(Damage damage)
-    {
-        byte[] font = Patch(Myanmar, MarkGlyphSetsDefOffset, damage, countPosition: 2);
-
-        await Assert.That(ReadGdef(font).MarkGlyphSetsTable).IsNull();
-        await AssertShapes(font, MyanmarText);
-    }
-
-    [Test]
-    public async Task ADamagedMarkGlyphSetCoverageEmptiesOnlyItsSet()
-    {
-        byte[] font = VariationFontBytes.Read(Myanmar);
-        MarkGlyphSetsTable intact = ReadGdef(font).MarkGlyphSetsTable!;
-        ushort[] glyphs = Enumerable.Range(0, ushort.MaxValue + 1).Select(g => (ushort)g).ToArray();
-        ushort[] firstSet = glyphs.Where(g => intact.Covers(0, g)).ToArray();
-        ushort[] secondSet = glyphs.Where(g => intact.Covers(1, g)).ToArray();
-
-        // HarfBuzz sets a coverage offset that fails to sanitize to null, and keeps the other sets.
+        Row row = HarfBuzz.Rows.Single(r => r.Key == key);
+        byte[] font = VariationFontBytes.Read(row.Font);
         Span<byte> gdef = VariationFontBytes.Table(font, "GDEF");
-        int sets = BinaryPrimitives.ReadUInt16BigEndian(gdef.Slice(MarkGlyphSetsDefOffset));
-        BinaryPrimitives.WriteUInt32BigEndian(gdef.Slice(sets + 4), (uint)gdef.Length);
-        MarkGlyphSetsTable damaged = ReadGdef(font).MarkGlyphSetsTable!;
-
-        await Assert.That(firstSet).IsNotEmpty();
-        await Assert.That(secondSet).IsNotEmpty();
-        await Assert.That(glyphs.Where(g => damaged.Covers(0, g))).IsEmpty();
-        await Assert.That(glyphs.Where(g => damaged.Covers(1, g))).IsEquivalentTo(secondSet);
-    }
-
-    // An offset just past the table points into the next table of the file, and a count of 0xFFFF runs past the end of the file.
-    private static byte[] Patch(string path, int offsetPosition, Damage damage, int countPosition)
-    {
-        byte[] font = VariationFontBytes.Read(path);
-        Span<byte> gdef = VariationFontBytes.Table(font, "GDEF");
-        if (damage == Damage.Offset)
+        foreach (uint[] patch in row.Patches)
         {
-            BinaryPrimitives.WriteUInt16BigEndian(gdef.Slice(offsetPosition), (ushort)gdef.Length);
-        }
-        else
-        {
-            int subtable = BinaryPrimitives.ReadUInt16BigEndian(gdef.Slice(offsetPosition));
-            BinaryPrimitives.WriteUInt16BigEndian(gdef.Slice(subtable + countPosition), ushort.MaxValue);
+            Span<byte> field = gdef.Slice((int)patch[0], (int)patch[1]);
+            if (field.Length == 2)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(field, (ushort)patch[2]);
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(field, patch[2]);
+            }
         }
 
-        return font;
+        GlyphDefinitionTable? table = new FontReader(new MemoryStream(font)).TryGetTable<GlyphDefinitionTable>();
+
+        await Assert.That(table is null ? "dropped" : "kept").IsEqualTo(row.Gdef);
+        await Assert.That(GlyphClassRuns(table, GlyphCount(font))).IsEqualTo(string.Join(' ', row.Classes.Select(r => string.Join(',', r))));
     }
 
-    private static async Task AssertShapes(byte[] font, string text)
-    {
-        GposVariationReference.ShapedGlyph[] glyphs = GposVariationReference.Shape(VariationFontBytes.Load(font).CreateFont(12), text);
+    private static int GlyphCount(byte[] font) => BinaryPrimitives.ReadUInt16BigEndian(VariationFontBytes.Table(font, "maxp").Slice(4));
 
-        await Assert.That(glyphs).IsNotEmpty();
-        await Assert.That(glyphs.Select(g => g.Id)).DoesNotContain(0);
+    // Runs of the glyphs of one class other than 0, as first,last,class, which is how the reference writes them.
+    private static string GlyphClassRuns(GlyphDefinitionTable? table, int glyphCount)
+    {
+        List<int[]> runs = [];
+        for (int glyph = 0; glyph < glyphCount; glyph++)
+        {
+            int glyphClass = table is not null && table.TryGetGlyphClass((ushort)glyph, out GlyphClassDef? value) ? (int)value : 0;
+            if (glyphClass == 0)
+            {
+                continue;
+            }
+
+            if (runs.Count > 0 && runs[^1][1] == glyph - 1 && runs[^1][2] == glyphClass)
+            {
+                runs[^1][1] = glyph;
+            }
+            else
+            {
+                runs.Add([glyph, glyph, glyphClass]);
+            }
+        }
+
+        return string.Join(' ', runs.Select(r => string.Join(',', r)));
     }
 
-    private static GlyphDefinitionTable ReadGdef(byte[] font)
+    private sealed class Reference
     {
-        FontReader reader = new(new MemoryStream(font));
-        return reader.TryGetTable<GlyphDefinitionTable>() ?? throw new InvalidOperationException("The font has no GDEF table.");
+        public Row[] Rows { get; set; } = [];
     }
 
-    public enum Damage
+    private sealed class Row
     {
-        Offset,
-        Count
+        public string Font { get; set; } = string.Empty;
+
+        public string Case { get; set; } = string.Empty;
+
+        public uint[][] Patches { get; set; } = [];
+
+        public string Gdef { get; set; } = string.Empty;
+
+        public int[][] Classes { get; set; } = [];
+
+        public string Key => $"{this.Font}: {this.Case}";
     }
 }

@@ -52,9 +52,16 @@ internal sealed class HorizontalMetricsTable : Table
         HorizontalHeadTable headTable = reader.GetTable<HorizontalHeadTable>();
         MaximumProfileTable profileTable = reader.GetTable<MaximumProfileTable>();
 
-        // Move to start of table
-        using BigEndianBinaryReader binaryReader = reader.GetReaderAtTablePosition(TableName);
-        return Load(binaryReader, headTable.NumberOfHMetrics, profileTable.GlyphCount);
+        if (!reader.TryGetReaderAtTablePosition(TableName, out BigEndianBinaryReader? binaryReader))
+        {
+            // HarfBuzz gives each glyph of a font that has no 'hmtx' table an advance of half the em.
+            return new HorizontalMetricsTable([(ushort)(reader.GetTable<HeadTable>().UnitsPerEm / 2)], []);
+        }
+
+        using (binaryReader)
+        {
+            return Load(binaryReader, headTable.NumberOfHMetrics, profileTable.GlyphCount);
+        }
     }
 
     public static HorizontalMetricsTable Load(BigEndianBinaryReader reader, int metricCount, int glyphCount)

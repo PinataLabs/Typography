@@ -8,6 +8,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using PinataLabs.Typography.Tables;
+using PinataLabs.Typography.Tables.Cff;
+using PinataLabs.Typography.Tables.TrueType.Glyphs;
 
 namespace PinataLabs.Typography;
 
@@ -146,13 +149,9 @@ internal sealed class SystemFontCollection : IReadOnlySystemFontCollection, IRea
         {
             try
             {
-                if (path.EndsWith(".ttc", StringComparison.OrdinalIgnoreCase))
+                foreach (FileFontMetrics face in LoadFacesWithOutlines(path))
                 {
-                    collection.AddCollection(path);
-                }
-                else
-                {
-                    collection.Add(path);
+                    ((IFontMetricsCollection)collection).AddMetrics(face, CultureInfo.InvariantCulture);
                 }
             }
             catch
@@ -162,5 +161,30 @@ internal sealed class SystemFontCollection : IReadOnlySystemFontCollection, IRea
         }
 
         return collection;
+    }
+
+    // A system font can be picked for fallback, so a face that draws nothing is left out, such as PingFang of macOS,
+    // which keeps its outlines in Apple's 'hvgl' table. Only the table directory is read to decide.
+    private static List<FileFontMetrics> LoadFacesWithOutlines(string path)
+    {
+        using FileStream fs = File.OpenRead(path);
+        uint[] offsets = path.EndsWith(".ttc", StringComparison.OrdinalIgnoreCase)
+            ? TtcHeader.Read(new BigEndianBinaryReader(fs, true)).OffsetTable
+            : [0];
+
+        List<FileFontMetrics> faces = new(offsets.Length);
+        foreach (uint offset in offsets)
+        {
+            fs.Position = offset;
+            var reader = new FontReader(fs);
+            if (reader.GetHeader(GlyphTable.TableName) is not null
+                || reader.GetHeader(Cff1Table.TableName) is not null
+                || reader.GetHeader(Cff2Table.TableName) is not null)
+            {
+                faces.Add(new FileFontMetrics(FontDescription.LoadDescription(reader), path, offset));
+            }
+        }
+
+        return faces;
     }
 }

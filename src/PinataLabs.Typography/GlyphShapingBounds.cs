@@ -31,6 +31,23 @@ internal class GlyphShapingBounds
         this.IsDirtyWH = false;
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GlyphShapingBounds"/> class with the values of another, the offset
+    /// that the glyph took included.
+    /// </summary>
+    /// <param name="source">The bounds to copy.</param>
+    public GlyphShapingBounds(GlyphShapingBounds source)
+    {
+        this.x = source.x;
+        this.y = source.y;
+        this.width = source.width;
+        this.height = source.height;
+        this.takenX = source.takenX;
+        this.takenY = source.takenY;
+        this.IsDirtyXY = source.IsDirtyXY;
+        this.IsDirtyWH = source.IsDirtyWH;
+    }
+
     public int X
     {
         get => this.x;
