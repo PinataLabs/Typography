@@ -50,6 +50,3 @@ text-rendering-tests/SHBALI-3.tests:5	Runner: with --font-size, HarfBuzz rounds 
 in-house/mark-attachment.tests:2	An Arabic mark on a ligature component gets no offset, where HarfBuzz attaches it.
 in-house/mark-attachment.tests:4	An Arabic mark on a ligature component gets no offset, where HarfBuzz attaches it.
 in-house/mark-attachment.tests:8	An Arabic mark on a ligature component gets no offset, where HarfBuzz attaches it.
-in-house/khmer-misc.tests:46	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
-in-house/khmer-misc.tests:47	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
-in-house/khmer-misc.tests:48	Khmer below vowel under a coeng ligature: y offset -296, HarfBuzz -274.
