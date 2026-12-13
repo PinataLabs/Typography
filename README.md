@@ -128,4 +128,4 @@ Read the [contribution guide](.github/CONTRIBUTING.md) before you open an issue 
 
 PinataLabs.Typography is licensed under the [Apache License, Version 2.0](LICENSE).
 
-This project is derived from [SixLabors.Fonts](https://github.com/SixLabors/Fonts), Copyright (c) Six Labors, licensed under the Apache License, Version 2.0. It was forked at commit `32bef429` and has been modified by PinataLabs. PinataLabs.Typography is not affiliated with or endorsed by Six Labors. See [NOTICE](NOTICE) for the full attribution.
+This project is derived from [SixLabors.Fonts](https://github.com/SixLabors/Fonts), Copyright (c) Six Labors, licensed under the Apache License, Version 2.0. It was forked at commit `32bef429` and has been modified by PinataLabs. See [NOTICE](NOTICE) for the full attribution.
