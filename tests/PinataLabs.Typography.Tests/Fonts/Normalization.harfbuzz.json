@@ -670,6 +670,22 @@
     {"name": "DivesAkuruWithoutAaVowelSign", "font": "NormalizationDivesAkuruWithoutAa.ttf", "text": "\ud806\udd0c\ud806\udd38", "glyphs": [2, 1]},
     {"name": "DivesAkuruWithoutAaPartsOfVowelSign", "font": "NormalizationDivesAkuruWithoutAa.ttf", "text": "\ud806\udd0c\ud806\udd35\ud806\udd30", "glyphs": [3, 1, 0]}
   ],
+  "selectorCases": [
+    {"name": "ComposesBaseAndMarkBeforeVariationSelector", "font": "Normalization.ttf", "text": "o\u0301\ufe00", "glyphs": [11, 1]},
+    {"name": "DoesNotComposeMarkAfterVariationSelector", "font": "Normalization.ttf", "text": "o\ufe00\u0301", "glyphs": [6, 1, 14]},
+    {"name": "SortsMarksBeforeVariationSelector", "font": "Normalization.ttf", "text": "q\u0301\u0323\ufe00", "glyphs": [7, 17, 14, 1]},
+    {"name": "DoesNotSortMarksAcrossVariationSelector", "font": "Normalization.ttf", "text": "q\u0301\ufe00\u0323", "glyphs": [7, 14, 1, 17]},
+    {"name": "SortsMarksThenComposesBeforeVariationSelector", "font": "Normalization.ttf", "text": "a\u0301\u0323\ufe00", "glyphs": [38, 14, 1]},
+    {"name": "DoesNotDecomposeCharacterBeforeVariationSelector", "font": "Normalization.ttf", "text": "\u00e1\u0323\ufe00", "glyphs": [10, 17, 1]},
+    {"name": "DivesAkuruSplitsVowelSign", "font": "NormalizationDivesAkuru.ttf", "text": "\ud806\udd0c\ud806\udd38", "glyphs": [3, 1, 4]},
+    {"name": "DivesAkuruDoesNotSplitVowelSignBeforeVariationSelector", "font": "NormalizationDivesAkuru.ttf", "text": "\ud806\udd0c\ud806\udd38\ufe00", "glyphs": [2, 1]},
+    {"name": "DivesAkuruDoesNotSplitVowelSignAfterVariationSelector", "font": "NormalizationDivesAkuru.ttf", "text": "\ud806\udd0c\ufe00\ud806\udd38", "glyphs": [2, 1]},
+    {"name": "ThaiSplitsSaraAm", "font": "NormalizationThai.ttf", "text": "\u0e01\u0e33", "glyphs": [2, 20, 5]},
+    {"name": "ThaiSplitsSaraAmBeforeVariationSelector", "font": "NormalizationThai.ttf", "text": "\u0e01\u0e33\ufe00", "glyphs": [2, 20, 5, 1]},
+    {"name": "ThaiSplitsSaraAmAfterVariationSelector", "font": "NormalizationThai.ttf", "text": "\u0e01\ufe00\u0e33", "glyphs": [2, 1, 20, 5]},
+    {"name": "ThaiMovesNikhahitBeforeAToneMarkBeforeVariationSelector", "font": "NormalizationThai.ttf", "text": "\u0e01\u0e49\u0e33\ufe00", "glyphs": [2, 20, 16, 5, 1]},
+    {"name": "ThaiDoesNotMoveNikhahitAcrossVariationSelector", "font": "NormalizationThai.ttf", "text": "\u0e01\u0e49\ufe00\u0e33", "glyphs": [2, 16, 1, 20, 5]}
+  ],
   "positioned": [
     {"name": "NoBreakSpaceBecomesSpace", "font": "NormalizationSpace.ttf", "text": "a\u00a0a", "glyphs": [{"id": 4, "x": 0, "y": 0}, {"id": 1, "x": 600, "y": 0}, {"id": 4, "x": 850, "y": 0}]},
     {"name": "EnQuadDecomposesToEnSpace", "font": "NormalizationSpace.ttf", "text": "a\u2000a", "glyphs": [{"id": 4, "x": 0, "y": 0}, {"id": 5, "x": 600, "y": 0}, {"id": 4, "x": 1080, "y": 0}]},

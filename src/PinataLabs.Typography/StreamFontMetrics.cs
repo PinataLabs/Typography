@@ -334,17 +334,11 @@ internal partial class StreamFontMetrics : FontMetrics
 
     /// <inheritdoc/>
     internal override bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
-        => this.TryGetGlyphId(codePoint, null, out glyphId, out bool _);
+        => this.FontTables.Cmap.TryGetGlyphId(codePoint, out glyphId);
 
     /// <inheritdoc/>
-    internal override bool TryGetGlyphId(CodePoint codePoint, CodePoint? nextCodePoint, out ushort glyphId, out bool skipNextCodePoint)
-    {
-        CMapTable cmap = this.outlineType == OutlineType.TrueType
-            ? this.trueTypeFontTables!.Cmap
-            : this.compactFontTables!.Cmap;
-
-        return cmap.TryGetGlyphId(codePoint, nextCodePoint, out glyphId, out skipNextCodePoint);
-    }
+    internal override bool TryGetVariationGlyph(CodePoint codePoint, CodePoint selector, out ushort glyphId)
+        => this.FontTables.Cmap.TryGetVariationGlyph(codePoint, selector, out glyphId);
 
     /// <inheritdoc/>
     internal override bool TryGetGlyphClass(ushort glyphId, [NotNullWhen(true)] out GlyphClassDef? glyphClass)

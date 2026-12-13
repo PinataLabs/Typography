@@ -24,6 +24,9 @@ internal sealed class CMapTable : Table
 
     private const int NotRead = int.MaxValue;
 
+    private const int HeaderSize = 4;
+    private const int EncodingRecordSize = 8;
+
     private readonly CMapSubTable? subtable;
     private readonly SymbolRemap symbolRemap;
     private readonly bool macRoman;
@@ -112,26 +115,23 @@ internal sealed class CMapTable : Table
             _ => NotRead
         };
 
-    public bool TryGetGlyphId(CodePoint codePoint, CodePoint? nextCodePoint, out ushort glyphId, out bool skipNextCodePoint)
+    /// <summary>
+    /// Gets the glyph of a character and the variation selector after it, as HarfBuzz's <c>get_variation_glyph</c>
+    /// does. A non-default mapping needs no glyph of the character, and a default one gives the glyph of the character.
+    /// </summary>
+    /// <param name="codePoint">The character.</param>
+    /// <param name="selector">The variation selector.</param>
+    /// <param name="glyphId">The glyph of the sequence, or 0.</param>
+    /// <returns><see langword="true"/> if the sequence has a glyph.</returns>
+    public bool TryGetVariationGlyph(CodePoint codePoint, CodePoint selector, out ushort glyphId)
     {
-        skipNextCodePoint = false;
-        if (!this.TryGetGlyphId(codePoint, out glyphId))
+        glyphId = 0;
+        return this.variationSequences?.GetGlyphVariant(codePoint, selector, out glyphId) switch
         {
-            return false;
-        }
-
-        // With a next code point, the pair may be a variation sequence that maps to a glyph of its own.
-        if (nextCodePoint is not null && this.variationSequences is not null)
-        {
-            ushort pairGlyphId = this.variationSequences.CharacterPairToGlyphId(codePoint, glyphId, nextCodePoint.Value);
-            if (pairGlyphId > 0)
-            {
-                glyphId = pairGlyphId;
-                skipNextCodePoint = true;
-            }
-        }
-
-        return true;
+            GlyphVariant.Found => true,
+            GlyphVariant.UseDefault => this.TryGetGlyphId(codePoint, out glyphId),
+            _ => false,
+        };
     }
 
     private static bool TryGetMacRoman(int unicode, out int macRoman)
@@ -148,7 +148,7 @@ internal sealed class CMapTable : Table
     }
 
     // Glyph 0 is .notdef, the glyph of a character that the font does not map.
-    private bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
+    public bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
     {
         glyphId = 0;
         if (this.subtable is null)
@@ -234,8 +234,20 @@ internal sealed class CMapTable : Table
 
     public static CMapTable Load(BigEndianBinaryReader reader, ushort fontPage = 0)
     {
+        // HarfBuzz 15.0.0 sanitizes the table as a whole and neuters no offset, so a header, a record or a subtable of
+        // any rank that does not fit within the table drops the whole table, and no character has a glyph.
+        CMapTable empty = new([], [], fontPage);
+        if (!reader.IsWithinTable(0, HeaderSize))
+        {
+            return empty;
+        }
+
         ushort version = reader.ReadUInt16();
         ushort numTables = reader.ReadUInt16();
+        if (version != 0 || !reader.IsWithinTable(HeaderSize, (long)numTables * EncodingRecordSize))
+        {
+            return empty;
+        }
 
         var encodings = new EncodingRecord[numTables];
         for (int i = 0; i < numTables; i++)
@@ -243,38 +255,39 @@ internal sealed class CMapTable : Table
             encodings[i] = EncodingRecord.Read(reader);
         }
 
-        // foreach encoding we move forward looking for the subtables
-        var tables = new List<CMapSubTable>(numTables);
+        // HarfBuzz skips a record with a null offset, as if the font did not have it.
+        encodings = [.. encodings.Where(e => e.Offset != 0)];
+
+        var tables = new List<CMapSubTable>(encodings.Length);
         foreach (IGrouping<uint, EncodingRecord> encoding in encodings.GroupBy(x => x.Offset))
         {
             long offset = encoding.Key;
+            if (!reader.IsWithinTable(offset, sizeof(ushort)))
+            {
+                return empty;
+            }
+
             reader.Seek(offset, SeekOrigin.Begin);
 
-            // Subtable format.
-            switch (reader.ReadUInt16())
+            // HarfBuzz checks nothing but the format of a subtable whose format it does not read, such as 2 or 8.
+            CMapSubTable[]? subtables = reader.ReadUInt16() switch
             {
-                case 0:
-                    tables.AddRange(Format0SubTable.Load(encoding, reader));
-                    break;
-                case 4:
-                    tables.AddRange(Format4SubTable.Load(encoding, reader));
-                    break;
-                case 6:
-                    tables.AddRange(TrimmedSubTable.Load(encoding, reader, wide: false));
-                    break;
-                case 10:
-                    tables.AddRange(TrimmedSubTable.Load(encoding, reader, wide: true));
-                    break;
-                case 12:
-                    tables.AddRange(Format12SubTable.Load(encoding, reader, manyToOne: false));
-                    break;
-                case 13:
-                    tables.AddRange(Format12SubTable.Load(encoding, reader, manyToOne: true));
-                    break;
-                case 14:
-                    tables.AddRange(Format14SubTable.Load(encoding, reader, offset));
-                    break;
+                0 => Format0SubTable.Load(encoding, reader, offset),
+                4 => Format4SubTable.Load(encoding, reader, offset),
+                6 => TrimmedSubTable.Load(encoding, reader, offset, wide: false),
+                10 => TrimmedSubTable.Load(encoding, reader, offset, wide: true),
+                12 => Format12SubTable.Load(encoding, reader, offset, manyToOne: false),
+                13 => Format12SubTable.Load(encoding, reader, offset, manyToOne: true),
+                14 => Format14SubTable.Load(encoding, reader, offset),
+                _ => [],
+            };
+
+            if (subtables is null)
+            {
+                return empty;
             }
+
+            tables.AddRange(subtables);
         }
 
         return new CMapTable(tables, encodings, fontPage);

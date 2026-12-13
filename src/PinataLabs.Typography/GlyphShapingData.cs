@@ -55,6 +55,7 @@ internal class GlyphShapingData
         this.IsSubstituted = data.IsSubstituted;
         this.IsDecomposed = data.IsDecomposed;
         this.IsVowelSignPart = data.IsVowelSignPart;
+        this.IsInClusterWithVariationSelector = data.IsInClusterWithVariationSelector;
         this.IsMultiplied = data.IsMultiplied;
         this.StretchTile = data.StretchTile;
         this.IsUnhiddenJoiner = data.IsUnhiddenJoiner;
@@ -275,6 +276,12 @@ internal class GlyphShapingData
     /// code point of the whole sign, as the second part of Khmer U+17BE has, so the code point alone does not tell them apart.
     /// </summary>
     public bool IsVowelSignPart { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the glyph was in a cluster with a variation selector when the text was
+    /// normalized. As in HarfBuzz, a vowel sign of such a cluster is not split, even after the selector is gone.
+    /// </summary>
+    public bool IsInClusterWithVariationSelector { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the glyph is one of the glyphs that a multiple substitution made of one.

@@ -191,22 +191,14 @@ public abstract class FontMetrics
     internal abstract FontMetrics GetInstance(NormalizedCoordinates coordinates, ReadOnlySpan<double> userCoordinates);
 
     /// <summary>
-    /// Gets the specified glyph id matching the codepoint pair.
+    /// Gets the glyph of a character and the variation selector after it, which the format 14 subtable of the cmap table
+    /// maps. The glyph of a sequence that the subtable maps to the default glyph is the glyph of the character.
     /// </summary>
-    /// <param name="codePoint">The codepoint.</param>
-    /// <param name="nextCodePoint">The next codepoint. Can be null.</param>
-    /// <param name="glyphId">
-    /// When this method returns, contains the glyph id associated with the specified codepoint,
-    /// if the codepoint is found; otherwise, <value>0</value>.
-    /// This parameter is passed uninitialized.
-    /// </param>
-    /// <param name="skipNextCodePoint">
-    /// When this method return, contains a value indicating whether the next codepoint should be skipped.
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> if the face contains a glyph for the specified codepoint; otherwise, <see langword="false"/>.
-    /// </returns>
-    internal abstract bool TryGetGlyphId(CodePoint codePoint, CodePoint? nextCodePoint, out ushort glyphId, out bool skipNextCodePoint);
+    /// <param name="codePoint">The character.</param>
+    /// <param name="selector">The variation selector.</param>
+    /// <param name="glyphId">When this method returns, the glyph of the sequence, or 0.</param>
+    /// <returns><see langword="true"/> if the face has a glyph for the sequence; otherwise, <see langword="false"/>.</returns>
+    internal abstract bool TryGetVariationGlyph(CodePoint codePoint, CodePoint selector, out ushort glyphId);
 
     /// <summary>
     /// Tries to get the glyph class for a given glyph id.

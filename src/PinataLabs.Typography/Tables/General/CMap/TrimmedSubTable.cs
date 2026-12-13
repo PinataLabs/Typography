@@ -43,7 +43,15 @@ internal sealed class TrimmedSubTable : CMapSubTable
     public override IEnumerable<int> GetAvailableCodePoints()
         => Enumerable.Range((int)this.startCodePoint, this.glyphIds.Length);
 
-    public static IEnumerable<TrimmedSubTable> Load(IEnumerable<EncodingRecord> encodings, BigEndianBinaryReader reader, bool wide)
+    /// <summary>
+    /// Reads the subtable for each of its encodings.
+    /// </summary>
+    /// <param name="encodings">The encoding records that point at the subtable.</param>
+    /// <param name="reader">The reader of the cmap table, after the format of the subtable.</param>
+    /// <param name="offset">The offset of the subtable from the start of the cmap table.</param>
+    /// <param name="wide">Whether the subtable is of format 10, with 32-bit fields, rather than of format 6.</param>
+    /// <returns>The subtables, or <see langword="null"/> when the glyph ID array does not fit within the cmap table.</returns>
+    public static TrimmedSubTable[]? Load(IEnumerable<EncodingRecord> encodings, BigEndianBinaryReader reader, long offset, bool wide)
     {
         // Format 6:                          | Format 10:
         // uint16 format                      | uint16 format, uint16 reserved
@@ -53,6 +61,12 @@ internal sealed class TrimmedSubTable : CMapSubTable
         // uint16 entryCount                  | uint32 numChars
         // uint16 glyphIdArray[entryCount]    | uint16 glyphIdArray[numChars]
         // The format has already been read.
+        int headerSize = wide ? 20 : 10;
+        if (!reader.IsWithinTable(offset, headerSize))
+        {
+            return null;
+        }
+
         uint startCodePoint;
         uint count;
         if (wide)
@@ -71,19 +85,15 @@ internal sealed class TrimmedSubTable : CMapSubTable
             count = reader.ReadUInt16();
         }
 
-        // HarfBuzz drops a subtable whose array runs past the end of the table, so the subtable maps nothing.
-        if (count > (reader.EndOfTable - reader.BaseStream.Position) / 2)
+        if (!reader.IsWithinTable(offset + headerSize, 2L * count))
         {
-            count = 0;
+            return null;
         }
 
         // No code point past U+10FFFF is looked up.
         count = startCodePoint > LastCodePoint ? 0 : Math.Min(count, LastCodePoint + 1 - startCodePoint);
         ushort[] glyphIds = reader.ReadUInt16Array((int)count);
         ushort format = (ushort)(wide ? 10 : 6);
-        foreach (EncodingRecord encoding in encodings)
-        {
-            yield return new TrimmedSubTable(encoding.PlatformID, encoding.EncodingID, format, startCodePoint, glyphIds);
-        }
+        return encodings.Select(e => new TrimmedSubTable(e.PlatformID, e.EncodingID, format, startCodePoint, glyphIds)).ToArray();
     }
 }

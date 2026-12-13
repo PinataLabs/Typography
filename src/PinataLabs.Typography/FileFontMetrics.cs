@@ -142,12 +142,8 @@ internal sealed class FileFontMetrics : FontMetrics
         => this.fontMetrics.Value.TryGetGlyphId(codePoint, out glyphId);
 
     /// <inheritdoc/>
-    internal override bool TryGetGlyphId(
-        CodePoint codePoint,
-        CodePoint? nextCodePoint,
-        out ushort glyphId,
-        out bool skipNextCodePoint)
-        => this.fontMetrics.Value.TryGetGlyphId(codePoint, nextCodePoint, out glyphId, out skipNextCodePoint);
+    internal override bool TryGetVariationGlyph(CodePoint codePoint, CodePoint selector, out ushort glyphId)
+        => this.fontMetrics.Value.TryGetVariationGlyph(codePoint, selector, out glyphId);
 
     /// <inheritdoc/>
     internal override bool TryGetGlyphClass(ushort glyphId, [NotNullWhen(true)] out GlyphClassDef? glyphClass)

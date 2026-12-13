@@ -459,6 +459,29 @@ THAI_CASES = [
     ("DoesNotMoveLaoNiggahitaBeforeASemivowelBelow", "\u0E81\u0EBC\u0EB3"),
 ]
 
+# A variation selector is a mark, so it is part of the cluster of the base before it. HarfBuzz neither decomposes nor
+# splits a character of such a cluster, wherever the selector is, but still sorts and composes its marks. The selector
+# has combining class 0, so a mark after it does not sort or compose with the marks before it. The Thai shaper splits
+# SARA AM before the text is normalized, so a selector does not keep SARA AM whole, but it keeps NIKHAHIT from moving
+# before a tone mark before it. HarfBuzz hides a selector that the font lacks, with the glyph of U+0020 and no advance,
+# so these cases compare every glyph that the shaper gives, the hidden ones too.
+SELECTOR_CASES = [
+    (CASE_FONT, "ComposesBaseAndMarkBeforeVariationSelector", "o\u0301\uFE00"),
+    (CASE_FONT, "DoesNotComposeMarkAfterVariationSelector", "o\uFE00\u0301"),
+    (CASE_FONT, "SortsMarksBeforeVariationSelector", "q\u0301\u0323\uFE00"),
+    (CASE_FONT, "DoesNotSortMarksAcrossVariationSelector", "q\u0301\uFE00\u0323"),
+    (CASE_FONT, "SortsMarksThenComposesBeforeVariationSelector", "a\u0301\u0323\uFE00"),
+    (CASE_FONT, "DoesNotDecomposeCharacterBeforeVariationSelector", "\u00E1\u0323\uFE00"),
+    ("NormalizationDivesAkuru.ttf", "DivesAkuruSplitsVowelSign", "\U0001190C\U00011938"),
+    ("NormalizationDivesAkuru.ttf", "DivesAkuruDoesNotSplitVowelSignBeforeVariationSelector", "\U0001190C\U00011938\uFE00"),
+    ("NormalizationDivesAkuru.ttf", "DivesAkuruDoesNotSplitVowelSignAfterVariationSelector", "\U0001190C\uFE00\U00011938"),
+    ("NormalizationThai.ttf", "ThaiSplitsSaraAm", "\u0E01\u0E33"),
+    ("NormalizationThai.ttf", "ThaiSplitsSaraAmBeforeVariationSelector", "\u0E01\u0E33\uFE00"),
+    ("NormalizationThai.ttf", "ThaiSplitsSaraAmAfterVariationSelector", "\u0E01\uFE00\u0E33"),
+    ("NormalizationThai.ttf", "ThaiMovesNikhahitBeforeAToneMarkBeforeVariationSelector", "\u0E01\u0E49\u0E33\uFE00"),
+    ("NormalizationThai.ttf", "ThaiDoesNotMoveNikhahitAcrossVariationSelector", "\u0E01\u0E49\uFE00\u0E33"),
+]
+
 # In a font whose GSUB table has none of the joining forms of Arabic, HarfBuzz gives each Arabic letter the presentation
 # form that the font has for its place in the word, and then ligates some of the forms, and a shadda with a vowel.
 # ArabicForms has every Arabic letter, mark and presentation form, and no outlines. The cases put each letter that has
@@ -772,8 +795,10 @@ def main():
         cases += named_cases(prefix, file_name, build(file_name, characters, True, features), HANGUL_CASES)
     cases += named_cases("DevanagariWithoutGsub", DEVANAGARI_FONT, build(DEVANAGARI_FONT, DEVANAGARI_CHARACTERS, True), DEVANAGARI_CASES)
     build(HANGUL_LEAD_FONT, [0x1100], True)
+    fonts = {CASE_FONT: case_font}
     for prefix, file_name, characters in DIVES_AKURU_FONTS:
-        cases += named_cases(prefix, file_name, build(file_name, characters, True), DIVES_AKURU_CASES)
+        fonts[file_name] = build(file_name, characters, True)
+        cases += named_cases(prefix, file_name, fonts[file_name], DIVES_AKURU_CASES)
     build(BASE_FONT, sorted(set(map(ord, BASE_CHARACTERS))), True)
     build(BASE_KERN_FONT, [ord("a"), ord("x")], True, MARKS_KERN_FEATURES)
 
@@ -816,9 +841,10 @@ def main():
         positioned += positioned_cases(file_name, font, [(prefix + name, text) for name, text in LIGATURE_CASES])
 
     for file_name, characters in THAI_FONTS:
-        font = build(file_name, characters, True)
+        fonts[file_name] = font = build(file_name, characters, True)
         prefix = os.path.splitext(file_name)[0].replace("Normalization", "")
         positioned += positioned_cases(file_name, font, [(prefix + name, text) for name, text in THAI_CASES])
+    selector_cases = [{"name": name, "font": file_name, "text": text, "glyphs": shape(fonts[file_name], text)} for file_name, name, text in SELECTOR_CASES]
 
     forms = arabic_presentation_forms()
     fallback_forms = [c for c, (_, parts) in forms.items() if all(p in ARABIC_FALLBACK_LETTERS + ARABIC_FALLBACK_MARKS + [0x20] for p in parts)]
@@ -896,6 +922,9 @@ def main():
         file.write('  "cases": [\n')
         file.write(",\n".join("    " + json.dumps(case) for case in cases))
         file.write("\n  ],\n")
+        file.write('  "selectorCases": [\n')
+        file.write(",\n".join("    " + json.dumps(case) for case in selector_cases))
+        file.write("\n  ],\n")
         file.write('  "positioned": [\n')
         file.write(",\n".join("    " + json.dumps(case) for case in positioned))
         file.write("\n  ],\n")
@@ -909,7 +938,7 @@ def main():
         file.write('  "scan": [\n')
         file.write(",\n".join("    " + json.dumps(row, separators=(",", ":")) for row in rows))
         file.write("\n  ]\n}\n")
-    print(os.path.relpath(REFERENCE, ROOT), len(cases), "cases", len(positioned), "positioned cases", len(scripts), "scripts", len(kerned_scripts), "kerned scripts", len(rows), "scan rows")
+    print(os.path.relpath(REFERENCE, ROOT), len(cases), "cases", len(selector_cases), "selector cases", len(positioned), "positioned cases", len(scripts), "scripts", len(kerned_scripts), "kerned scripts", len(rows), "scan rows")
 
 
 if __name__ == "__main__":

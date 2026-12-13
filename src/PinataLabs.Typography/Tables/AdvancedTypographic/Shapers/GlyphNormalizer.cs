@@ -65,6 +65,8 @@ internal ref struct GlyphNormalizer
 
     private bool composesPresentationForms;
 
+    private bool replacesVariationSequences;
+
     private GlyphNormalizer(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
     {
         this.fontMetrics = fontMetrics;
@@ -118,6 +120,11 @@ internal ref struct GlyphNormalizer
                 ThaiPrivateUseForms.Apply(this.fontMetrics, this.collection, this.runStart, this.runEnd);
             }
 
+            // HarfBuzz looks the variation sequences up after the shaper has preprocessed the text. The Hangul shaper
+            // preprocesses it in its GSUB plan, which has the run in the order HarfBuzz preprocesses it in, and looks
+            // them up there.
+            this.replacesVariationSequences = !ShaperFactory.ShapesHangulSyllables(script, scriptTag);
+
             // HarfBuzz sorts and composes only in a buffer that has a mark after its first character.
             this.runHasMarks = false;
             for (int i = index + 1; i < this.runEnd && !this.runHasMarks; i++)
@@ -131,6 +138,20 @@ internal ref struct GlyphNormalizer
                 while (end < this.runEnd && IsMarkOrNonStarter(this.collection[end].UnicodePropertiesCodePoint))
                 {
                     end++;
+                }
+
+                // As in HarfBuzz, a character of a cluster with a variation selector is not decomposed, and a shaper does
+                // not split its vowel sign. Its marks are still sorted and composed.
+                bool hasSelector = this.HasVariationSelector(index, end);
+                if (hasSelector)
+                {
+                    int removed = this.replacesVariationSequences ? ReplaceVariationSequences(this.fontMetrics, this.collection, index, end) : 0;
+                    end -= removed;
+                    this.runEnd -= removed;
+                    for (int i = index; i < end; i++)
+                    {
+                        this.collection[i].IsInClusterWithVariationSelector = true;
+                    }
                 }
 
                 int count = end - index;
@@ -151,7 +172,7 @@ internal ref struct GlyphNormalizer
                     rented = ArrayPool<Item>.Shared.Rent(capacity);
                 }
 
-                int delta = this.NormalizeCluster(index, end, capacity <= stack.Length ? stack : rented);
+                int delta = this.NormalizeCluster(index, end, capacity <= stack.Length ? stack : rented, hasSelector);
                 index = end + delta;
                 this.runEnd += delta;
             }
@@ -214,7 +235,7 @@ internal ref struct GlyphNormalizer
                 start--;
             }
 
-            if (!this.CanNormalize(start, i + 1))
+            if (!this.collection.IsUnresolved(start, i + 1))
             {
                 continue;
             }
@@ -256,18 +277,16 @@ internal ref struct GlyphNormalizer
     /// <summary>
     /// Normalizes one character and the marks that follow it.
     /// </summary>
+    /// <param name="start">The zero-based index of the character.</param>
+    /// <param name="end">The zero-based index after the last mark.</param>
+    /// <param name="items">The space for the normalized glyphs.</param>
+    /// <param name="hasSelector">Whether the cluster had a variation selector, so that no character of it is decomposed.</param>
     /// <returns>The change in the number of glyphs.</returns>
-    private readonly int NormalizeCluster(int start, int end, Span<Item> items)
+    private readonly int NormalizeCluster(int start, int end, Span<Item> items, bool hasSelector)
     {
-        if (!this.CanNormalize(start, end))
+        if (!this.collection.IsUnresolved(start, end))
         {
-            for (int i = start; i < end; i++)
-            {
-                GlyphShapingData data = this.collection[i];
-                items[i - start] = new Item(data.CodePoint, data.UnicodePropertiesCodePoint, data.GlyphId, i - start);
-            }
-
-            this.UnhideJoiners(start, end, items.Slice(0, end - start));
+            this.KeepCluster(start, end, items);
             return 0;
         }
 
@@ -283,7 +302,7 @@ internal ref struct GlyphNormalizer
             bool keepsGlyph = this.profile.Mode == NormalizationMode.None
                 || (this.profile.Mode == NormalizationMode.ComposedDiacritics && !hasMark);
 
-            int decomposed = keepsGlyph && data.GlyphId != 0
+            int decomposed = hasSelector || (keepsGlyph && data.GlyphId != 0)
                 ? 0
                 : this.Decompose((uint)data.CodePoint.Value, keepsGlyph, parts, 0);
 
@@ -342,22 +361,71 @@ internal ref struct GlyphNormalizer
         }
     }
 
-    private readonly bool CanNormalize(int start, int end)
+    private readonly void KeepCluster(int start, int end, Span<Item> items)
     {
         for (int i = start; i < end; i++)
         {
-            GlyphShapingData data = this.collection.GetGlyphShapingData(i, out int offset);
+            GlyphShapingData data = this.collection[i];
+            items[i - start] = new Item(data.CodePoint, data.UnicodePropertiesCodePoint, data.GlyphId, i - start);
+        }
 
-            // A variation selector fixes the glyph of its base. When the 'cmap' table has the variation sequence,
-            // the selector is not in the collection, and the next glyph is more than one offset away.
-            if (CodePoint.IsVariationSelector(data.CodePoint)
-                || (i + 1 < this.collection.Count && OffsetAt(this.collection, i + 1) > offset + 1))
+        this.UnhideJoiners(start, end, items.Slice(0, end - start));
+    }
+
+    private readonly bool HasVariationSelector(int start, int end)
+    {
+        for (int i = start; i < end; i++)
+        {
+            if (IsVariationSelector(this.collection[i].CodePoint))
             {
-                return false;
+                return true;
             }
         }
 
-        return this.collection.IsUnresolved(start, end);
+        return false;
+    }
+
+    /// <summary>
+    /// Gives each character in the range that a variation selector follows the glyph of its variation sequence, as
+    /// <c>handle_variation_selector_cluster</c> of HarfBuzz does. The selector of a sequence that the font has goes, and
+    /// the selector of any other stays as a glyph of its own. Each further selector right after it stays as well.
+    /// </summary>
+    /// <param name="fontMetrics">The font that shapes the glyphs.</param>
+    /// <param name="collection">The glyphs.</param>
+    /// <param name="start">The zero-based index of the first glyph of the range.</param>
+    /// <param name="end">The zero-based index after the last glyph of the range.</param>
+    /// <returns>The number of selectors removed.</returns>
+    internal static int ReplaceVariationSequences(FontMetrics fontMetrics, GlyphSubstitutionCollection collection, int start, int end)
+    {
+        int removed = 0;
+        int i = start;
+        while (i < end - 1)
+        {
+            if (!IsVariationSelector(collection[i + 1].CodePoint))
+            {
+                i++;
+                continue;
+            }
+
+            if (fontMetrics.TryGetVariationGlyph(collection[i].CodePoint, collection[i + 1].CodePoint, out ushort glyphId))
+            {
+                collection.ReplaceVariationSequence(i, glyphId);
+                removed++;
+                end--;
+                i++;
+            }
+            else
+            {
+                i += 2;
+            }
+
+            while (i < end && IsVariationSelector(collection[i].CodePoint))
+            {
+                i++;
+            }
+        }
+
+        return removed;
     }
 
     /// <summary>
@@ -558,11 +626,9 @@ internal ref struct GlyphNormalizer
     private static byte MarkOrder(CodePoint codePoint)
         => (byte)UnicodeData.GetCombiningClassData((uint)codePoint.Value);
 
-    private static int OffsetAt(GlyphSubstitutionCollection collection, int index)
-    {
-        collection.GetGlyphShapingData(index, out int offset);
-        return offset;
-    }
+    // The selectors that HarfBuzz looks up with their base. The Mongolian ones are not, as the Arabic shaper handles them.
+    private static bool IsVariationSelector(CodePoint codePoint)
+        => CodePoint.IsVariationSelector(codePoint) || UnicodeUtility.IsInRangeInclusive((uint)codePoint.Value, 0xE0100, 0xE01EF);
 
     /// <summary>
     /// One glyph of a cluster while it is normalized.

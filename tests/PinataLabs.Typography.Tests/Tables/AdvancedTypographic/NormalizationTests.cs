@@ -48,6 +48,20 @@ public class NormalizationTests
         await Assert.That(Shape(font, expected.Text)).IsEquivalentTo(expected.Glyphs, CollectionOrdering.Matching);
     }
 
+    public static IEnumerable<string> SelectorCaseNames() => HarfBuzz.SelectorCases.Select(c => c.Name);
+
+    // A variation selector that the font lacks is hidden after shaping, so the layout leaves it out. The shaper still
+    // gives it, as HarfBuzz does.
+    [Test]
+    [MethodDataSource(nameof(SelectorCaseNames))]
+    public async Task ClusterWithVariationSelectorIsNormalizedAsInHarfBuzz(string name)
+    {
+        ReferenceCase expected = HarfBuzz.SelectorCases.Single(c => c.Name == name);
+        Font font = new FontCollection().Add(TestFonts.GetPath(expected.Font)).CreateFont(12);
+
+        await Assert.That(TextShaper.Shape(font, expected.Text).Select(g => (int)g.GlyphId)).IsEquivalentTo(expected.Glyphs, CollectionOrdering.Matching);
+    }
+
     public static IEnumerable<string> PositionedCaseNames() => HarfBuzz.Positioned.Select(c => c.Name);
 
     // A space that the font lacks takes the glyph of U+0020 and a width of its own, and a mark takes no width
@@ -279,6 +293,8 @@ public class NormalizationTests
         public string Font { get; set; } = string.Empty;
 
         public ReferenceCase[] Cases { get; set; } = [];
+
+        public ReferenceCase[] SelectorCases { get; set; } = [];
 
         public PositionedCase[] Positioned { get; set; } = [];
 

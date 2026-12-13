@@ -86,6 +86,16 @@ internal static class ShaperFactory
         => GetShaperKind(script, substitutionScript) is ShaperKind.Indic or ShaperKind.Universal or ShaperKind.UniversalJoining;
 
     /// <summary>
+    /// Gets a value indicating whether the shaper of the script composes and takes apart Hangul syllables, as the Hangul
+    /// shaper of HarfBuzz 15.0.0 does before it looks up the variation sequences.
+    /// </summary>
+    /// <param name="script">The script of the text.</param>
+    /// <param name="substitutionScript">The tag that <see cref="GSubTable.GetScriptTag"/> gives for the script.</param>
+    /// <returns><see langword="true"/> if the shaper shapes the syllables.</returns>
+    public static bool ShapesHangulSyllables(ScriptClass script, Tag substitutionScript)
+        => GetShaperKind(script, substitutionScript) is ShaperKind.Hangul;
+
+    /// <summary>
     /// Gets a value indicating whether the shaper of the script positions glyphs without GPOS: it kerns with the
     /// <c>kern</c> table of the font, and in a font without a GPOS table it places a mark on its base from the boxes
     /// of the two glyphs. The default, Arabic, Hebrew and Hangul shapers of HarfBuzz do.

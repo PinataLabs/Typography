@@ -246,8 +246,6 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <param name="grapheme">The zero-based index in the text of the grapheme cluster of the codepoint.</param>
     public void AddGlyph(ushort glyphId, CodePoint codePoint, TextDirection direction, TextRun textRun, int offset, int charIndex, int grapheme)
     {
-        // A variation selector that the cmap table folds into its base has no glyph of its own, so a mark after it joins
-        // the cluster of the base.
         int cluster = this.ContinuesCluster(codePoint) ? this.glyphs[^1].Data.Cluster : charIndex;
         this.AreRunOrientationsResolved = false;
 
@@ -647,6 +645,18 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         current.MarkAttachment = -1;
         current.CursiveAttachment = 0;
         current.IsSubstituted = true;
+    }
+
+    /// <summary>
+    /// Gives a character the glyph of its variation sequence and removes the glyph of the selector after it, which joins
+    /// the character and no longer counts as a character of its own.
+    /// </summary>
+    /// <param name="index">The zero-based index of the character.</param>
+    /// <param name="glyphId">The glyph of the sequence.</param>
+    internal void ReplaceVariationSequence(int index, ushort glyphId)
+    {
+        this.glyphs[index].Data.GlyphId = glyphId;
+        this.glyphs.RemoveAt(index + 1);
     }
 
     /// <summary>
