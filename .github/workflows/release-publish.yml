@@ -101,6 +101,22 @@ jobs:
             8.0.x
             10.0.x
 
+      # The test steps run HarfBuzz's shaping suites, which are not committed. On CI the tests fail when the data is
+      # missing, so the release fetches it as build-and-test.yml does.
+      - name: Cache HarfBuzz shaping suites
+        uses: actions/cache@v6
+        with:
+          path: tests/HarfBuzzShapingData
+          key: ${{ runner.os }}-harfbuzz-shaping-${{ hashFiles('tests/tools/fetch_harfbuzz_shaping_tests.py') }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Fetch HarfBuzz shaping suites
+        run: python tests/tools/fetch_harfbuzz_shaping_tests.py
+
       - name: Restore
         run: dotnet restore PinataLabs.Typography.slnx
 
