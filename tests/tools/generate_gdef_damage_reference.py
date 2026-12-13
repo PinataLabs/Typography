@@ -17,6 +17,9 @@ row names the case, the font, the patches as [position, size in bytes, value], a
 runs of the glyphs of a class other than 0. GlyphDefinitionDamageTests applies each patch to the font and checks that
 the library keeps or drops GDEF, and gives the same glyph classes.
 
+A case that gives a subtable format 3 or 4, the forms of formats 1 and 2 with 24-bit glyph IDs and counts, writes the
+new subtable over the bytes of the old one, two bytes at a time.
+
 The fonts:
 
 * LookupFlags.ttf: GDEF 1.2 with a GlyphClassDef and MarkGlyphSets.
@@ -99,6 +102,42 @@ def outcome(data, num_glyphs):
     return "kept", runs
 
 
+def u24(value):
+    return value.to_bytes(3, "big")
+
+
+def table_patches(position, table):
+    """The patches that write the bytes of a table at a position, two bytes at a time."""
+    return [[position + i, len(table[i:i + 2]), int.from_bytes(table[i:i + 2], "big")] for i in range(0, len(table), 2)]
+
+
+def class_def_3(start_glyph, classes):
+    return struct.pack(">H", 3) + u24(start_glyph) + u24(len(classes)) + b"".join(u24(c) for c in classes)
+
+
+def class_def_4(ranges):
+    return struct.pack(">H", 4) + u24(len(ranges)) + b"".join(u24(first) + u24(last) + struct.pack(">H", c)
+                                                             for first, last, c in ranges)
+
+
+def coverage_3(glyphs):
+    return struct.pack(">H", 3) + u24(len(glyphs)) + b"".join(u24(g) for g in glyphs)
+
+
+def coverage_4(ranges):
+    return struct.pack(">H", 4) + u24(len(ranges)) + b"".join(u24(first) + u24(last) + u24(index)
+                                                             for first, last, index in ranges)
+
+
+def wide_cases(subtable, position, table, count_position):
+    """A subtable of format 3 or 4 written at a position, and the same with a 24-bit count that runs past the table."""
+    patches = table_patches(position, table)
+    return [
+        (f"{subtable} of format {table[1]}", patches),
+        (f"{subtable} of format {table[1]} with a count past the table", patches + [[position + count_position, 3, 0xFFFFFF]]),
+    ]
+
+
 def class_count_position(gdef, class_def):
     """The position of the count of a ClassDef table, which follows startGlyphID in format 1."""
     return class_def + 4 if u16(gdef, class_def) == 1 else class_def + 2
@@ -141,6 +180,11 @@ def cases_lookup_flags(gdef, length):
         ("mark glyph set coverage null", [[sets + 4, 4, 0]]),
         ("mark glyph set coverage count past the table", [[coverage_count_position(coverage), 2, 0xFFFF]]),
         ("mark glyph set coverage of an unknown format", [[coverage, 2, 9]]),
+        *wide_cases("GlyphClassDef", class_def, class_def_3(5, [1, 2, 3, 3, 1, 0, 2]), 5),
+        *wide_cases("GlyphClassDef", class_def, class_def_4([(1, 4, 1), (9, 12, 3), (20, 22, 2)]), 2),
+        ("GlyphClassDef of format 4 with ranges past glyph 65535",
+         table_patches(class_def, class_def_4([(1, 4, 1), (25, 70000, 3), (70001, 70010, 2)]))),
+        *wide_cases("mark glyph set coverage", coverage, coverage_3([20]), 2),
     ]
 
 
@@ -165,17 +209,23 @@ def cases_caret_positions(gdef, length):
         ("CaretValue format 3 with a null device", [[caret, 2, 3], [caret + 4, 2, 0]]),
         ("CaretValue format 3 with a device past the table", [[caret, 2, 3], [caret + 4, 2, length - caret]]),
         ("CaretValue format 3 with a device at the last 2 bytes", [[caret, 2, 3], [caret + 4, 2, length - caret - 2]]),
+        *wide_cases("LigCaretList coverage", coverage, coverage_3([9]), 2),
     ]
 
 
 def cases_myanmar(gdef, length):
     mark_attach = u16(gdef, MARK_ATTACH_CLASS_DEF)
     sets = u16(gdef, MARK_GLYPH_SETS_DEF)
+    coverage = sets + u32(gdef, sets + 4)
     return [
         ("intact", []),
         ("MarkAttachClassDef count past the table", [[class_count_position(gdef, mark_attach), 2, 0xFFFF]]),
         ("MarkAttachClassDef of an unknown format", [[mark_attach, 2, 9]]),
         ("second mark glyph set coverage past the table", [[sets + 8, 4, length]]),
+        *wide_cases("MarkAttachClassDef", mark_attach, class_def_3(48, [1, 1, 2, 0, 3]), 5),
+        *wide_cases("MarkAttachClassDef", mark_attach, class_def_4([(48, 50, 1), (74, 82, 2)]), 2),
+        *wide_cases("mark glyph set coverage", coverage, coverage_3([48, 74, 75]), 2),
+        *wide_cases("mark glyph set coverage", coverage, coverage_4([(48, 48, 0), (74, 82, 1)]), 2),
     ]
 
 
