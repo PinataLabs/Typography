@@ -296,6 +296,10 @@ Unicode conformance suites to that version.
   the 24-bit forms of formats 1 and 2, which HarfBuzz 15.0.0 reads. A null Coverage offset is an empty coverage. An
   anchor of a mark-to-base, mark-to-ligature or mark-to-mark lookup that runs past the table attaches nothing, and the
   table is kept, as in HarfBuzz. Before, these threw `InvalidFontFileException`, or dropped the table (#336).
+- **GDEF reads Coverage and ClassDef formats 3 and 4.** Its glyph classes, mark attachment classes, ligature caret
+  coverage and mark glyph sets of the 24-bit formats are read and checked against the table, as in HarfBuzz 15.0.0. A
+  24-bit count that runs past the table drops all of GDEF, as for formats 1 and 2. Before, these tables were empty
+  (#338).
 
 ### Fixed
 
@@ -375,6 +379,10 @@ Unicode conformance suites to that version.
   Traditional Arabic font. Its ligatures now come from the tables of HarfBuzz 15.0.0, in HarfBuzz's order (#333).
 - The Hangul, Indic, Khmer and universal shapers apply automatic fractions around U+2044, as HarfBuzz does for every
   shaper (#335).
+- A character and a variation selector that the cmap format 14 subtable does not list for it keep the selector as a
+  hidden glyph of zero advance, as in HarfBuzz. Before, the selector was dropped. The last character of each default
+  range now matches, and a default range is checked before the non-default mappings, so a character in both gets its
+  default glyph (#337).
 
 ## [1.0.1] - 2026-12-10
 
