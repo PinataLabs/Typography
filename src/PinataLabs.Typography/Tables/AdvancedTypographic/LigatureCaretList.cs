@@ -86,19 +86,7 @@ internal sealed class LigatureCaretList
     {
         using BigEndianBinaryReader reader = this.CreateReader();
         ushort coverageOffset = reader.ReadUInt16();
-        if (coverageOffset == 0 || !reader.IsWithinTable(coverageOffset, 4))
-        {
-            return null;
-        }
-
-        try
-        {
-            return CoverageTable.Load(reader, coverageOffset);
-        }
-        catch (Exception ex) when (ex is InvalidFontFileException or EndOfStreamException)
-        {
-            return null;
-        }
+        return coverageOffset == 0 ? null : CoverageTable.TryLoad(reader, coverageOffset);
     }
 
     private BigEndianBinaryReader CreateReader()

@@ -68,7 +68,8 @@ public class FontCollectionTests
         await Assert.That(description.LegacyFontFamily(CultureInfo.InvariantCulture)).IsEqualTo("Teko Light");
         await Assert.That(sut.Get("Teko")).IsEqualTo(family);
         await Assert.That(sut.Get("teko")).IsEqualTo(family);
-        await Assert.That(sut.TryGet("Teko Light", out _)).IsFalse();
+        await Assert.That(sut.Get("Teko Light").Faces).IsEquivalentTo(family.Faces);
+        await Assert.That(sut.Get("Teko Light")).IsNotEqualTo(family);
         await Assert.That(sut.Families.Select(x => x.Name)).IsEquivalentTo(["Teko"]);
     }
 
@@ -102,7 +103,87 @@ public class FontCollectionTests
 
         await Assert.That(sut.Families.Select(x => x.Name)).IsEquivalentTo(["Matching Sans"]);
         await Assert.That(((IReadOnlyFontMetricsCollection)sut).GetAllMetrics(family.Name, family.Culture).Count).IsEqualTo(MatchingSans.AllFaces.Length);
-        await Assert.That(sut.TryGet("Matching Sans Light", out _)).IsFalse();
+    }
+
+    // Documents store the legacy family name, name ID 1, such as "Calibri Light" or "Arial Narrow" (#322).
+    [Test]
+    [Arguments("Matching Sans Light", new[] { "Light", "LightItalic" })]
+    [Arguments("matching sans light", new[] { "Light", "LightItalic" })]
+    [Arguments("Matching Sans Condensed", new[] { "Condensed", "CondensedBold" })]
+    public async Task LegacyFamilyNameFindsTheFacesThatCarryIt(string name, string[] faces)
+    {
+        FontCollection sut = AllMatchingSansFaces();
+
+        await Assert.That(sut.TryGet(name, out FontFamily family)).IsTrue();
+        await Assert.That(family.Faces.Select(MatchingSans.FaceName)).IsEquivalentTo(faces);
+        await Assert.That(sut.Get(name).Faces.Select(MatchingSans.FaceName)).IsEquivalentTo(faces);
+        await Assert.That(sut.TryGet(name, new CultureInfo("ja-JP"), out FontFamily inCulture)).IsTrue();
+        await Assert.That(inCulture.Faces.Select(MatchingSans.FaceName)).IsEquivalentTo(faces);
+        await Assert.That(sut.Get(name, CultureInfo.InvariantCulture)).IsEqualTo(family);
+    }
+
+    [Test]
+    public async Task LegacyFamilyIsNamedByItsLegacyName()
+    {
+        FontCollection sut = AllMatchingSansFaces();
+
+        FontFamily family = sut.Get("MATCHING SANS LIGHT");
+
+        await Assert.That(family.Name).IsEqualTo("Matching Sans Light");
+    }
+
+    [Test]
+    public async Task LegacyFamilyMatchesStylesWithinItsOwnFaces()
+    {
+        FontCollection sut = AllMatchingSansFaces();
+
+        await Assert.That(MatchingSans.FaceName(sut.Get("Matching Sans Light").MatchFace(FontStyle.Italic))).IsEqualTo("LightItalic");
+        await Assert.That(MatchingSans.FaceName(sut.Get("Matching Sans Light").MatchFace(FontStyle.Bold))).IsEqualTo("Light");
+        await Assert.That(MatchingSans.FaceName(sut.Get("Matching Sans Condensed").MatchFace(FontStyle.Bold))).IsEqualTo("CondensedBold");
+        await Assert.That(MatchingSans.FaceName(sut.Get("Matching Sans Condensed").MatchFace(FontStyle.Regular))).IsEqualTo("Condensed");
+    }
+
+    [Test]
+    public async Task TypographicFamilyNameWinsOverALegacyFamilyName()
+    {
+        // Regular, Italic, Bold and Bold Italic have name ID 1 "Matching Sans", the same as the typographic name of every face.
+        FontCollection sut = AllMatchingSansFaces();
+
+        await Assert.That(sut.Get("Matching Sans").Faces.Count).IsEqualTo(MatchingSans.AllFaces.Length);
+    }
+
+    [Test]
+    public async Task LegacyFamilyIsNotTheTypographicFamily()
+    {
+        FontCollection sut = AllMatchingSansFaces();
+
+        await Assert.That(sut.Get("Matching Sans Light")).IsNotEqualTo(sut.Get("Matching Sans"));
+        await Assert.That(sut.Get("Matching Sans Light")).IsNotEqualTo(sut.Get("Matching Sans Condensed"));
+    }
+
+    [Test]
+    public async Task FamiliesListsOnlyTypographicFamilies()
+    {
+        FontCollection sut = AllMatchingSansFaces();
+
+        await Assert.That(sut.Families.Select(x => x.Name)).IsEquivalentTo(["Matching Sans"]);
+        await Assert.That(sut.GetByCulture(new CultureInfo("ja-JP")).Select(x => x.Name)).IsEquivalentTo(["Matching Sans"]);
+    }
+
+    [Test]
+    [Arguments("Matching Sans Light", 300F, 100F)]
+    [Arguments("Matching Sans Condensed", 400F, 75F)]
+    public async Task FontByLegacyNameHasTheAdvancesOfTheMatchingTypographicFace(string legacyName, float weight, float width)
+    {
+        FontCollection sut = AllMatchingSansFaces();
+
+        Font byLegacyName = sut.Get(legacyName).CreateFont(16);
+        Font byStyle = sut.Get("Matching Sans").CreateFont(16, new FontStyle(new FontWeight(weight), new FontWidth(width), FontSlope.Normal));
+
+        await Assert.That(byLegacyName.FontMetrics).IsSameReferenceAs(byStyle.FontMetrics);
+        await Assert.That(byLegacyName.TryGetGlyphs(new CodePoint('A'), out IReadOnlyList<Glyph>? legacyGlyphs)).IsTrue();
+        await Assert.That(byStyle.TryGetGlyphs(new CodePoint('A'), out IReadOnlyList<Glyph>? styleGlyphs)).IsTrue();
+        await Assert.That(legacyGlyphs![0].GlyphMetrics.AdvanceWidth).IsEqualTo(styleGlyphs![0].GlyphMetrics.AdvanceWidth);
     }
 
     [Test]
@@ -283,6 +364,17 @@ public class FontCollectionTests
         await Task.WhenAll(readers);
 
         await Assert.That(errors).IsEmpty();
+    }
+
+    private static FontCollection AllMatchingSansFaces()
+    {
+        var collection = new FontCollection();
+        foreach (string face in MatchingSans.AllFaces)
+        {
+            collection.Add(TestFonts.MatchingSansFile(face));
+        }
+
+        return collection;
     }
 
     private static NameRecord Name(KnownNameIds id, string value, ushort languageId)

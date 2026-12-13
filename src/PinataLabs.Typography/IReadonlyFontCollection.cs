@@ -22,7 +22,10 @@ public interface IReadOnlyFontCollection
     /// <summary>
     /// Gets the specified font family matching the invariant culture and font family name.
     /// </summary>
-    /// <param name="name">The font family name.</param>
+    /// <param name="name">
+    /// The typographic family name, or the legacy family name (name ID 1) of a face, such as "Calibri Light".
+    /// A typographic family name wins when a name is both. A legacy name gives a family of the faces that carry it.
+    /// </param>
     /// <returns>The first <see cref="FontFamily"/> matching the given name.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/></exception>
     /// <exception cref="FontFamilyNotFoundException">The collection contains no matches.</exception>
@@ -31,7 +34,10 @@ public interface IReadOnlyFontCollection
     /// <summary>
     /// Gets the specified font family matching the invariant culture and font family name.
     /// </summary>
-    /// <param name="name">The font family name.</param>
+    /// <param name="name">
+    /// The typographic family name, or the legacy family name (name ID 1) of a face, such as "Calibri Light".
+    /// A typographic family name wins when a name is both. A legacy name gives a family of the faces that carry it.
+    /// </param>
     /// <param name="family">
     /// When this method returns, contains the family associated with the specified name,
     /// if the name is found; otherwise, the default value for the type of the family parameter.
@@ -55,7 +61,10 @@ public interface IReadOnlyFontCollection
     /// <summary>
     /// Gets the specified font family matching the given culture and font family name.
     /// </summary>
-    /// <param name="name">The font family name.</param>
+    /// <param name="name">
+    /// The typographic family name, or the legacy family name (name ID 1) of a face, such as "Calibri Light".
+    /// A typographic family name wins when a name is both. A legacy name gives a family of the faces that carry it.
+    /// </param>
     /// <param name="culture">The culture to use when searching for a match.</param>
     /// <returns>The first <see cref="FontFamily"/> matching the given name.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/></exception>
@@ -65,7 +74,10 @@ public interface IReadOnlyFontCollection
     /// <summary>
     /// Gets the specified font family matching the given culture and font family name.
     /// </summary>
-    /// <param name="name">The font family name.</param>
+    /// <param name="name">
+    /// The typographic family name, or the legacy family name (name ID 1) of a face, such as "Calibri Light".
+    /// A typographic family name wins when a name is both. A legacy name gives a family of the faces that carry it.
+    /// </param>
     /// <param name="culture">The culture to use when searching for a match.</param>
     /// <param name="family">
     /// When this method returns, contains the family associated with the specified name,

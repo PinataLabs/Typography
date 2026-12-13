@@ -244,6 +244,11 @@ Unicode conformance suites to that version.
   HarfBuzz, which starts again for each run, so the same text gives the same glyphs. It took the first alternate, and
   only when the caller turned it on. A caller that turns `rand` on gets the first alternate, and a caller that turns it
   off keeps the default glyph (#282).
+- A character whose Script_Extensions contain the script of the run stays in the run, in the shaper and in
+  `TextItemizer`, as UAX #24 says and as HarfBuzz shapes such text. Tamil text with U+1133C GRANTHA SIGN NUKTA is one
+  Tamil run, so its vowel signs reorder. A run whose first character with a script has Script_Extensions takes the
+  script of the next character with a script when its Script_Extensions contain it. A character of Common or Inherited
+  joins any run, as before (#323).
 
 ### Fixed
 
@@ -295,6 +300,14 @@ Unicode conformance suites to that version.
   lookup that applied a cursive lookup to the second glyph of a pair did not attach the pair (#282).
 - Myanmar reverses a sequence of left matras, as in HarfBuzz, so the e vowel sign and U+1084 come out in HarfBuzz's
   order. A visarga followed by a tone mark is one syllable, and no dotted circle is inserted (#282).
+- `FontCollection.Get` and `TryGet` find a family by the legacy family name (name ID 1) of its faces again, such as
+  `Calibri Light` or `Arial Narrow`, which documents store. Since #123 they matched the typographic family name only.
+  The family that a legacy name finds has the faces that carry that name, and is named by it. A typographic family
+  name wins when a name is both, and `Families` lists the typographic families only (#322).
+- A font whose GDEF table has the minor version 1, or a minor version above 3, loads. It threw
+  `InvalidFontFileException`. A GDEF table whose major version is not 1, or that is too short for the header of its
+  version, is not read, and the font shapes as one without GDEF, as in HarfBuzz. A major version 2 table was read as
+  version 1.2 (#324).
 
 ## [1.0.1] - 2026-12-10
 

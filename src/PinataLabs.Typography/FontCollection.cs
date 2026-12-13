@@ -188,6 +188,11 @@ public sealed class FontCollection : IFontCollection, IFontMetricsCollection
             }
         }
 
+        if (groups.Count == 0)
+        {
+            return this.LegacyFamilyFaces(name, culture);
+        }
+
         return all
             .Where(x => groups.Contains(x.Description.FontFamilyInvariantCulture))
             .ToArray();
@@ -316,8 +321,25 @@ public sealed class FontCollection : IFontCollection, IFontMetricsCollection
             return true;
         }
 
+        FontMetrics[] legacy = this.LegacyFamilyFaces(name, culture);
+        if (legacy.Length > 0)
+        {
+            family = new FontFamily(legacy[0].Description.LegacyFontFamily(culture), this, culture);
+            return true;
+        }
+
         family = default;
         return false;
+    }
+
+    // A name that no typographic family has can be a legacy family name, name ID 1, such as "Calibri Light".
+    // Documents store that name, so it finds the faces that carry it. It is not a family of Families.
+    private FontMetrics[] LegacyFamilyFaces(string name, CultureInfo culture)
+    {
+        StringComparer comparer = StringComparerHelpers.GetCaseInsensitiveStringComparer(culture);
+        return this.Snapshot()
+            .Where(x => comparer.Equals(name, x.Description.LegacyFontFamily(culture)))
+            .ToArray();
     }
 
     private FontFamily GetImpl(string name, CultureInfo culture)

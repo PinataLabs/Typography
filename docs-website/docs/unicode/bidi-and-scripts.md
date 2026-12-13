@@ -218,6 +218,15 @@ stretch, so it is part of the Arabic run.
 The runs cover the text, except for the characters that rule X9 removes. U+200C and U+200D are
 included.
 
+### Characters of more than one script
+
+Some characters are used in more than one script. U+1133C GRANTHA SIGN NUKTA has the script
+Grantha, and Tamil uses it too: its Script_Extensions property is Grantha and Tamil. Such a character
+stays in a run of any script of its Script_Extensions, so Tamil text with this nukta is one Tamil
+run, as HarfBuzz shapes it. When such a character starts a run, the run takes the script of the next
+letter if the Script_Extensions of the character include that script. The shaper of
+PinataLabs.Typography splits text in the same way.
+
 ### Japanese text
 
 Han, Hiragana and Katakana are one run in Japanese text, so that a lookup of a Japanese font between

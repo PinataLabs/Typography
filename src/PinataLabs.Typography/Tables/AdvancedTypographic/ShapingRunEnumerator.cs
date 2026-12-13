@@ -153,10 +153,13 @@ internal struct ShapingRunEnumerator
 
     /// <summary>
     /// Gets the end of the script run that starts at a glyph. A character of the scripts Common, Inherited or Unknown
-    /// joins the script before it, or the script after it at the start of the run. Any other character of another
-    /// script ends the run, also a combining mark, as in a caller of HarfBuzz that itemizes text by script. A glyph of a run
-    /// that the normalizer split keeps the script of that run, <see cref="GlyphShapingData.RunScript"/>. A glyph of other
-    /// options than the first, <see cref="GetOptions"/>, ends the run too.
+    /// joins the script before it, or the script after it at the start of the run. A character of another script whose
+    /// Script_Extensions contain the script of the run stays in the run, as <see cref="ScriptExtensions"/> says, and a run
+    /// whose first character with a script has Script_Extensions takes the script of the next character with a script
+    /// when they contain it. Any other character of another script ends the run, also a combining mark, as in a caller of
+    /// HarfBuzz that itemizes text by script. A glyph of a run that the normalizer split keeps the script of that run,
+    /// <see cref="GlyphShapingData.RunScript"/>. A glyph of other options than the first, <see cref="GetOptions"/>, ends
+    /// the run too.
     /// </summary>
     /// <remarks>
     /// Han, Hiragana and Katakana are one run in Japanese text, so that a lookup of a Japanese font between a kanji and a
@@ -175,6 +178,9 @@ internal struct ShapingRunEnumerator
 
         // The last character of the run that has a script of its own, once the run has one.
         int last = start;
+
+        // Whether the character at last is the only one of the run with a script of its own.
+        bool isOnly = HasOwnScript(script);
         int end = start + 1;
         while (end < collection.Count && GetOptions(collection, end) == options)
         {
@@ -183,6 +189,7 @@ internal struct ShapingRunEnumerator
             {
                 script = next;
                 last = end;
+                isOnly = HasOwnScript(next);
             }
             else if (HasOwnScript(next))
             {
@@ -195,12 +202,18 @@ internal struct ShapingRunEnumerator
 
                     script = HanAndKana.Join(script, next);
                 }
-                else if (next != script)
+                else if (next != script && !ScriptExtensions.Contains(collection[end].CodePoint, script))
                 {
-                    break;
+                    if (!isOnly || !ScriptExtensions.Contains(collection[last].CodePoint, next))
+                    {
+                        break;
+                    }
+
+                    script = next;
                 }
 
                 last = end;
+                isOnly = false;
             }
 
             end++;
