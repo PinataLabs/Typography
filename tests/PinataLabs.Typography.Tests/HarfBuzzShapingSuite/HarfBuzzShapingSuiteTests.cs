@@ -82,7 +82,7 @@ public class HarfBuzzShapingSuiteTests
 
     private static (string Key, Outcome Outcome, string Detail) Run(ShapingSuiteCase test, Dictionary<string, LoadedFont> fonts)
     {
-        if (!ShapingSuiteOptions.TryParse(test.Options, out ShapingSuiteOptions? options, out string? skip))
+        if (!ShapingSuiteOptions.TryParse(test.Options, test.Text, out ShapingSuiteOptions? options, out string? skip))
         {
             return (test.Key, Outcome.Skip, skip!);
         }

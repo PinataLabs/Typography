@@ -21,7 +21,7 @@ public class ShapingSuiteParsingTests
     [Arguments("--variations=\"wght 500,wdth=75\"")]
     public async Task OptionsThatTheRunnerMapsParse(string text)
     {
-        await Assert.That(ShapingSuiteOptions.TryParse(text, out _, out string? skip)).IsTrue();
+        await Assert.That(ShapingSuiteOptions.TryParse(text, string.Empty, out _, out string? skip)).IsTrue();
         await Assert.That(skip).IsNull();
     }
 
@@ -37,16 +37,35 @@ public class ShapingSuiteParsingTests
     [Arguments("--direction=")]
     public async Task OptionsThatTheRunnerCannotMapSkipWithAReason(string text)
     {
-        await Assert.That(ShapingSuiteOptions.TryParse(text, out _, out string? skip)).IsFalse();
+        await Assert.That(ShapingSuiteOptions.TryParse(text, string.Empty, out _, out string? skip)).IsFalse();
         await Assert.That(skip).IsNotNull();
     }
 
     [Test]
     public async Task FeatureValuesOnAndOffAreOneAndZero()
     {
-        ShapingSuiteOptions.TryParse("--features=kern=off,liga=on,calt", out ShapingSuiteOptions? options, out _);
+        ShapingSuiteOptions.TryParse("--features=kern=off,liga=on,calt", string.Empty, out ShapingSuiteOptions? options, out _);
 
         await Assert.That(options!.Options.Features.Select(f => f.Enabled).ToArray()).IsEquivalentTo([false, true, true]);
+    }
+
+    // Without --direction, hb-shape takes the direction of the script of the first character that is not Common,
+    // Inherited or Unknown, as hb_buffer_t::guess_segment_properties does, and left to right when there is none.
+    [Test]
+    [Arguments("", "\u061B\u061F", TextDirection.LeftToRight)]
+    [Arguments("", "\u061B\u0628", TextDirection.RightToLeft)]
+    [Arguments("", "\u064E\u05D0", TextDirection.RightToLeft)]
+    [Arguments("", "abc", TextDirection.LeftToRight)]
+    [Arguments("", "\u16A0", TextDirection.LeftToRight)]
+    [Arguments("--script=arab", "\u061B\u061F", TextDirection.RightToLeft)]
+    [Arguments("--script=latn", "\u0628", TextDirection.LeftToRight)]
+    [Arguments("--direction=ltr", "\u0628", TextDirection.LeftToRight)]
+    [Arguments("--direction=rtl", "abc", TextDirection.RightToLeft)]
+    public async Task WithoutADirectionTheDirectionIsGuessedAsHbShapeGuessesIt(string text, string input, TextDirection expected)
+    {
+        ShapingSuiteOptions.TryParse(text, input, out ShapingSuiteOptions? options, out _);
+
+        await Assert.That(options!.Options.Direction).IsEqualTo(expected);
     }
 
     // hb-shape reads hexadecimal code points with or without U+ or 0x, separated by commas or white space. A value that

@@ -7,8 +7,3 @@ in-house/anchor-variations.tests:11	Runner: with --font-size, HarfBuzz rounds ea
 text-rendering-tests/SHBALI-3.tests:3	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
 text-rendering-tests/SHBALI-3.tests:4	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
 text-rendering-tests/SHBALI-3.tests:5	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
-in-house/arabic-fallback-shaping.tests:5	Text of only Common characters with an Arabic letter bidi class (U+061B, U+061F): TextShaper.Shape picks right to left from the first strong character, HarfBuzz left to right from the script.
-in-house/arabic-fallback-shaping.tests:6	Text of only Common characters with an Arabic letter bidi class (U+061B, U+061F): TextShaper.Shape picks right to left from the first strong character, HarfBuzz left to right from the script.
-in-house/arabic-fallback-shaping.tests:8	The Arabic fallback has no PUA ligatures of legacy Traditional Arabic fonts, such as U+F201 for lam lam heh; HarfBuzz gives the Allah glyph.
-in-house/arabic-fallback-shaping.tests:10	Text of only Common characters with an Arabic letter bidi class (U+061B, U+061F): TextShaper.Shape picks right to left from the first strong character, HarfBuzz left to right from the script.
-in-house/arabic-fallback-shaping.tests:11	Text of only Common characters with an Arabic letter bidi class (U+061B, U+061F): TextShaper.Shape picks right to left from the first strong character, HarfBuzz left to right from the script.

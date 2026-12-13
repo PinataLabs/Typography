@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Unicode;
 
@@ -90,16 +91,17 @@ internal sealed class ShapingSuiteOptions
     /// Reads the options of a case.
     /// </summary>
     /// <param name="text">The options, such as <c>--features="test" --no-glyph-names</c>.</param>
+    /// <param name="input">The text that the case shapes.</param>
     /// <param name="options">The options, when the runner can map them.</param>
     /// <param name="skip">Why the case is skipped, when it cannot.</param>
     /// <returns><see langword="true"/> when the runner can map every option.</returns>
-    public static bool TryParse(string text, out ShapingSuiteOptions? options, out string? skip)
+    public static bool TryParse(string text, string input, out ShapingSuiteOptions? options, out string? skip)
     {
         options = null;
         List<ShapingFeature> features = [];
         List<FontVariation> variations = [];
         ScriptClass? script = null;
-        TextDirection direction = TextDirection.Auto;
+        TextDirection? direction = null;
         (float X, float Y)? fontSize = null;
         bool glyphNames = true, clusters = true, positions = true, advances = true, removeDefaultIgnorables = false;
 
@@ -229,7 +231,7 @@ internal sealed class ShapingSuiteOptions
 
         skip = null;
         options = new(
-            new ShapingOptions { Script = script, Direction = direction, Features = features },
+            new ShapingOptions { Script = script, Direction = direction ?? GuessDirection(script, input), Features = features },
             [.. variations],
             fontSize,
             glyphNames,
@@ -238,6 +240,27 @@ internal sealed class ShapingSuiteOptions
             advances,
             removeDefaultIgnorables);
         return true;
+    }
+
+    // hb-shape leaves an unset direction to hb_buffer_t::guess_segment_properties, which takes the script of the first
+    // character that is not Common, Inherited or Unknown, and the direction of that script. TextShaper.Shape with
+    // TextDirection.Auto takes the first strong character instead, so text of only Common characters could differ.
+    private static TextDirection GuessDirection(ScriptClass? script, string input)
+    {
+        if (script is null)
+        {
+            foreach (Rune rune in input.EnumerateRunes())
+            {
+                ScriptClass runeScript = CodePoint.GetScriptClass(new CodePoint(rune.Value));
+                if (runeScript is not (ScriptClass.Common or ScriptClass.Inherited or ScriptClass.Unknown))
+                {
+                    script = runeScript;
+                    break;
+                }
+            }
+        }
+
+        return (script is ScriptClass guessed ? AdvancedTypographicUtils.GetHorizontalDirection(guessed) : null) ?? TextDirection.LeftToRight;
     }
 
     private static bool TryParseNumber(string text, out float value)

@@ -53,8 +53,10 @@ internal static class ArabicFallbackShaper
         }
 
         LookupFeatures features = LookupFeatures.ForShaperSubstitution();
-        count = Ligate(fontMetrics, gsub, substitution, features, index, count, plan.LetterLigatures);
-        Ligate(fontMetrics, gsub, substitution, features, index, count, plan.MarkLigatures);
+        foreach (LookupType4Format1SubTable ligatures in plan.Ligatures)
+        {
+            count = Ligate(fontMetrics, gsub, substitution, features, index, count, ligatures);
+        }
     }
 
     // As in HarfBuzz, a run falls back only when the font lacks every one of the four joining forms for the language of the
@@ -97,13 +99,8 @@ internal static class ArabicFallbackShaper
         LookupFeatures features,
         int index,
         int count,
-        LookupType4Format1SubTable? ligatures)
+        LookupType4Format1SubTable ligatures)
     {
-        if (ligatures is null)
-        {
-            return count;
-        }
-
         int i = index;
         while (i < index + count)
         {
