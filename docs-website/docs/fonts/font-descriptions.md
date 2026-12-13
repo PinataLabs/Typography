@@ -24,7 +24,8 @@ Console.WriteLine(description.StyleRange.Contains(FontStyle.Regular)); // True
 
 `FontFamily` is the typographic family name, `name` ID 16, or ID 1 for a font that has no ID 16. A font such as
 *Teko Light* that has ID 16 *Teko* belongs to the family *Teko*. `LegacyFontFamily(culture)` gives ID 1, the name
-that groups at most four faces. `StyleRange` gives the weights, widths and slopes that the face covers.
+that groups at most four faces. `FontCollection.Get` finds a family by either name. See
+[Find a family](./loading-fonts.md#find-a-family). `StyleRange` gives the weights, widths and slopes that the face covers.
 
 ## Read every font in a collection file
 

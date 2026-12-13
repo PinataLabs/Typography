@@ -1,9 +1,10 @@
 ---
 title: TextMeasurer
-description: API reference for TextMeasurer, GlyphBounds and LineMetrics.
+description: API reference for TextMeasurer, LaidOutText, GlyphBounds, LineMetrics, CaretPosition and TextHit.
 ---
 
-Namespace: `PinataLabs.Typography`. Guide: [Measuring text](../text/measuring-text.md).
+Namespace: `PinataLabs.Typography`. Guides: [Measuring text](../text/measuring-text.md),
+[Hit testing and selection](../text/hit-testing-and-selection.md).
 
 ## TextMeasurer
 
@@ -51,6 +52,9 @@ keeps the fonts of its text loaded. Positions are in pixels at `options.Dpi`, as
 | `CharacterAdvances` | As `TryMeasureCharacterAdvances`. A `ReadOnlySpan<GlyphBounds>`. |
 | `CharacterSizes` | As `TryMeasureCharacterSizes`. A `ReadOnlySpan<GlyphBounds>`. |
 | `CharacterBounds` | As `TryMeasureCharacterBounds`. A `ReadOnlySpan<GlyphBounds>`. |
+| `GetCaretPosition(int stringIndex, bool trailing)` | The `CaretPosition` at the leading or trailing edge of the grapheme at a UTF-16 index. An index inside a grapheme moves back to its start. An index of `TextLength` is the trailing edge of the last grapheme. Throws `ArgumentOutOfRangeException` for an index outside the text. |
+| `HitTest(Vector2 point)` | The `TextHit` for the grapheme nearest to `point`. |
+| `GetSelectionRectangles(int stringIndex, int length)` | The `FontRectangle[]` that highlight a range of the text: one or more for each line, in the order of the first character that each covers. A `length` of 0 gives an empty array. Throws `ArgumentOutOfRangeException` for a range outside the text. |
 
 Pass a `LaidOutText` to `TextRenderer.RenderText`, `TextRenderer.RenderTextTo` or `IGlyphRenderer.Render` to draw
 it without a second layout.
@@ -91,7 +95,35 @@ One line of laid-out text. Lengths are in pixels at `options.Dpi`, in the same s
 | `GraphemeIndex` | The index of the first grapheme cluster of the line. |
 | `GraphemeCount` | The number of grapheme clusters in the line. |
 | `Start` | The top-left corner of the line box. |
-| `Extent` | The length of the line box along the line: the width of a horizontal line, the height of a column. |
+| `Extent` | The length of the line box along the line: the width of a horizontal line, the height of a column. For a justified line it is the justified length. |
 | `LineHeight` | The size of the line box across the line, with `LineSpacing` applied: the height of a horizontal line, the width of a column. |
 | `Ascender` | The distance from the top of the line box to the baseline. In vertical text the glyphs sit on the central baseline, so it is half of `LineHeight`. |
 | `Descender` | The distance from the baseline to the bottom of the line box. `Ascender + Descender` is `LineHeight`. |
+
+## CaretPosition
+
+`public readonly struct CaretPosition : IEquatable<CaretPosition>`
+
+A text caret, as `LaidOutText.GetCaretPosition` gives it. The caret is a segment across the line
+box of a horizontal line, and across the column of a vertical one.
+
+| Member | Description |
+| --- | --- |
+| `Start` | One end of the caret segment. |
+| `End` | The other end of the caret segment. |
+| `LineIndex` | The index of the line in `LaidOutText.Lines`. For text that ends in a hard line break, the caret at `TextLength` is on the empty line after the break, and `LineIndex` equals the length of `Lines`. |
+| `IsRightToLeft` | Whether the grapheme of the caret is right-to-left. |
+
+## TextHit
+
+`public readonly struct TextHit : IEquatable<TextHit>`
+
+The result of `LaidOutText.HitTest`. Pass `StringIndex` and `IsTrailing` to `GetCaretPosition` to
+place the caret.
+
+| Member | Description |
+| --- | --- |
+| `StringIndex` | The UTF-16 index of the grapheme that the point hit. |
+| `IsTrailing` | Whether the point is on the trailing half of the grapheme. |
+| `IsInside` | Whether the point is inside the text. `false` when the point had to move to a line or a grapheme. |
+| `LineIndex` | The index of the line in `LaidOutText.Lines`. |

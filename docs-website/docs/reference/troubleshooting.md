@@ -5,8 +5,9 @@ description: Fixes for common problems with PinataLabs.Typography, such as missi
 
 ## `FontFamilyNotFoundException` for an installed font
 
-- Check the name. `Get` matches the **family** name, such as `Segoe UI`, not the full name such as
-  `Segoe UI Bold`, and not the file name. List the names with `SystemFonts.Families`.
+- Check the name. `Get` matches the **family** name, such as `Segoe UI`, or the legacy family name,
+  such as `Segoe UI Light`. It does not match the full name such as `Segoe UI Bold`, or the file
+  name. List the names with `SystemFonts.Families`. That list has only the typographic family names.
 - On Linux and in containers, the font may not be installed, or may be in a folder that the library
   does not search. The exception message lists the folders that it searched. See
   [System fonts](../fonts/system-fonts.md#where-the-library-looks).

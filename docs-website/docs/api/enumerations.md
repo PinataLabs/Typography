@@ -80,6 +80,7 @@ All three apply the Unicode Bidirectional Algorithm, so each run of text keeps i
 | --- | --- |
 | `None` | Draw no hyphen. A line can still break after a soft hyphen (U+00AD). |
 | `Manual` | A line that breaks after a soft hyphen ends with a hyphen. This is the default. |
+| `Auto` | As `Manual`. A line can also break inside a word, with a hyphen, where the `TextOptions.HyphenationPatterns` of the word's language allow. |
 
 ## Glyphs and fonts
 

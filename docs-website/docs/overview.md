@@ -76,6 +76,14 @@ image library or a GPU renderer.
 [Concepts](./concepts.md) explains the words that the rest of these pages use, such as *point*,
 *DPI*, *advance* and *bounds*.
 
+## Versions
+
+The packages `PinataLabs.Typography` and `PinataLabs.Typography.Unicode` are on
+[NuGet](https://www.nuget.org/packages/PinataLabs.Typography), at version 1.0.1. These guides follow
+the `main` branch. A change in the
+[Unreleased section of the changelog](https://github.com/PinataLabs/Typography/blob/main/CHANGELOG.md#unreleased)
+is described here before it comes to NuGet in the next release.
+
 ## Where to go next
 
 - [Installation](./installation.md): add the library to your project.
