@@ -300,6 +300,16 @@ Unicode conformance suites to that version.
   coverage and mark glyph sets of the 24-bit formats are read and checked against the table, as in HarfBuzz 15.0.0. A
   24-bit count that runs past the table drops all of GDEF, as for formats 1 and 2. Before, these tables were empty
   (#338).
+- **A damaged cmap table is dropped as a whole, as in HarfBuzz 15.0.0.** When the header, an encoding record, or any
+  subtable, of any rank, does not fit within the table, no character has a glyph. This includes a format 14 subtable
+  whose records or UVS tables run past it. Before, the library dropped only a damaged format 6 or 10 subtable, threw
+  while loading for other damage, or read past the table. As in HarfBuzz, formats 0 and 4 ignore their length fields, a
+  record with a null offset is skipped, and a subtable of a format that the library does not read is checked only for
+  its format (#341, #343).
+- **Variation sequences are looked up after the shaper preprocesses the text, as in HarfBuzz.** Each character first
+  gets its own glyph, and a base and its variation selector are then resolved through cmap format 14. A non-default
+  mapping now applies when the base has no glyph of its own. The Hangul shaper takes a syllable apart by its own glyph
+  before the lookup. U+E0100 to U+E01EF are treated as variation selectors in normalization, as in HarfBuzz (#340).
 
 ### Fixed
 
@@ -383,6 +393,8 @@ Unicode conformance suites to that version.
   hidden glyph of zero advance, as in HarfBuzz. Before, the selector was dropped. The last character of each default
   range now matches, and a default range is checked before the non-default mappings, so a character in both gets its
   default glyph (#337).
+- A cmap format 14 subtable with a duplicated selector record or mapping no longer throws while the font loads. Its
+  records are binary-searched as HarfBuzz searches them (#341).
 
 ## [1.0.1] - 2026-12-10
 
