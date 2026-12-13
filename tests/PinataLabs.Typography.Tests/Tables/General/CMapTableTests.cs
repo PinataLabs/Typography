@@ -19,7 +19,7 @@ public class CMapTableTests
 
         writer.WriteCMapTable(new[]
         {
-            new Format0SubTable(0, PlatformIDs.Windows, 9, new byte[] { 0, 1, 2 })
+            new Format0SubTable(0, PlatformIDs.Windows, 9, new byte[256])
         });
 
         var table = CMapTable.Load(writer.GetReader());

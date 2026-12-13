@@ -33,7 +33,8 @@ public class Format4SubTableTests
 
         Format4SubTable table = Format4SubTable.Load(
             new[] { new EncodingRecord(PlatformIDs.Windows, 2, 0) },
-            reader).Single();
+            reader,
+            0)!.Single();
 
         await Assert.That(table.Language).IsEqualTo(0);
         await Assert.That(table.Platform).IsEqualTo(PlatformIDs.Windows);
