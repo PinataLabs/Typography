@@ -78,6 +78,19 @@ python tests/tools/generate_gdef_damage_reference.py
 python tests/tools/generate_layout_damage_reference.py
 ```
 
+## The kern table
+
+`generate_kern_table_reference.py` builds `KernTable.ttf`, a font with no kern table and no GPOS, and writes
+`KernTable.harfbuzz.json` (issue #334). Each row has a kern table that the script writes byte by byte, a text, and the
+glyph ID, advance and offsets of each glyph that HarfBuzz 15.0.0 gives. The rows cover a damaged table, which HarfBuzz
+drops as a whole, more than one subtable, formats 1 and 3 in a table of either version, cross-stream kerning, and marks.
+`KernTableReferenceTests` puts each table into the font and checks that the library shapes the text the same way. To
+write the files again, install fontTools and uharfbuzz and run this from the repository root:
+
+```
+python tests/tools/generate_kern_table_reference.py
+```
+
 ## Font program fixtures
 
 `generate_font_program_fixtures.py` writes the reference data for the `FontProgram` tests into
@@ -1298,7 +1311,9 @@ subtable lacks gives `.notdef`, even when another subtable maps it. For a (3,0) 
 to U+00FF that the subtable lacks is looked up again at U+F000 plus the code point. Most fonts have two subtables that
 map the same characters to different glyphs, such as a format 13 last resort subtable at (3,10) and a format 4
 subtable at (3,1). Others have a preferred subtable that lacks a character, or a symbol subtable alone or beside a
-(1,0) subtable, or a (1,0) subtable alone, where the code point is converted to Mac Roman. The library does not read the formats 2, 6, 8 and 10, so it can read a lower-ranked subtable where HarfBuzz reads the preferred one (#279). `CMapSubTableOrderTests` checks that the library gives the glyphs that HarfBuzz gives.
+(1,0) subtable, or a (1,0) subtable alone, where the code point is converted to Mac Roman. HarfBuzz does not read
+formats 2 and 8, so a subtable of those formats, alone or above another, maps every character to `.notdef` (#334).
+`CMapSubTableOrderTests` checks that the library gives the glyphs that HarfBuzz gives.
 
 To write the reference again, install fontTools and uharfbuzz and run this from the repository root:
 

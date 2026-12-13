@@ -511,18 +511,17 @@ internal partial class StreamFontMetrics : FontMetrics
     internal override void UpdatePositions(GlyphPositioningCollection collection)
     {
         bool isTTF = this.outlineType == OutlineType.TrueType;
-
-        FallbackMarkPositioner.ZeroMarksBeforeKerning(this, collection, this.positioning);
-        this.positioning?.TryUpdatePositions(this, collection);
-
-        // The kerning mode of each run decides whether the kern table kerns it.
         KerningTable? kern = isTTF
             ? this.trueTypeFontTables!.Kern
             : this.compactFontTables!.Kern;
 
+        FallbackMarkPositioner.ZeroMarksBeforeKerning(this, collection, this.positioning, kern);
+        this.positioning?.TryUpdatePositions(this, collection);
+
+        // The kerning mode of each run decides whether the kern table kerns it.
         kern?.UpdatePositions(this, collection, this.positioning);
 
-        FallbackMarkPositioner.PlaceMarksAfterKerning(this, collection, this.positioning);
+        FallbackMarkPositioner.PlaceMarksAfterKerning(this, collection, this.positioning, kern);
     }
 
     /// <summary>

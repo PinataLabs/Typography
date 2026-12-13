@@ -34,6 +34,11 @@ Each font name has the prefix CMapSubTableOrder. The subtables of each font:
   A Mac Roman subtable is indexed by Mac Roman, so é (U+00E9) is looked up at 0x8E and € (U+20AC) at 0xDB.
 * SymbolOnly: (3,0) of format 4 that maps U+F041 to A, U+F042 to B and U+F141 to the last resort glyph. U+0141 is
   above U+00FF, so it is not looked up again and is .notdef.
+* Format2Only and Format8Only: (3,1) of format 2 and (3,10) of format 8 with A and B. HarfBuzz reads neither format
+  (issue #334), so every character is .notdef.
+* Format2OverMac: (0,3) of format 2 and (1,0) of format 0, both with A and B. HarfBuzz reads the (0,3) subtable, whose
+  format it does not know, and not the Macintosh one, so A and B are .notdef.
+* Format8Over4: (3,10) of format 8 and (3,1) of format 4, both with A and B. A and B are .notdef.
 
 The reference holds the font, each text and the glyph ID and place of each glyph, as HarfBuzz gives them.
 CMapSubTableOrderTests reads it. The output is deterministic for one HarfBuzz version. The reference records the
@@ -41,6 +46,7 @@ version that wrote it.
 """
 
 import os
+import struct
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 
@@ -72,7 +78,18 @@ FONT_SPECS = [
      ["A", "B", "C", "ABC", ""]),
     ("CMapSubTableOrderMacRomanOnly.ttf", [(1, 0, 0, {0x41: A, 0x8E: B, 0xDB: LAST})], ["A", "é", "€", "A é€"]),
     ("CMapSubTableOrderSymbolOnly.ttf", [(3, 0, 4, {0xF041: A, 0xF042: B, 0xF141: LAST})], ["AB", "", "Ł"]),
+    ("CMapSubTableOrderFormat2Only.ttf", [(3, 1, 2, REAL)], ["AB"]),
+    ("CMapSubTableOrderFormat8Only.ttf", [(3, 10, 8, REAL)], ["AB"]),
+    ("CMapSubTableOrderFormat2OverMac.ttf", [(0, 3, 2, REAL), (1, 0, 0, REAL)], ["AB"]),
+    ("CMapSubTableOrderFormat8Over4.ttf", [(3, 10, 8, REAL), (3, 1, 4, REAL)], ["AB"]),
 ]
+
+
+def format8(mapping):
+    """A format 8 subtable, which fontTools does not write: no 32-bit halves and one group for each code point."""
+    groups = b"".join(struct.pack(">III", c, c, g) for c, g in sorted(mapping.items()))
+    body = bytes(8192) + struct.pack(">I", len(mapping)) + groups
+    return struct.pack(">HHII", 8, 0, 12 + len(body), 0) + body
 
 
 def build(file_name, subtables):
@@ -83,9 +100,14 @@ def build(file_name, subtables):
     cmap.tables = []
     names = font.getGlyphOrder()
     for platform, encoding, table_format, mapping in subtables:
-        table = _c_m_a_p.CmapSubtable.newSubtable(table_format)
-        table.platformID, table.platEncID, table.language = platform, encoding, 0
-        table.cmap = {code_point: names[glyph] for code_point, glyph in mapping.items()}
+        if table_format == 8:
+            table = _c_m_a_p.cmap_format_unknown(8)
+            table.data = format8(mapping)
+        else:
+            table = _c_m_a_p.CmapSubtable.newSubtable(table_format)
+            table.language = 0
+            table.cmap = {code_point: names[glyph] for code_point, glyph in mapping.items()}
+        table.platformID, table.platEncID = platform, encoding
         cmap.tables.append(table)
     font["cmap"] = cmap
     font.save(path)

@@ -33,6 +33,10 @@
     ["CMapSubTableOrderMacRomanOnly.ttf","A \u00e9\u20ac",[[1,0,0],[0,600,0],[2,1200,0],[3,1800,0]]],
     ["CMapSubTableOrderSymbolOnly.ttf","AB",[[1,0,0],[2,600,0]]],
     ["CMapSubTableOrderSymbolOnly.ttf","\uf042",[[2,0,0]]],
-    ["CMapSubTableOrderSymbolOnly.ttf","\u0141",[[0,0,0]]]
+    ["CMapSubTableOrderSymbolOnly.ttf","\u0141",[[0,0,0]]],
+    ["CMapSubTableOrderFormat2Only.ttf","AB",[[0,0,0],[0,600,0]]],
+    ["CMapSubTableOrderFormat8Only.ttf","AB",[[0,0,0],[0,600,0]]],
+    ["CMapSubTableOrderFormat2OverMac.ttf","AB",[[0,0,0],[0,600,0]]],
+    ["CMapSubTableOrderFormat8Over4.ttf","AB",[[0,0,0],[0,600,0]]]
   ]
 }
