@@ -13,33 +13,6 @@ internal abstract class KerningSubTable
     public KerningSubTable(KerningCoverage coverage)
         => this.coverage = coverage;
 
-    public static KerningSubTable? Load(BigEndianBinaryReader reader)
-    {
-        // Kerning subtables will share the same header format.
-        // This header is used to identify the format of the subtable and the kind of information it contains:
-        // +--------+----------+----------------------------------------------------------+
-        // | Type   | Field    | Description                                              |
-        // +========+==========+==========================================================+
-        // | uint16 | version  | Kern subtable version number                             |
-        // +--------+----------+----------------------------------------------------------+
-        // | uint16 | length   | Length of the subtable, in bytes(including this header). |
-        // +--------+----------+----------------------------------------------------------+
-        // | uint16 | coverage | What type of information is contained in this table.     |
-        // +--------+----------+----------------------------------------------------------+
-        ushort subVersion = reader.ReadUInt16();
-        ushort length = reader.ReadUInt16();
-        var coverage = KerningCoverage.Read(reader);
-        if (coverage.Format == 0)
-        {
-            return Format0SubTable.Load(reader, coverage);
-        }
-        else
-        {
-            // we don't support versions other than 'Format 0' same as Windows
-            return null;
-        }
-    }
-
     protected abstract bool TryGetOffset(ushort index1, ushort index2, out short offset);
 
     public bool TryApplyOffset(ushort index1, ushort index2, ref Vector2 result)
