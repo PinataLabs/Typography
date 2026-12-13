@@ -15,7 +15,8 @@ namespace PinataLabs.Typography.Tests.Tables.General.CMap;
 /// <summary>
 /// A format 4 cmap subtable maps code points to the glyphs that HarfBuzz 15.0.0 gives, also when its segments are
 /// unsorted or overlap, when its idRangeOffset points past the glyph ID array, or when idDelta takes a glyph past 65535
-/// (issue #344). tests/tools/generate_cmap_format4_reference.py builds each subtable and records the glyphs.
+/// (issue #344), and lists the code points that HarfBuzz lists for the face. tests/tools/generate_cmap_format4_reference.py
+/// builds each subtable and records the glyphs and the code points.
 /// </summary>
 public class CMapFormat4Tests
 {
@@ -39,6 +40,20 @@ public class CMapFormat4Tests
         await Assert.That(string.Join(' ', glyphs)).IsEqualTo(string.Join(' ', row.Glyphs));
     }
 
+    [Test]
+    [MethodDataSource(nameof(Cases))]
+    public async Task Format4ListsCodePointsAsInHarfBuzz(string name)
+    {
+        Row row = HarfBuzz.Rows.Single(r => r.Case == name);
+        byte[] font = VariationFontBytes.Read("CMapFormat4.ttf");
+        Convert.FromHexString(row.Cmap).CopyTo(VariationFontBytes.Table(font, "cmap"));
+        FontMetrics metrics = VariationFontBytes.Load(font).CreateFont(12).FontMetrics;
+
+        IEnumerable<int> codePoints = metrics.GetAvailableCodePoints().Select(c => c.Value);
+
+        await Assert.That(string.Join(' ', codePoints)).IsEqualTo(string.Join(' ', row.Unicodes));
+    }
+
     private sealed class Reference
     {
         public Row[] Rows { get; set; } = [];
@@ -53,5 +68,7 @@ public class CMapFormat4Tests
         public int[] CodePoints { get; set; } = [];
 
         public int[] Glyphs { get; set; } = [];
+
+        public int[] Unicodes { get; set; } = [];
     }
 }

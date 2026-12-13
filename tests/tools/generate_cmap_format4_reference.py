@@ -18,9 +18,18 @@ idRangeOffset / 2 + (code point - startCount) + i - segCount, in unsigned arithm
 array, which runs to the end of the cmap table, gives no glyph. So does an entry of 0. HarfBuzz adds idDelta to any
 other entry. In both cases it keeps the low 16 bits, and a glyph of 0 is no glyph.
 
+hb_face_collect_unicodes lists the code points of a format 4 subtable without looking any of them up, and does not
+check the glyphs against the number of glyphs in the font. It skips the last segment when that segment starts at
+0xFFFF. It adds the range of each other segment in order, so a segment that starts after its end adds nothing. Then it
+removes each code point of the segment that the segment maps to glyph 0: for idRangeOffset 0, through idDelta; else
+an entry of 0 of the glyph ID array, without idDelta. At the first index past the array it removes the rest of the
+segment. A removal can take out a code point that an earlier segment added. So it can list a code point that has no
+glyph, and leave out one that has.
+
 Each case is a cmap table with one (3,1) subtable of format 4, padded with zeros to the length of the longest case, so
 that every case fits the cmap table of the font. The trailing zeros are entries of the glyph ID array. Each row names
-the case, gives the cmap table in hex, and the glyphs that HarfBuzz gives for the code points, 0 for none.
+the case, gives the cmap table in hex, the glyphs that HarfBuzz gives for the code points, 0 for none, and the code
+points that HarfBuzz lists for the face.
 CMapFormat4Tests writes each table over the cmap table of the font and reads it. The output is deterministic for one
 HarfBuzz version. The reference records the version that wrote it.
 """
@@ -87,6 +96,11 @@ def cases():
          [(0x50, 0x58, 1, 0), (0x60, 0x40, 2, 0), (0x41, 0x48, 3, 0), LAST],
          [],
          [0x41, 0x45, 0x50, 0x55, 0x60]),
+        ("later segment removes code points",
+         [(0x10, 0x20, 1, 0), (0x30, 0x38, 1, 0), (0x41, 0x50, 1, 0), (0x48, 0x4A, -0x49, 0), (0x4C, 0x4E, 0, 0xFFFE),
+          (0xFFFF, 0xFFFF, 2, 0)],
+         [],
+         [0x10, 0x41, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F, 0xFFFF]),
     ]
 
 
@@ -122,6 +136,11 @@ def glyphs(font_data, code_points):
     return [font.get_nominal_glyph(c) or 0 for c in code_points]
 
 
+def unicodes(font_data):
+    """Gives the code points that hb_face_collect_unicodes lists for the font, in order."""
+    return sorted(hb.Face(font_data).unicodes)
+
+
 def main():
     rows = tables()
     path = build(rows[0][1])
@@ -133,7 +152,8 @@ def main():
         assert len(cmap) == length
         font_data = data[:start] + cmap + data[start + length:]
         reference.append({"case": name, "cmap": cmap.hex(), "codePoints": code_points,
-                          "glyphs": glyphs(font_data, code_points)})
+                          "glyphs": glyphs(font_data, code_points),
+                          "unicodes": unicodes(font_data)})
     write_reference(REFERENCE, reference)
 
 
