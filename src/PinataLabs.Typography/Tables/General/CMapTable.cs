@@ -123,11 +123,15 @@ internal sealed class CMapTable : Table
         // With a next code point, the pair may be a variation sequence that maps to a glyph of its own.
         if (nextCodePoint is not null && this.variationSequences is not null)
         {
-            ushort pairGlyphId = this.variationSequences.CharacterPairToGlyphId(codePoint, glyphId, nextCodePoint.Value);
-            if (pairGlyphId > 0)
+            switch (this.variationSequences.GetGlyphVariant(codePoint, nextCodePoint.Value, out ushort variantGlyphId))
             {
-                glyphId = pairGlyphId;
-                skipNextCodePoint = true;
+                case GlyphVariant.Found:
+                    glyphId = variantGlyphId;
+                    skipNextCodePoint = true;
+                    break;
+                case GlyphVariant.UseDefault:
+                    skipNextCodePoint = true;
+                    break;
             }
         }
 
@@ -272,7 +276,14 @@ internal sealed class CMapTable : Table
                     tables.AddRange(Format12SubTable.Load(encoding, reader, manyToOne: true));
                     break;
                 case 14:
-                    tables.AddRange(Format14SubTable.Load(encoding, reader, offset));
+                    Format14SubTable[]? variationSequences = Format14SubTable.Load(encoding, reader, offset);
+                    if (variationSequences is null)
+                    {
+                        // HarfBuzz 15.0.0 neuters no offset, so a subtable that fails to sanitize drops the whole table.
+                        return new CMapTable([], [], fontPage);
+                    }
+
+                    tables.AddRange(variationSequences);
                     break;
             }
         }
