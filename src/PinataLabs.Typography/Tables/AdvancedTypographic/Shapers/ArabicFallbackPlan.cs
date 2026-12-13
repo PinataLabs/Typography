@@ -18,10 +18,6 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 internal sealed class ArabicFallbackPlan
 {
     private const int FormCount = 4;
-    private const int Isolated = 0;
-    private const int Final = 1;
-    private const int Initial = 2;
-    private const int Medial = 3;
 
     // The index in formGlyphs of the first form of a letter, by the glyph of the letter.
     private readonly Dictionary<ushort, int> letters;
@@ -50,19 +46,18 @@ internal sealed class ArabicFallbackPlan
             }
         }
 
-        this.LetterLigatures = this.CreateLetterLigatures(fontMetrics);
-        this.MarkLigatures = CreateMarkLigatures(fontMetrics);
+        List<LookupType4Format1SubTable> lookups = [];
+        AddLookup(lookups, fontMetrics, ArabicFallbackTable.ThreeLetterLigatures, LookupFlags.IgnoreMarks);
+        AddLookup(lookups, fontMetrics, ArabicFallbackTable.TwoLetterLigatures, LookupFlags.IgnoreMarks);
+        AddLookup(lookups, fontMetrics, ArabicFallbackTable.MarkLigatures, 0);
+        this.Ligatures = [.. lookups];
     }
 
     /// <summary>
-    /// Gets the ligatures of two or three letters, or <see langword="null"/> when the font has none of them.
+    /// Gets the lookups of the ligatures of three letters, two letters, and a shadda and a vowel mark, in the order that
+    /// they apply. A table whose ligatures the font has none of has no lookup.
     /// </summary>
-    public LookupType4Format1SubTable? LetterLigatures { get; }
-
-    /// <summary>
-    /// Gets the ligatures of a shadda and a vowel mark, or <see langword="null"/> when the font has none of them.
-    /// </summary>
-    public LookupType4Format1SubTable? MarkLigatures { get; }
+    public LookupType4Format1SubTable[] Ligatures { get; }
 
     /// <summary>
     /// Builds the plan of a font.
@@ -93,47 +88,38 @@ internal sealed class ArabicFallbackPlan
     private static bool TryGetGlyph(FontMetrics fontMetrics, int codePoint, out ushort glyphId)
         => fontMetrics.TryGetGlyphId(new CodePoint(codePoint), out glyphId) && glyphId != 0;
 
-    private static LookupType4Format1SubTable? CreateMarkLigatures(FontMetrics fontMetrics)
+    // Each ligature of the table whose glyph and component glyphs the font has, as HarfBuzz builds the lookup. The
+    // ligatures of one first glyph keep the order of the table.
+    private static void AddLookup(List<LookupType4Format1SubTable> lookups, FontMetrics fontMetrics, ReadOnlySpan<ushort> table, LookupFlags lookupFlags)
     {
-        List<(ushort First, LigatureTable Ligature)> ligatures = [];
-        ReadOnlySpan<ushort> table = ArabicFallbackTable.MarkLigatures;
+        SortedDictionary<ushort, List<LigatureTable>> sets = [];
         for (int i = 0; i < table.Length; i += 2 + table[i + 1])
         {
-            ReadOnlySpan<ushort> marks = table.Slice(i + 2, table[i + 1]);
-            ushort[] glyphs = new ushort[marks.Length];
+            ReadOnlySpan<ushort> components = table.Slice(i + 2, table[i + 1]);
+            ushort[] glyphs = new ushort[components.Length];
             bool hasGlyphs = TryGetGlyph(fontMetrics, table[i], out ushort ligatureGlyph);
-            for (int j = 0; j < marks.Length && hasGlyphs; j++)
+            for (int j = 0; j < components.Length && hasGlyphs; j++)
             {
-                hasGlyphs = TryGetGlyph(fontMetrics, marks[j], out glyphs[j]);
+                hasGlyphs = TryGetGlyph(fontMetrics, components[j], out glyphs[j]);
             }
 
-            if (hasGlyphs)
+            if (!hasGlyphs)
             {
-                ligatures.Add((glyphs[0], new LigatureTable(ligatureGlyph, glyphs.AsSpan(1).ToArray())));
+                continue;
             }
-        }
 
-        return CreateLookup(ligatures, 0);
-    }
-
-    // The ligatures of one first glyph keep the order of the table, which has the longer ones first.
-    private static LookupType4Format1SubTable? CreateLookup(List<(ushort First, LigatureTable Ligature)> ligatures, LookupFlags lookupFlags)
-    {
-        if (ligatures.Count == 0)
-        {
-            return null;
-        }
-
-        SortedDictionary<ushort, List<LigatureTable>> sets = [];
-        foreach ((ushort first, LigatureTable ligature) in ligatures)
-        {
-            if (!sets.TryGetValue(first, out List<LigatureTable>? set))
+            if (!sets.TryGetValue(glyphs[0], out List<LigatureTable>? set))
             {
                 set = [];
-                sets.Add(first, set);
+                sets.Add(glyphs[0], set);
             }
 
-            set.Add(ligature);
+            set.Add(new LigatureTable(ligatureGlyph, glyphs.AsSpan(1).ToArray()));
+        }
+
+        if (sets.Count == 0)
+        {
+            return;
         }
 
         ushort[] coverage = new ushort[sets.Count];
@@ -145,55 +131,6 @@ internal sealed class ArabicFallbackPlan
             ligatureSets[index++] = new LigatureSetTable(set.Value.ToArray());
         }
 
-        return new LookupType4Format1SubTable(ligatureSets, new CoverageFormat1Table(coverage), lookupFlags);
+        lookups.Add(new LookupType4Format1SubTable(ligatureSets, new CoverageFormat1Table(coverage), lookupFlags));
     }
-
-    // The letters of a ligature take the forms that join them: the first one joins only forward unless the ligature
-    // joins backward, the last one only backward unless the ligature joins forward.
-    private LookupType4Format1SubTable? CreateLetterLigatures(FontMetrics fontMetrics)
-    {
-        List<(ushort First, LigatureTable Ligature)> ligatures = [];
-        ReadOnlySpan<ushort> table = ArabicFallbackTable.LetterLigatures;
-        for (int i = 0; i < table.Length; i += 3 + table[i + 2])
-        {
-            int form = table[i + 1];
-            ReadOnlySpan<ushort> ligatureLetters = table.Slice(i + 3, table[i + 2]);
-            bool joinsBackward = form is Final or Medial;
-            bool joinsForward = form is Initial or Medial;
-            if (!TryGetGlyph(fontMetrics, table[i], out ushort ligatureGlyph))
-            {
-                continue;
-            }
-
-            ushort[] glyphs = new ushort[ligatureLetters.Length];
-            bool hasGlyphs = true;
-            for (int j = 0; j < ligatureLetters.Length && hasGlyphs; j++)
-            {
-                bool backward = j > 0 || joinsBackward;
-                bool forward = j < ligatureLetters.Length - 1 || joinsForward;
-                int letterForm = (backward, forward) switch
-                {
-                    (true, true) => Medial,
-                    (true, false) => Final,
-                    (false, true) => Initial,
-                    _ => Isolated,
-                };
-
-                glyphs[j] = this.GetFormGlyph(ligatureLetters[j], letterForm);
-                hasGlyphs = glyphs[j] != 0;
-            }
-
-            if (hasGlyphs)
-            {
-                ligatures.Add((glyphs[0], new LigatureTable(ligatureGlyph, glyphs.AsSpan(1).ToArray())));
-            }
-        }
-
-        return CreateLookup(ligatures, LookupFlags.IgnoreMarks);
-    }
-
-    private ushort GetFormGlyph(int letter, int form)
-        => letter is >= ArabicFallbackTable.FirstLetter and <= ArabicFallbackTable.LastLetter
-            ? this.formGlyphs[((letter - ArabicFallbackTable.FirstLetter) * FormCount) + form]
-            : (ushort)0;
 }

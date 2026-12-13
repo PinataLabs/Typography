@@ -594,17 +594,20 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 `src/PinataLabs.Typography/Tables/AdvancedTypographic/Shapers`. When the GSUB table of a font has none of the joining
 form features for Arabic, HarfBuzz gives each letter the presentation form that the font has, and then ligates some
 of the forms. The table holds the four forms of each letter, from `UnicodeData.txt`, and the ligatures that HarfBuzz
-uses. The script finds those ligatures: it shapes each Arabic ligature of `UnicodeData.txt` in a probe font that has
-every Arabic letter, mark and presentation form, and keeps the ligatures that HarfBuzz gives.
+uses. The script fetches the ligatures from `ligature_3_table`, `ligature_table` and `ligature_mark_table` of
+`src/hb-ot-shaper-arabic-table.hh`, from the HarfBuzz release that the library matches. HarfBuzz applies each table as
+one lookup, in that order. The tables also have ligatures in the private use area of legacy Traditional Arabic fonts,
+such as U+F201 for lam, lam and heh.
 
-To write the table again, install fontTools 4.68 or later and uharfbuzz, and run this from the repository root:
+To write the table again, run this from the repository root, with network access:
 
 ```
 python tests/tools/generate_arabic_fallback_table.py
 ```
 
 The output is deterministic for one HarfBuzz version and one `UnicodeData.txt`. The file records the HarfBuzz version.
-The Arabic cases of the normalization reference check the table and its use against HarfBuzz.
+The Arabic cases of the normalization reference and the cases of `arabic-fallback-shaping.tests` in the HarfBuzz
+shaping suite check the table and its use against HarfBuzz.
 
 ## Arabic PUA table
 
