@@ -60,9 +60,6 @@ aots/cmap6.tests:2	cmap formats 6 and 10 are not read.
 aots/cmap10.tests:2	cmap formats 6 and 10 are not read.
 in-house/kern-format2.tests:1	kern table format 2 (class kerning) is not read.
 in-house/kern-format2.tests:3	kern table format 2 (class kerning) is not read.
-in-house/automatic-fractions.tests:1	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
-in-house/automatic-fractions.tests:2	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
-in-house/automatic-fractions.tests:3	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
 in-house/arabic-stch.tests	No Arabic stch: HarfBuzz stretches the glyphs of U+06DC and repeats the .repeat glyph.
 in-house/anchor-variations.tests:9	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
 in-house/anchor-variations.tests:11	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
