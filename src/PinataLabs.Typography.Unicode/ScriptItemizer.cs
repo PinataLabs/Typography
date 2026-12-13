@@ -106,6 +106,7 @@ internal static class ScriptItemizer
                 }
                 else if (first is CodePoint only && ScriptExtensions.Contains(only, codePointScript))
                 {
+                    RebindOpenBrackets(brackets, script, codePointScript);
                     script = codePointScript;
                     first = null;
                 }
@@ -186,6 +187,23 @@ internal static class ScriptItemizer
             if (brackets[i].Script == ScriptClass.Common)
             {
                 brackets[i] = new OpenBracket(brackets[i].Key, script);
+            }
+        }
+    }
+
+    // A run that takes the script of a later character takes its open brackets along, so that they close in the run.
+    private static void RebindOpenBrackets(List<OpenBracket>? brackets, ScriptClass from, ScriptClass to)
+    {
+        if (brackets is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < brackets.Count; i++)
+        {
+            if (brackets[i].Script == from)
+            {
+                brackets[i] = new OpenBracket(brackets[i].Key, to);
             }
         }
     }
