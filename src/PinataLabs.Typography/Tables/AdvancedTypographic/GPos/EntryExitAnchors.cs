@@ -14,8 +14,9 @@ internal sealed class EntryExitAnchors
     /// <param name="entryExitRecord">Offsets to entry and exit Anchor table, from beginning of CursivePos subtable.</param>
     public EntryExitAnchors(BigEndianBinaryReader reader, long offset, EntryExitRecord entryExitRecord)
     {
-        this.EntryAnchor = entryExitRecord.EntryAnchorOffset != 0 ? AnchorTable.Load(reader, offset + entryExitRecord.EntryAnchorOffset) : null;
-        this.ExitAnchor = entryExitRecord.ExitAnchorOffset != 0 ? AnchorTable.Load(reader, offset + entryExitRecord.ExitAnchorOffset) : null;
+        // HarfBuzz checks these anchors only when it applies the lookup, and attaches no glyph by one that does not fit.
+        this.EntryAnchor = entryExitRecord.EntryAnchorOffset != 0 ? AnchorTable.TryLoad(reader, offset + entryExitRecord.EntryAnchorOffset) : null;
+        this.ExitAnchor = entryExitRecord.ExitAnchorOffset != 0 ? AnchorTable.TryLoad(reader, offset + entryExitRecord.ExitAnchorOffset) : null;
     }
 
     /// <summary>

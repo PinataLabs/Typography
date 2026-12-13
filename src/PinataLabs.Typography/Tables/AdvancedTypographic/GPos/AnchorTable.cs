@@ -53,8 +53,54 @@ internal abstract class AnchorTable
             1 => AnchorFormat1.Load(reader),
             2 => AnchorFormat2.Load(reader),
             3 => AnchorFormat3.LoadWithVariations(reader, offset),
-            _ => throw new InvalidFontFileException($"anchorFormat identifier {anchorFormat} is invalid. Should be '1', '2' or '3'.")
+
+            // HarfBuzz keeps an anchor of a format that it does not know, and places it at 0, 0.
+            _ => new AnchorFormat1(0, 0)
         };
+    }
+
+    /// <summary>
+    /// Loads an anchor table that HarfBuzz checks only when it applies the lookup, as it does the anchors of a cursive
+    /// attachment.
+    /// </summary>
+    /// <param name="reader">The big endian binary reader.</param>
+    /// <param name="offset">The offset to the beginning of the anchor table.</param>
+    /// <returns>The anchor table, or <see langword="null"/> if it or one of its device tables does not fit within the table of the reader.</returns>
+    public static AnchorTable? TryLoad(BigEndianBinaryReader reader, long offset)
+    {
+        if (!reader.IsWithinTable(offset, 2))
+        {
+            return null;
+        }
+
+        reader.Seek(offset, SeekOrigin.Begin);
+        ushort anchorFormat = reader.ReadUInt16();
+        int size = anchorFormat switch
+        {
+            1 => 6,
+            2 => 8,
+            3 => 10,
+            _ => 2
+        };
+
+        if (!reader.IsWithinTable(offset, size))
+        {
+            return null;
+        }
+
+        if (anchorFormat == 3)
+        {
+            reader.Seek(offset + 6, SeekOrigin.Begin);
+            ushort xDeviceOffset = reader.ReadOffset16();
+            ushort yDeviceOffset = reader.ReadOffset16();
+            if ((xDeviceOffset != 0 && !DeviceTable.IsWithinTable(reader, offset + xDeviceOffset))
+                || (yDeviceOffset != 0 && !DeviceTable.IsWithinTable(reader, offset + yDeviceOffset)))
+            {
+                return null;
+            }
+        }
+
+        return Load(reader, offset);
     }
 
     internal sealed class AnchorFormat1 : AnchorTable
