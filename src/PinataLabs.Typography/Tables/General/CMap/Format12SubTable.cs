@@ -15,6 +15,9 @@ namespace PinataLabs.Typography.Tables.General.CMap;
 /// </summary>
 internal sealed class Format12SubTable : CMapSubTable
 {
+    private const int HeaderSize = 16;
+    private const int GroupSize = 12;
+
     private readonly bool manyToOne;
 
     public Format12SubTable(uint language, PlatformIDs platform, ushort encoding, SequentialMapGroup[] groups, bool manyToOne = false)
@@ -59,7 +62,15 @@ internal sealed class Format12SubTable : CMapSubTable
             return Enumerable.Range(start, end - start + 1);
         });
 
-    public static IEnumerable<Format12SubTable> Load(IEnumerable<EncodingRecord> encodings, BigEndianBinaryReader reader, bool manyToOne)
+    /// <summary>
+    /// Reads the subtable for each of its encodings.
+    /// </summary>
+    /// <param name="encodings">The encoding records that point at the subtable.</param>
+    /// <param name="reader">The reader of the cmap table, after the format of the subtable.</param>
+    /// <param name="offset">The offset of the subtable from the start of the cmap table.</param>
+    /// <param name="manyToOne">Whether the subtable is of format 13 rather than of format 12.</param>
+    /// <returns>The subtables, or <see langword="null"/> when the groups do not fit within the cmap table.</returns>
+    public static Format12SubTable[]? Load(IEnumerable<EncodingRecord> encodings, BigEndianBinaryReader reader, long offset, bool manyToOne)
     {
         // 'cmap' Subtable Format 4:
         // Type               | Name              | Description
@@ -70,12 +81,20 @@ internal sealed class Format12SubTable : CMapSubTable
         // uint32             | language          | For requirements on use of the language field, see “Use of the language field in 'cmap' subtables” in this document.
         // uint32             | numGroups         | Number of groupings which follow
         // SequentialMapGroup | groups[numGroups] | Array of SequentialMapGroup records.
+        if (!reader.IsWithinTable(offset, HeaderSize))
+        {
+            return null;
+        }
 
         // format has already been read by this point skip it
-        ushort reserved = reader.ReadUInt16();
-        uint length = reader.ReadUInt32();
+        reader.ReadUInt16();
+        reader.ReadUInt32();
         uint language = reader.ReadUInt32();
         uint numGroups = reader.ReadUInt32();
+        if (!reader.IsWithinTable(offset + HeaderSize, (long)numGroups * GroupSize))
+        {
+            return null;
+        }
 
         var groups = new SequentialMapGroup[numGroups];
         for (var i = 0; i < numGroups; i++)
@@ -83,10 +102,7 @@ internal sealed class Format12SubTable : CMapSubTable
             groups[i] = SequentialMapGroup.Load(reader);
         }
 
-        foreach (EncodingRecord encoding in encodings)
-        {
-            yield return new Format12SubTable(language, encoding.PlatformID, encoding.EncodingID, groups, manyToOne);
-        }
+        return encodings.Select(e => new Format12SubTable(language, e.PlatformID, e.EncodingID, groups, manyToOne)).ToArray();
     }
 
     internal readonly struct SequentialMapGroup

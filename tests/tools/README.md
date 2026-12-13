@@ -1323,6 +1323,24 @@ python tests/tools/generate_cmap_subtable_order_reference.py
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 
+## Damaged cmap tables
+
+`generate_cmap_damage_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/CMapDamage.ttf` and writes
+`CMapDamage.harfbuzz.json` next to it (issue #343). HarfBuzz 15.0.0 sanitizes the `cmap` table as a whole and neuters
+no offset. When the header, an encoding record or any subtable does not fit within the table, HarfBuzz drops the whole
+table, even for a subtable that it never reads for mapping. HarfBuzz does not check the length field of formats 0 and
+4, skips a record with a null offset, and checks only the format field of a subtable of a format that it does not read.
+Each row patches one or two fields of the table. `CMapDamageTests` applies the patches and checks that the library gives
+the glyphs that HarfBuzz gives.
+
+To write the reference again, install fontTools and uharfbuzz and run this from the repository root:
+
+```
+python tests/tools/generate_cmap_damage_reference.py
+```
+
+The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+
 ## Shaper feature overrides reference
 
 `generate_shaper_feature_overrides_reference.py` builds `tests/PinataLabs.Typography.Tests/Fonts/ShaperFeatureOverrides.ttf`

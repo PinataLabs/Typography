@@ -17,6 +17,8 @@ public class Format0SubTableTests
     public async Task LoadFormat0()
     {
         var writer = new BigEndianBinaryWriter();
+        byte[] glyphIds = new byte[256];
+        new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }.CopyTo(glyphIds, 0);
 
         // int subtableCount = 1;
         writer.WriteCMapSubTable(
@@ -24,7 +26,7 @@ public class Format0SubTableTests
                 0,
                 PlatformIDs.Windows,
                 2,
-                new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
+                glyphIds));
 
         BigEndianBinaryReader reader = writer.GetReader();
         ushort format = reader.ReadUInt16(); // read format before we pass along as that's what the cmap table does
@@ -32,12 +34,13 @@ public class Format0SubTableTests
 
         Format0SubTable table = Format0SubTable.Load(
             new[] { new EncodingRecord(PlatformIDs.Windows, 2, 0) },
-            reader).Single();
+            reader,
+            0)!.Single();
 
         await Assert.That(table.Language).IsEqualTo(0);
         await Assert.That(table.Platform).IsEqualTo(PlatformIDs.Windows);
         await Assert.That(table.Encoding).IsEqualTo(2);
-        await Assert.That(table.GlyphIds).IsEquivalentTo(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, CollectionOrdering.Matching);
+        await Assert.That(table.GlyphIds).IsEquivalentTo(glyphIds, CollectionOrdering.Matching);
     }
 
     [Test]
