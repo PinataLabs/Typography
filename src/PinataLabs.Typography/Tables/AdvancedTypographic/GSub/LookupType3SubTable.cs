@@ -78,7 +78,7 @@ internal sealed class LookupType3Format1SubTable : LookupSubTable
             alternateTables[i] = new AlternateSetTable(reader.ReadUInt16Array(glyphCount));
         }
 
-        var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+        var coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
 
         return new LookupType3Format1SubTable(alternateTables, coverageTable, lookupFlags);
     }

@@ -95,7 +95,7 @@ internal static class LookupType2SubTable
                 pairSets[i] = PairSetTable.Load(reader, offset + pairSetOffsets[i], valueFormat1, valueFormat2);
             }
 
-            var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+            var coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
 
             return new LookupType2Format1SubTable(coverageTable, pairSets, valueFormat2, lookupFlags);
         }
@@ -270,7 +270,7 @@ internal static class LookupType2SubTable
                 class1Records[i] = Class1Record.Load(reader, class2Count, valueFormat1, valueFormat2, offset);
             }
 
-            var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+            var coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
             var classDefTable1 = ClassDefinitionTable.Load(reader, offset, classDef1Offset);
             var classDefTable2 = ClassDefinitionTable.Load(reader, offset, classDef2Offset);
 
