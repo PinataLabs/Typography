@@ -78,6 +78,19 @@ python tests/tools/generate_gdef_damage_reference.py
 python tests/tools/generate_layout_damage_reference.py
 ```
 
+## The kern table
+
+`generate_kern_table_reference.py` builds `KernTable.ttf`, a font with no kern table and no GPOS, and writes
+`KernTable.harfbuzz.json` (issue #334). Each row has a kern table that the script writes byte by byte, a text, and the
+glyph ID, advance and offsets of each glyph that HarfBuzz 15.0.0 gives. The rows cover a damaged table, which HarfBuzz
+drops as a whole, more than one subtable, formats 1 and 3 in a table of either version, cross-stream kerning, and marks.
+`KernTableReferenceTests` puts each table into the font and checks that the library shapes the text the same way. To
+write the files again, install fontTools and uharfbuzz and run this from the repository root:
+
+```
+python tests/tools/generate_kern_table_reference.py
+```
+
 ## Font program fixtures
 
 `generate_font_program_fixtures.py` writes the reference data for the `FontProgram` tests into
