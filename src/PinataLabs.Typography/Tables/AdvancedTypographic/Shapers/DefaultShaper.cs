@@ -277,7 +277,7 @@ internal class DefaultShaper : BaseShaper
         for (int i = index + count - 1; i >= index; i--)
         {
             GlyphShapingData data = substitutionCollection[i];
-            if (!decompositions.TryGetValue(data.CodePoint.Value, out int[]? parts))
+            if (data.IsInClusterWithVariationSelector || !decompositions.TryGetValue(data.CodePoint.Value, out int[]? parts))
             {
                 continue;
             }

@@ -140,6 +140,20 @@ internal ref struct GlyphNormalizer
                     end++;
                 }
 
+                // As in HarfBuzz, a character of a cluster with a variation selector is not decomposed, and a shaper does
+                // not split its vowel sign. Its marks are still sorted and composed.
+                bool hasSelector = this.HasVariationSelector(index, end);
+                if (hasSelector)
+                {
+                    int removed = this.replacesVariationSequences ? ReplaceVariationSequences(this.fontMetrics, this.collection, index, end) : 0;
+                    end -= removed;
+                    this.runEnd -= removed;
+                    for (int i = index; i < end; i++)
+                    {
+                        this.collection[i].IsInClusterWithVariationSelector = true;
+                    }
+                }
+
                 int count = end - index;
                 if (count == 1 && !this.CanChangeAlone(this.collection[index]))
                 {
@@ -158,7 +172,7 @@ internal ref struct GlyphNormalizer
                     rented = ArrayPool<Item>.Shared.Rent(capacity);
                 }
 
-                int delta = this.NormalizeCluster(index, end, capacity <= stack.Length ? stack : rented);
+                int delta = this.NormalizeCluster(index, end, capacity <= stack.Length ? stack : rented, hasSelector);
                 index = end + delta;
                 this.runEnd += delta;
             }
@@ -263,17 +277,13 @@ internal ref struct GlyphNormalizer
     /// <summary>
     /// Normalizes one character and the marks that follow it.
     /// </summary>
+    /// <param name="start">The zero-based index of the character.</param>
+    /// <param name="end">The zero-based index after the last mark.</param>
+    /// <param name="items">The space for the normalized glyphs.</param>
+    /// <param name="hasSelector">Whether the cluster had a variation selector, so that no character of it is decomposed.</param>
     /// <returns>The change in the number of glyphs.</returns>
-    private readonly int NormalizeCluster(int start, int end, Span<Item> items)
+    private readonly int NormalizeCluster(int start, int end, Span<Item> items, bool hasSelector)
     {
-        // As in HarfBuzz, a cluster with a variation selector is not normalized.
-        if (this.HasVariationSelector(start, end))
-        {
-            int removed = this.replacesVariationSequences ? ReplaceVariationSequences(this.fontMetrics, this.collection, start, end) : 0;
-            this.KeepCluster(start, end - removed, items);
-            return -removed;
-        }
-
         if (!this.collection.IsUnresolved(start, end))
         {
             this.KeepCluster(start, end, items);
@@ -292,7 +302,7 @@ internal ref struct GlyphNormalizer
             bool keepsGlyph = this.profile.Mode == NormalizationMode.None
                 || (this.profile.Mode == NormalizationMode.ComposedDiacritics && !hasMark);
 
-            int decomposed = keepsGlyph && data.GlyphId != 0
+            int decomposed = hasSelector || (keepsGlyph && data.GlyphId != 0)
                 ? 0
                 : this.Decompose((uint)data.CodePoint.Value, keepsGlyph, parts, 0);
 
