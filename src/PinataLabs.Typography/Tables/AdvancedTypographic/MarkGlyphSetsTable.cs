@@ -13,7 +13,7 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 /// </summary>
 internal sealed class MarkGlyphSetsTable
 {
-    // A set whose coverage offset is null, or whose coverage does not fit within GDEF, is null and holds no glyph, as in HarfBuzz.
+    // A set whose coverage offset is null is null and holds no glyph, as in HarfBuzz.
     private readonly CoverageTable?[] coverageTables;
 
     private MarkGlyphSetsTable(CoverageTable?[] coverageTables) => this.coverageTables = coverageTables;
@@ -24,7 +24,7 @@ internal sealed class MarkGlyphSetsTable
     /// </summary>
     /// <param name="reader">The big endian binary reader of the GDEF table.</param>
     /// <param name="offset">The position of the table from the beginning of the GDEF table.</param>
-    /// <returns>The mark glyph sets, or <see langword="null"/> if the table does not fit within GDEF.</returns>
+    /// <returns>The mark glyph sets, or <see langword="null"/> if the table or the coverage of one of its sets does not fit within GDEF.</returns>
     public static MarkGlyphSetsTable? TryLoad(BigEndianBinaryReader reader, long offset)
     {
         // +-----------------+----------------------------------+-------------------------------------------------+
@@ -68,7 +68,10 @@ internal sealed class MarkGlyphSetsTable
         CoverageTable?[] coverageTables = new CoverageTable?[markGlyphSetCount];
         for (int i = 0; i < coverageTables.Length; i++)
         {
-            coverageTables[i] = coverageOffsets[i] == 0 ? null : CoverageTable.TryLoad(reader, offset + coverageOffsets[i]);
+            if (coverageOffsets[i] != 0 && (coverageTables[i] = CoverageTable.TryLoad(reader, offset + coverageOffsets[i])) is null)
+            {
+                return null;
+            }
         }
 
         return new MarkGlyphSetsTable(coverageTables);
