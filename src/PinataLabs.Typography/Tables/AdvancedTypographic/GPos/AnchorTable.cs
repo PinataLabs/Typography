@@ -2,11 +2,8 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Numerics;
-using PinataLabs.Typography.Tables.TrueType;
 using PinataLabs.Typography.Tables.Variations;
 
 namespace PinataLabs.Typography.Tables.AdvancedTypographic.GPos;
@@ -35,7 +32,7 @@ internal abstract class AnchorTable
     /// </summary>
     protected short YCoordinate { get; }
 
-    public abstract AnchorXY GetAnchor(FontMetrics fontMetrics, GlyphShapingData data, GlyphPositioningCollection collection);
+    public abstract AnchorXY GetAnchor(FontMetrics fontMetrics);
 
     /// <summary>
     /// Loads the anchor table.
@@ -51,7 +48,10 @@ internal abstract class AnchorTable
         return anchorFormat switch
         {
             1 => AnchorFormat1.Load(reader),
-            2 => AnchorFormat2.Load(reader),
+
+            // A format 2 anchor also names a contour point, which HarfBuzz reads only through font functions that give
+            // contour points. Its hb-ot font functions give none, so the anchor is its design x and y at every ppem.
+            2 => AnchorFormat1.Load(reader),
             3 => AnchorFormat3.LoadWithVariations(reader, offset),
 
             // HarfBuzz keeps an anchor of a format that it does not know, and places it at 0, 0.
@@ -126,64 +126,8 @@ internal abstract class AnchorTable
             return new AnchorFormat1(xCoordinate, yCoordinate);
         }
 
-        public override AnchorXY GetAnchor(FontMetrics fontMetrics, GlyphShapingData data, GlyphPositioningCollection collection)
+        public override AnchorXY GetAnchor(FontMetrics fontMetrics)
             => new(this.XCoordinate, this.YCoordinate);
-    }
-
-    internal sealed class AnchorFormat2 : AnchorTable
-    {
-        private readonly ushort anchorPointIndex;
-
-        public AnchorFormat2(short xCoordinate, short yCoordinate, ushort anchorPointIndex)
-            : base(xCoordinate, yCoordinate) => this.anchorPointIndex = anchorPointIndex;
-
-        public static AnchorFormat2 Load(BigEndianBinaryReader reader)
-        {
-            // +--------------+------------------------+------------------------------------------------+
-            // | Type         | Name                   | Description                                    |
-            // +==============+========================+================================================+
-            // | uint16       | anchorFormat           | Format identifier, = 2                         |
-            // +--------------+------------------------+------------------------------------------------+
-            // | int16        | xCoordinate            | Horizontal value, in design units.             |
-            // +--------------+------------------------+------------------------------------------------+
-            // | int16        | yCoordinate            | Vertical value, in design units.               |
-            // +--------------+------------------------+------------------------------------------------+
-            // | uint16       + anchorPoint            | Index to glyph contour point.                  +
-            // +--------------+------------------------+------------------------------------------------+
-            short xCoordinate = reader.ReadInt16();
-            short yCoordinate = reader.ReadInt16();
-            ushort anchorPointIndex = reader.ReadUInt16();
-            return new AnchorFormat2(xCoordinate, yCoordinate, anchorPointIndex);
-        }
-
-        public override AnchorXY GetAnchor(FontMetrics fontMetrics, GlyphShapingData data, GlyphPositioningCollection collection)
-        {
-            if (collection.TextOptions.HintingMode != HintingMode.None)
-            {
-                TextAttributes textAttributes = data.TextRun.TextAttributes;
-                TextDecorations textDecorations = data.TextRun.TextDecorations;
-                LayoutMode layoutMode = collection.TextOptions.LayoutMode;
-                ColorFontSupport colorFontSupport = collection.TextOptions.ColorFontSupport;
-                if (fontMetrics.TryGetGlyphMetrics(data.CodePoint, textAttributes, textDecorations, layoutMode, colorFontSupport, out IReadOnlyList<GlyphMetrics>? metrics))
-                {
-                    foreach (GlyphMetrics metric in metrics)
-                    {
-                        // TODO: What does HarfBuzz do here?
-                        if (metric is not TrueTypeGlyphMetrics ttmetric)
-                        {
-                            break;
-                        }
-
-                        if (ttmetric.TryGetPoint(this.anchorPointIndex, out Vector2 point))
-                        {
-                            return new((short)point.X, (short)point.Y);
-                        }
-                    }
-                }
-            }
-
-            return new(this.XCoordinate, this.YCoordinate);
-        }
     }
 
     internal sealed class AnchorFormat3 : AnchorTable
@@ -234,7 +178,7 @@ internal abstract class AnchorTable
 
         // The delta stays fractional, because HarfBuzz sums the unrounded anchors and rounds the result once. Rounding the delta
         // of each anchor first gives other positions, which GposVariationTests shows against HarfBuzz at weights between masters.
-        public override AnchorXY GetAnchor(FontMetrics fontMetrics, GlyphShapingData data, GlyphPositioningCollection collection)
+        public override AnchorXY GetAnchor(FontMetrics fontMetrics)
             => new(this.XCoordinate + fontMetrics.GetDeviceDelta(this.xVariation), this.YCoordinate + fontMetrics.GetDeviceDelta(this.yVariation));
     }
 }

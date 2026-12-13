@@ -144,8 +144,8 @@ public class DeviceTableTests
         WriteDevice(vertical, (ushort)moved.Outer, (ushort)moved.Inner, VariationIndexFormat);
         AnchorTable verticalAnchor = AnchorTable.Load(vertical.GetReader(), 0);
 
-        AnchorXY x = horizontal.GetAnchor(font.FontMetrics, null!, null!);
-        AnchorXY y = verticalAnchor.GetAnchor(font.FontMetrics, null!, null!);
+        AnchorXY x = horizontal.GetAnchor(font.FontMetrics);
+        AnchorXY y = verticalAnchor.GetAnchor(font.FontMetrics);
 
         await Assert.That(delta).IsNotEqualTo(0F);
         await Assert.That((x.XCoordinate, x.YCoordinate)).IsEqualTo((100 + delta, 200F));

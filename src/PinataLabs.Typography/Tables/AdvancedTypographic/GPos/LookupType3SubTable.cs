@@ -139,8 +139,8 @@ internal static class LookupType3SubTable
 
             // The delta of a variation instance makes an anchor fractional. As in HarfBuzz, the advance of each glyph takes
             // its anchor rounded on its own, and the offset between the glyphs is the difference of the anchors rounded once.
-            AnchorXY exitAnchor = exit.GetAnchor(fontMetrics, exitGlyph, collection);
-            AnchorXY entryAnchor = entry.GetAnchor(fontMetrics, entryGlyph, collection);
+            AnchorXY exitAnchor = exit.GetAnchor(fontMetrics);
+            AnchorXY entryAnchor = entry.GetAnchor(fontMetrics);
             (int XCoordinate, int YCoordinate) exitXY = exitAnchor.Round();
             (int XCoordinate, int YCoordinate) entryXY = entryAnchor.Round();
 
