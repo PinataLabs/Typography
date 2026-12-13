@@ -30,7 +30,10 @@ A collection of fonts that you load.
 | `TryGet(string name, CultureInfo culture, out FontFamily family)` | As above, matching names in `culture`. |
 | `GetByCulture(CultureInfo culture)` | All the families, with names in `culture`. |
 
-Family names are compared without regard to case.
+Family names are compared without regard to case. `Get` and `TryGet` match the typographic family
+name first. A name that no typographic family has can match the legacy family name, `name` ID 1, such
+as `Calibri Light`. The family that it gives holds the faces with that legacy name, and has that
+name. `Families` and `GetByCulture` list only the typographic families.
 
 ### FontCollectionExtensions
 
@@ -59,6 +62,9 @@ The fonts installed on the machine. The library finds them the first time you us
 | `CreateFont(string name, CultureInfo culture, float size)` | As above, matching names in `culture`. |
 | `CreateFont(string name, CultureInfo culture, float size, FontStyle style)` | As above, matching names in `culture`. |
 
+`Get`, `TryGet` and `CreateFont` match names as `FontCollection.Get` does, so a legacy family name
+such as `Segoe UI Light` finds its faces.
+
 `SystemFonts.CreateFont` does not take variations. For a variable font, get the family with `Get` or
 `TryGet`, then call `FontFamily.CreateFont` with the variations.
 
@@ -66,7 +72,7 @@ The fonts installed on the machine. The library finds them the first time you us
 
 `public struct FontFamily : IEquatable<FontFamily>`
 
-A set of fonts that share a typographic family name (`name` ID 16, or ID 1 when the font has no ID 16). Get one from a collection. The `default` value is not a
+A set of fonts that share a typographic family name (`name` ID 16, or ID 1 when the font has no ID 16), or, when `Get` found it by a legacy family name, the fonts that share that `name` ID 1. Get one from a collection. The `default` value is not a
 valid family; its methods throw.
 
 | Member | Description |

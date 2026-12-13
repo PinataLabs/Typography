@@ -75,7 +75,9 @@ them.
 | `GlyphRendererParameters.Font`, `GlyphRendererParameters.FontStyle` | `GlyphRendererParameters.FontMetrics` |
 
 A family is grouped by its typographic family name, `name` ID 16, so `Teko-Variable.ttf` is the
-family *Teko*, not *Teko Light*. `FontDescription.LegacyFontFamily(culture)` gives the old name. A
+family *Teko*, not *Teko Light*. `FontDescription.LegacyFontFamily(culture)` gives the old name,
+and `Get("Teko Light")` still finds the faces that have it. See
+[Find a family](../fonts/loading-fonts.md#find-a-family). A
 style that the family does not have uses the nearest face in the CSS Fonts Level 4 order. A variable
 font draws the instance that the style asks for: `CreateFont(12)` on Teko draws `wght` 400, where
 SixLabors.Fonts drew its default instance at 300. See [Font matching](../fonts/font-matching.md) and

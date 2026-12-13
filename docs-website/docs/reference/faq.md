@@ -30,17 +30,22 @@ No. It uses the nearest style that the family has. It does not make synthetic st
 
 ## Can I turn off ligatures?
 
-Not at present. Standard ligatures (`liga`) are always applied when the font has them. You can turn
-off kerning with `KerningMode.None`. See [OpenType features](../text/opentype-features.md).
+Yes. Add `new ShapingFeature(Tag.Parse("liga"), false)` to `TextOptions.Features`, or to the
+`Features` of a `TextRun` for part of the text. You can turn off kerning with `KerningMode.None`. See
+[OpenType features](../text/opentype-features.md#turn-features-on-or-off).
 
 ## Does it hyphenate words?
 
-Only where the text has a soft hyphen (U+00AD). Lines break at the places that UAX #14 allows,
-which include the place after a soft hyphen. When a line breaks there, the library draws a hyphen
-at the end of the line, as CSS `hyphens: manual` does. A soft hyphen where no line breaks is not
-drawn. Set `TextOptions.Hyphens` to `Hyphens.None` to draw no hyphen, as version 1.0 did. The
-library does not find hyphenation points in words by itself. See
+By default, only where the text has a soft hyphen (U+00AD). Lines break at the places that UAX #14
+allows, which include the place after a soft hyphen. When a line breaks there, the library draws a
+hyphen at the end of the line, as CSS `hyphens: manual` does. A soft hyphen where no line breaks is
+not drawn. Set `TextOptions.Hyphens` to `Hyphens.None` to draw no hyphen, as version 1.0 did. See
 [Hyphens at soft hyphens](../text/wrapping-and-alignment.md#hyphens-at-soft-hyphens).
+
+To hyphenate words that have no soft hyphen, set `Hyphens` to `Hyphens.Auto` and give the
+hyphenation patterns of the language in `TextOptions.HyphenationPatterns`. The package has no
+patterns, so you load them from a file. See
+[Hyphenate words with patterns](../text/wrapping-and-alignment.md#hyphenate-words-with-patterns).
 
 ## Is it safe to use from more than one thread?
 

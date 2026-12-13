@@ -14,22 +14,30 @@ The library applies the features that correct text needs, for every run of text:
 | --- | --- |
 | `rvrn` | Required variation alternates |
 | `ltra`, `ltrm`, `rtla`, `rtlm` | Left-to-right and right-to-left alternates and mirrored forms |
+| `rand` | Randomized alternates |
 | `ccmp` | Glyph composition and decomposition |
 | `locl` | Localized forms |
 | `rlig` | Required ligatures |
 | `mark`, `mkmk` | Mark positioning (accents) |
+| `abvm`, `blwm` | Above-base and below-base mark positioning |
 | `calt` | Contextual alternates |
 | `clig` | Contextual ligatures |
 | `liga` | Standard ligatures, such as *fi* and *fl* |
 | `rclt` | Required contextual alternates |
 | `curs` | Cursive positioning |
 | `kern` | Kerning |
+| `dist` | Distances |
 
 In vertical text, `vert` replaces the horizontal-only features `calt`, `clig`, `liga`, `rclt`,
-`curs` and `kern`. The [complex-script shapers](./international-text.md#complex-scripts) add the
+`curs`, `kern` and `dist`. The [complex-script shapers](./international-text.md#complex-scripts) add the
 features their scripts need, for example `init`, `medi` and `fina` for Arabic.
 
 A feature has an effect only if the font has it. Most fonts have only some of them.
+
+`rand` replaces a glyph with one of its alternates, as HarfBuzz does. The library picks each
+alternate with the pseudo-random generator of HarfBuzz, which starts again for each run of text, so
+the same text always gives the same glyphs. If you turn `rand` on in `FeatureTags` or `Features`,
+each glyph gets its first alternate. If you turn `rand` off, each glyph keeps its default form.
 
 ## Turn on more features
 

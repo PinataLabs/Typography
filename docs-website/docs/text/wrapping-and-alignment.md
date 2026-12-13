@@ -61,6 +61,7 @@ hyphen, the line ends with a hyphen. Where the line does not break, the soft hyp
 | --- | --- |
 | `Manual` (default) | A line that breaks after a soft hyphen ends with a hyphen. |
 | `None` | No hyphen is drawn. A line can still break after a soft hyphen. This is the layout of version 1.0. |
+| `Auto` | As `Manual`. A line can also break inside a word where the hyphenation patterns of its language allow. See [Hyphenate words with patterns](#hyphenate-words-with-patterns). |
 
 ```csharp
 TextOptions options = new(font)
@@ -92,7 +93,51 @@ Your renderer gets the hyphen with `GlyphType.Hyphen` in `GlyphRendererParameter
 draws only `GlyphType.Standard` glyphs does not draw the hyphen. Code that turns glyphs back into
 text can skip `GlyphType.Hyphen` glyphs to join the word again.
 
-The library does not hyphenate words that have no soft hyphen.
+With `Manual`, the library does not hyphenate words that have no soft hyphen.
+
+## Hyphenate words with patterns
+
+`Hyphens.Auto` breaks a word that has no soft hyphen, as CSS `hyphens: auto` does. The library
+finds the places with Liang's algorithm, from the TeX hyphenation patterns of the language. The
+package has no patterns, because the licences of the pattern files differ. Load the patterns of each
+language that you need, for example a file of the
+[hyph-utf8](https://www.hyphenation.org/) project, with `HyphenationPatterns.Load`:
+
+```csharp
+using PinataLabs.Typography.Tables.AdvancedTypographic;
+
+using StreamReader reader = File.OpenText("patterns/hyph-en-us.tex");
+HyphenationPatterns english = HyphenationPatterns.Load(reader); // leftMin 2, rightMin 3
+
+TextOptions options = new(font)
+{
+    WrappingLength = 300,
+    Hyphens = Hyphens.Auto,
+    Language = Tag.Parse("ENG "),
+    HyphenationPatterns = new Dictionary<Tag, HyphenationPatterns>
+    {
+        [Tag.Parse("ENG ")] = english,
+    },
+};
+```
+
+`TextOptions.HyphenationPatterns` maps the tag of an OpenType language system to its patterns. The
+language of a word is the `Language` of its [text run](./rich-text.md), or else
+`TextOptions.Language`. A word whose language has no patterns breaks only at its soft hyphens. The
+patterns do not apply to a word that has a soft hyphen. That word breaks only at its soft hyphens.
+
+`Load` reads the `\patterns{...}` and `\hyphenation{...}` commands of a TeX file, or a plain list of
+patterns. `leftMin` and `rightMin` are the least number of letters that stay before and after a
+hyphen. A letter with its combining marks counts as one letter. `Hyphenate` gives the places where
+one word may break, if you want them for your own layout:
+
+```csharp
+int[] breaks = english.Hyphenate("hyphenation"); // [2, 6]: hy-phen-ation
+```
+
+The hyphen of an `Auto` break behaves as the hyphen at a soft hyphen, as the previous section
+describes. Its `StringIndex` is that of the last letter before the break. The library does not
+break a word inside a ligature, and does not hyphenate text that has no `WrappingLength`.
 
 ## Align lines in the box
 
@@ -127,6 +172,15 @@ TextOptions justified = new(font)
 
 The last line of the text is not stretched. A line that is already as wide as the box, or wider,
 is not changed.
+
+The width of a justified line includes the space that justification adds. `TextAlignment` places
+the line by that width, so the line stays inside the box, and the `LineMetrics.Extent` of the line
+is that width. See
+[Get the metrics of each line](./measuring-text.md#get-the-metrics-of-each-line).
+
+`InterCharacter` puts space only between grapheme clusters. A mark stays on its base, and the
+joined letters of Arabic and other cursive scripts stay joined. A line whose letters all join has
+no place for space, so it stays shorter than the box. The library does not insert kashida.
 
 ## Place the box around the origin
 

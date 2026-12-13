@@ -307,12 +307,17 @@ page shows the same code.
 ### Bounds
 
 The `bounds` that `BeginGlyph` gets, and the bounds that `TextMeasurer` returns, come from the
-clip box of the glyph in the COLR `ClipList`. The glyph draws nothing outside that box.
+clip box of the glyph in the COLR `ClipList`. The glyph draws nothing outside that box. A clip box
+whose minimum is past its maximum is used as the font gives it for the bounds, and clips away the
+whole glyph, as in HarfBuzz.
 
 The library computes the bounds of a glyph without a clip box once, from its paint graph. They are
 the union of the outlines of each `PaintGlyph`, transformed and cut to the clips around them. A
-fill outside any `PaintGlyph` uses the box of the base glyph outline. A glyph whose paint graph
-gives no bounds uses the box of its base glyph outline.
+fill outside any clip, inside a composite that limits it, counts as the box of the base glyph
+outline. A glyph whose paint graph gives no bounds uses the box of its base glyph outline.
+
+A glyph without a clip box paints nothing when its paint graph fills outside any clip and no
+composite limits that fill, as in HarfBuzz. Your renderer gets the glyph with no clip and no fill.
 
 In a variable font instance, the bounds are those of the instance. A variable clip box (format 2)
 takes its deltas, and the computed bounds read the varied outlines of the `PaintGlyph` paints and

@@ -28,12 +28,12 @@ The build fails if the public API differs from them, so they are always up to da
 | --- | --- |
 | Load and find fonts | [`FontCollection`, `SystemFonts`, `FontFamily`, `FontDescription`](./font-collections.md) |
 | Make a font | [`Font`, `FontStyle`, `FontStyleRange`, `FontVariation`, `FontVariationAxis`, `FontNamedInstance`](./font.md) |
-| Set up a layout | [`TextOptions`, `TextRun`](./text-options.md) |
-| Measure text | [`TextMeasurer`, `GlyphBounds`](./text-measurer.md) |
+| Set up a layout | [`TextOptions`, `TextRun`, `HyphenationPatterns`](./text-options.md) |
+| Measure text, hit test, and place carets and selections | [`TextMeasurer`, `LaidOutText`, `GlyphBounds`, `LineMetrics`, `CaretPosition`, `TextHit`](./text-measurer.md) |
 | Shape text into glyphs and clusters | [`TextShaper`, `ShapedGlyph`, `ShapingOptions`, `ShapingFeature`](./text-shaper.md) |
 | Read a font program for PDF, and subset it | [`FontProgram`, `FontProgramOptions`, `FontSubsetter`, `FontSubsetOptions`](./font-program.md) |
 | Get glyph outlines | [`TextRenderer`, `IGlyphRenderer`, `IColorGlyphRenderer`, `IPaintGlyphRenderer`, `GlyphRendererParameters`](./text-renderer.md) |
-| Read metrics | [`FontMetrics`, `HorizontalMetrics`, `VerticalMetrics`, `Glyph`, `GlyphMetrics`, `FontDescriptorMetrics`, `FontEmbeddingPermissions`](./metrics.md) |
+| Read metrics, features and palettes | [`FontMetrics`, `HorizontalMetrics`, `VerticalMetrics`, `Glyph`, `GlyphMetrics`, `FontDescriptorMetrics`, `FontEmbeddingPermissions`, `OpenTypeFeature`, `FontColorPalette`, `ColorPalette`](./metrics.md) |
 | Rectangles and colors | [`FontRectangle`, `GlyphColor`](./geometry.md) |
 | Options | [Enumerations](./enumerations.md) |
 | Unicode, line breaking, bidi and scripts | [`CodePoint`, `LineBreakEnumerator`, `BidiParagraph`, `TextItemizer` and related types](./unicode.md) |

@@ -37,6 +37,56 @@ The members for variable fonts are listed in
 | Method | Description |
 | --- | --- |
 | `TryGetGlyphMetrics(CodePoint, TextAttributes, TextDecorations, LayoutMode, ColorFontSupport, out IReadOnlyList<GlyphMetrics>? metrics)` | Gets the metrics of the glyphs for a code point. |
+| `GetFeatures()`, `GetFeatures(CultureInfo? culture)` | The features of the GSUB and GPOS tables, one `OpenTypeFeature` for each tag, sorted by tag. `culture` chooses the language of the feature names. See [List the features of a font](../text/opentype-features.md#list-the-features-of-a-font). |
+| `GetFeatures(ScriptClass script, Tag? language = null, CultureInfo? culture = null)` | The optional features of the language system that the shapers choose for `script` and `language`. The required feature is not listed. |
+| `GetColorPalettes(CultureInfo? culture = null)` | The palettes of the CPAL table, as `FontColorPalette` values. Empty when the font has no CPAL table. See [Color fonts](../rendering/color-fonts.md). |
+| `GetColorPaletteEntryNames(CultureInfo? culture = null)` | The name of each palette entry, or `null` for an entry with no name. Empty when the font has no CPAL table. |
+
+## OpenTypeFeature
+
+`public sealed class OpenTypeFeature`
+
+One feature of a font, as `FontMetrics.GetFeatures` lists it. The names come from the `name` table:
+the record for the culture, else US English, else the first Windows record, else the first record.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `Tag` | `Tag` | The feature tag, such as `ss01`. |
+| `InGsub` | `bool` | Whether the GSUB table has the feature. |
+| `InGpos` | `bool` | Whether the GPOS table has the feature. |
+| `UiName` | `string?` | The name of an `ssXX` or `cvXX` feature, or `null`. |
+| `Tooltip` | `string?` | The tooltip of a `cvXX` feature, or `null`. |
+| `SampleText` | `string?` | The sample text of a `cvXX` feature, or `null`. |
+| `ParameterLabels` | `IReadOnlyList<string>` | The labels of the parameters of a `cvXX` feature. Empty for other features. |
+
+## FontColorPalette
+
+`public sealed class FontColorPalette`
+
+One palette of the CPAL table, as `FontMetrics.GetColorPalettes` lists it.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `Index` | `int` | The index of the palette, which `ColorPalette.FromIndex` takes. |
+| `Name` | `string?` | The name of the palette, or `null` when the font gives none. |
+| `Types` | `ColorPaletteTypes` | The backgrounds that the palette is designed for: `None`, `UsableWithLightBackground`, `UsableWithDarkBackground`, or both. The values are the type bits of CPAL version 1. |
+| `Colors` | `IReadOnlyList<GlyphColor>` | The colors of the palette, one for each entry. |
+
+## ColorPalette
+
+`public readonly struct ColorPalette : IEquatable<ColorPalette>`
+
+The value of `TextOptions.ColorPalette`, as the CSS `font-palette` property. An index past the last
+palette, and a `Light` or `Dark` that no palette of the font satisfies, give palette 0.
+
+| Member | Description |
+| --- | --- |
+| `Default` | Palette 0. The default value. |
+| `Light` | The first palette that the font marks as usable with a light background. |
+| `Dark` | The first palette that the font marks as usable with a dark background. |
+| `FromIndex(int index)` | The palette at `index`. |
+| `Index` | The index of a `FromIndex` choice, or `null`. |
+| `PreferredType` | The background of a `Light` or `Dark` choice, or `ColorPaletteTypes.None`. |
 
 ## HorizontalMetrics and VerticalMetrics
 

@@ -29,6 +29,14 @@ To use only the Unicode algorithms and character properties, without the font co
 dotnet add package PinataLabs.Typography.Unicode
 ```
 
+## Versions and these guides
+
+The latest package on NuGet is version 1.0.1. These guides describe the `main` branch of the
+repository, so they also cover changes that are not on NuGet yet. The
+[Unreleased section of the changelog](https://github.com/PinataLabs/Typography/blob/main/CHANGELOG.md#unreleased)
+lists those changes. They come to NuGet in the next release. To use them now,
+[build from source](#build-from-source).
+
 ## Build from source
 
 Build from source to try a change that is not yet released.

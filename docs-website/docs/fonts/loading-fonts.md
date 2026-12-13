@@ -94,6 +94,16 @@ if (fonts.TryGet("open sans", out FontFamily family))
 }
 ```
 
+`Get` and `TryGet` also find a family by its legacy family name, `name` ID 1, which many documents
+store. *Calibri Light* is a legacy name. Its faces belong to the typographic family *Calibri*. A
+legacy name gives a family that holds only the faces with that
+name, and the family has that name. When a name is both a typographic family name and a legacy one,
+the typographic family wins. `Families` lists only the typographic families.
+
+```csharp
+FontFamily light = fonts.Get("Calibri Light"); // The faces whose name ID 1 is "Calibri Light".
+```
+
 ## Names in other languages
 
 A font can store its names in more than one language. A Japanese font, for example, can have an
