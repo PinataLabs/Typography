@@ -74,8 +74,8 @@ internal static class LookupType4SubTable
             ushort markArrayOffset = reader.ReadOffset16();
             ushort baseArrayOffset = reader.ReadOffset16();
 
-            var markCoverage = CoverageTable.Load(reader, offset + markCoverageOffset);
-            var baseCoverage = CoverageTable.Load(reader, offset + baseCoverageOffset);
+            var markCoverage = CoverageTable.Load(reader, offset, markCoverageOffset);
+            var baseCoverage = CoverageTable.Load(reader, offset, baseCoverageOffset);
             var markArrayTable = new MarkArrayTable(reader, offset + markArrayOffset);
             var baseArrayTable = new BaseArrayTable(reader, offset + baseArrayOffset, markClassCount);
 
@@ -123,7 +123,7 @@ internal static class LookupType4SubTable
 
             // Indices from font data that are out of range mean the subtable does not apply.
             MarkRecord markRecord = this.markArrayTable.MarkRecords[markIndex];
-            AnchorTable[] baseAnchors = this.baseArrayTable.BaseRecords[baseIndex].BaseAnchorTables;
+            AnchorTable?[] baseAnchors = this.baseArrayTable.BaseRecords[baseIndex].BaseAnchorTables;
             if (markRecord.MarkClass >= (uint)baseAnchors.Length)
             {
                 return false;

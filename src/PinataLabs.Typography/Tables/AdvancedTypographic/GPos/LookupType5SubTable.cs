@@ -78,8 +78,8 @@ internal static class LookupType5SubTable
             ushort markArrayOffset = reader.ReadOffset16();
             ushort ligatureArrayOffset = reader.ReadOffset16();
 
-            var markCoverage = CoverageTable.Load(reader, offset + markCoverageOffset);
-            var ligatureCoverage = CoverageTable.Load(reader, offset + ligatureCoverageOffset);
+            var markCoverage = CoverageTable.Load(reader, offset, markCoverageOffset);
+            var ligatureCoverage = CoverageTable.Load(reader, offset, ligatureCoverageOffset);
             var markArrayTable = new MarkArrayTable(reader, offset + markArrayOffset);
             var ligatureArrayTable = new LigatureArrayTable(reader, offset + ligatureArrayOffset, markClassCount);
 
@@ -141,7 +141,7 @@ internal static class LookupType5SubTable
                 : components.Length - 1;
 
             MarkRecord markRecord = this.markArrayTable.MarkRecords[markIndex];
-            AnchorTable[] ligatureAnchors = components[compIndex].LigatureAnchorTables;
+            AnchorTable?[] ligatureAnchors = components[compIndex].LigatureAnchorTables;
             if (markRecord.MarkClass >= (uint)ligatureAnchors.Length)
             {
                 return false;

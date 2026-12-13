@@ -110,7 +110,7 @@ internal sealed class LookupType4Format1SubTable : LookupSubTable
             ligatureSetTables[i] = new LigatureSetTable(ligatureTables);
         }
 
-        var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+        var coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
 
         return new LookupType4Format1SubTable(ligatureSetTables, coverageTable, lookupFlags);
     }

@@ -68,7 +68,7 @@ internal static class LookupType3SubTable
                 entryExitAnchors[i] = new EntryExitAnchors(reader, offset, entryExitRecords[i]);
             }
 
-            var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
+            var coverageTable = CoverageTable.Load(reader, offset, coverageOffset);
 
             return new LookupType3Format1SubTable(coverageTable, entryExitAnchors, lookupFlags);
         }

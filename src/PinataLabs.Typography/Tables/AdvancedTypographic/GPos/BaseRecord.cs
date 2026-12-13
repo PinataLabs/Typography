@@ -20,7 +20,7 @@ internal readonly struct BaseRecord
         // | Offset16     | baseAnchorOffsets[markClassCount] | Array of offsets (one per mark class) to Anchor tables.                                |
         // |              |                                   | Offsets are from beginning of BaseArray table, ordered by class (offsets may be NULL). |
         // +--------------+-----------------------------------+----------------------------------------------------------------------------------------+
-        this.BaseAnchorTables = new AnchorTable[classCount];
+        this.BaseAnchorTables = new AnchorTable?[classCount];
         ushort[] baseAnchorOffsets = new ushort[classCount];
         for (int i = 0; i < classCount; i++)
         {
@@ -32,7 +32,7 @@ internal readonly struct BaseRecord
         {
             if (baseAnchorOffsets[i] is not 0)
             {
-                this.BaseAnchorTables[i] = AnchorTable.Load(reader, offset + baseAnchorOffsets[i]);
+                this.BaseAnchorTables[i] = AnchorTable.TryLoad(reader, offset + baseAnchorOffsets[i]);
             }
         }
 
@@ -40,7 +40,9 @@ internal readonly struct BaseRecord
     }
 
     /// <summary>
-    /// Gets the base anchor tables.
+    /// Gets the base anchor tables, one per mark class. An entry is null when its offset is null, or when its anchor
+    /// does not fit within the table: HarfBuzz checks these anchors only when it applies the lookup, and attaches no mark
+    /// by one that fails.
     /// </summary>
-    public AnchorTable[] BaseAnchorTables { get; }
+    public AnchorTable?[] BaseAnchorTables { get; }
 }

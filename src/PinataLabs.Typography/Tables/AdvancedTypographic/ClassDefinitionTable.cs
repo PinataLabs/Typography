@@ -2,6 +2,8 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace PinataLabs.Typography.Tables.AdvancedTypographic;
@@ -23,28 +25,32 @@ internal abstract class ClassDefinitionTable
     /// <returns>The class id.</returns>
     public abstract int ClassIndexOf(ushort glyphId);
 
-    public static ClassDefinitionTable Load(BigEndianBinaryReader reader, long offset)
-    {
-        reader.Seek(offset, SeekOrigin.Begin);
-        ushort classFormat = reader.ReadUInt16();
-        return classFormat switch
-        {
-            1 => ClassDefinitionFormat1Table.Load(reader),
-            2 => ClassDefinitionFormat2Table.Load(reader),
-            _ => throw new InvalidFontFileException($"Invalid value for 'classFormat' {classFormat}. Should be '1' or '2'.")
-        };
-    }
-
     /// <summary>
-    /// Reads the class definition table that an offset of a lookup subtable points to. As in HarfBuzz, a null offset is
-    /// a table that puts every glyph in class 0.
+    /// Reads the class definition table that an offset of a lookup subtable points to. As in HarfBuzz, a null offset, or
+    /// a table of a format that is not known, puts every glyph in class 0.
     /// </summary>
     /// <param name="reader">The big endian binary reader.</param>
     /// <param name="parentOffset">The position of the subtable that holds the offset.</param>
     /// <param name="offset">The offset of the class definition table from <paramref name="parentOffset"/>, or 0 for none.</param>
     /// <returns>The class definition table.</returns>
     public static ClassDefinitionTable Load(BigEndianBinaryReader reader, long parentOffset, ushort offset)
-        => offset == 0 ? ClassDefinitionFormat1Table.Empty : Load(reader, parentOffset + offset);
+    {
+        if (offset == 0)
+        {
+            return ClassDefinitionFormat1Table.Empty;
+        }
+
+        reader.Seek(parentOffset + offset, SeekOrigin.Begin);
+        ushort classFormat = reader.ReadUInt16();
+        return classFormat switch
+        {
+            1 => ClassDefinitionFormat1Table.Load(reader),
+            2 => ClassDefinitionFormat2Table.Load(reader),
+            3 => ClassDefinitionFormat1Table.Load24(reader),
+            4 => ClassDefinitionFormat2Table.Load24(reader),
+            _ => ClassDefinitionFormat1Table.Empty
+        };
+    }
 
     /// <summary>
     /// Reads a class definition table that may be damaged. As in HarfBuzz, a table of a format that is not known puts
@@ -127,6 +133,28 @@ internal sealed class ClassDefinitionFormat1Table : ClassDefinitionTable
         return new ClassDefinitionFormat1Table(startGlyphId, classValueArray);
     }
 
+    /// <summary>
+    /// Reads format 3, which is format 1 with a 3-byte first glyph ID, count and class values. A first glyph ID past
+    /// 65535 names no glyph of the font, and a class past 65535 becomes 65535, which is past the class count of every
+    /// subtable.
+    /// </summary>
+    /// <param name="reader">The reader, after the format of the table.</param>
+    /// <returns>The class definition table.</returns>
+    public static ClassDefinitionFormat1Table Load24(BigEndianBinaryReader reader)
+    {
+        int startGlyphId = reader.ReadUInt24();
+        int glyphCount = reader.ReadUInt24();
+        List<ushort> classValueArray = [];
+        for (int i = 0; i < glyphCount; i++)
+        {
+            classValueArray.Add((ushort)Math.Min(reader.ReadUInt24(), ushort.MaxValue));
+        }
+
+        return startGlyphId <= ushort.MaxValue
+            ? new ClassDefinitionFormat1Table((ushort)startGlyphId, [.. classValueArray])
+            : Empty;
+    }
+
     /// <inheritdoc />
     public override int ClassIndexOf(ushort glyphId)
     {
@@ -180,6 +208,33 @@ internal sealed class ClassDefinitionFormat2Table : ClassDefinitionTable
         }
 
         return new ClassDefinitionFormat2Table(records);
+    }
+
+    /// <summary>
+    /// Reads format 4, which is format 2 with a 3-byte count and range records of 3-byte glyph IDs. A range keeps the
+    /// glyph IDs up to 65535.
+    /// </summary>
+    /// <param name="reader">The reader, after the format of the table.</param>
+    /// <returns>The class definition table.</returns>
+    public static ClassDefinitionFormat2Table Load24(BigEndianBinaryReader reader)
+    {
+        int classRangeCount = reader.ReadUInt24();
+        List<ClassRangeRecord> records = [];
+        for (int i = 0; i < classRangeCount; i++)
+        {
+            int startGlyphId = reader.ReadUInt24();
+            int endGlyphId = reader.ReadUInt24();
+            ushort glyphClass = reader.ReadUInt16();
+            if (startGlyphId <= ushort.MaxValue)
+            {
+                records.Add(new ClassRangeRecord(
+                    (ushort)startGlyphId,
+                    (ushort)Math.Min(endGlyphId, ushort.MaxValue),
+                    glyphClass));
+            }
+        }
+
+        return new ClassDefinitionFormat2Table([.. records]);
     }
 
     /// <inheritdoc />
