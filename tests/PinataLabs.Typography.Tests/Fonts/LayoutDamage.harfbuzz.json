@@ -32,6 +32,10 @@
     {"font":"GsubTestFont1.ttf","table":"GPOS","case":"coverage count past the table","patches":[[1050,2,65535]],"kept":false},
     {"font":"GsubTestFont1.ttf","table":"GPOS","case":"PairPos pair set count past the table","patches":[[120,2,65535]],"kept":false},
     {"font":"GsubTestFont1.ttf","table":"GPOS","case":"second PairPos subtable past the table","patches":[[110,2,3282]],"kept":false},
-    {"font":"GsubTestFont1.ttf","table":"GPOS","case":"second PairPos class count past the table","patches":[[1208,2,65535]],"kept":false}
+    {"font":"GsubTestFont1.ttf","table":"GPOS","case":"second PairPos class count past the table","patches":[[1208,2,65535]],"kept":false},
+    {"font":"GposLookupType3Format1.ttf","table":"GPOS","case":"CursivePos entry anchor past the table","patches":[[62,2,46]],"kept":true},
+    {"font":"GposLookupType3Format1.ttf","table":"GPOS","case":"CursivePos exit anchor past the table","patches":[[64,2,46]],"kept":true},
+    {"font":"GposLookupType3Format1.ttf","table":"GPOS","case":"CursivePos entry anchor of an unknown format","patches":[[70,2,99]],"kept":true},
+    {"font":"GposLookupType3Format1.ttf","table":"GPOS","case":"CursivePos record count past the table","patches":[[60,2,65535]],"kept":false}
   ]
 }

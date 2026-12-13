@@ -20,7 +20,9 @@ HarfBuzz keeps the table. LayoutDamageTests applies each patch to the font and c
 the table in the same way.
 
 GsubTestFont1.ttf has a GSUB table whose second lookup is a MultipleSubst and fifth a LigatureSubst, and a GPOS table
-whose lookup is a PairPos with two subtables.
+whose lookup is a PairPos with two subtables. GposLookupType3Format1.ttf has a GPOS table whose lookup is a CursivePos.
+HarfBuzz checks the anchors of a CursivePos only when it applies the lookup, so an anchor that does not fit keeps the
+table, and HarfBuzz attaches no glyph by that anchor.
 
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 """
@@ -36,6 +38,7 @@ from fontTools.ttLib import TTFont
 REFERENCE = os.path.join(FONTS, "LayoutDamage.harfbuzz.json")
 
 FONT = "GsubTestFont1.ttf"
+CURSIVE_FONT = "GposLookupType3Format1.ttf"
 
 
 def u16(table, position):
@@ -109,17 +112,28 @@ def gpos_cases(table, length):
     ]
 
 
+def cursive_cases(table, length):
+    cursive = subtable(table, lookup(table, 0))
+    record = cursive + 6
+    return [
+        ("CursivePos entry anchor past the table", [[record, 2, length - cursive]]),
+        ("CursivePos exit anchor past the table", [[record + 2, 2, length - cursive]]),
+        ("CursivePos entry anchor of an unknown format", [[cursive + u16(table, record), 2, 99]]),
+        ("CursivePos record count past the table", [[cursive + 4, 2, 0xFFFF]]),
+    ]
+
+
 def main():
-    path = os.path.join(FONTS, FONT)
-    with open(path, "rb") as file:
-        data = file.read()
-    font = TTFont(path, lazy=True)
     rows = []
-    for tag, cases in [("GSUB", gsub_cases), ("GPOS", gpos_cases)]:
-        record = font.reader.tables[tag]
+    for font_name, tag, cases in [(FONT, "GSUB", gsub_cases), (FONT, "GPOS", gpos_cases),
+                                  (CURSIVE_FONT, "GPOS", cursive_cases)]:
+        path = os.path.join(FONTS, font_name)
+        with open(path, "rb") as file:
+            data = file.read()
+        record = TTFont(path, lazy=True).reader.tables[tag]
         table = data[record.offset:record.offset + record.length]
         for case, patches in cases(table, record.length):
-            rows.append({"font": FONT, "table": tag, "case": case, "patches": patches,
+            rows.append({"font": font_name, "table": tag, "case": case, "patches": patches,
                          "kept": bool(kept(apply(data, record.offset, patches), tag))})
     write_reference(REFERENCE, rows)
 
