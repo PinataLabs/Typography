@@ -531,11 +531,10 @@ internal static class AdvancedTypographicUtils
             return false;
         }
 
-        GlyphShapingData baseData = collection[baseGlyphIndex];
-        AnchorXY baseXY = baseAnchor.GetAnchor(fontMetrics, baseData, collection);
+        AnchorXY baseXY = baseAnchor.GetAnchor(fontMetrics);
 
         GlyphShapingData markData = collection[index];
-        AnchorXY markXY = markRecord.MarkAnchorTable.GetAnchor(fontMetrics, markData, collection);
+        AnchorXY markXY = markRecord.MarkAnchorTable.GetAnchor(fontMetrics);
 
         markData.Bounds.X = Round(baseXY.XCoordinate - markXY.XCoordinate);
         markData.Bounds.Y = Round(baseXY.YCoordinate - markXY.YCoordinate);

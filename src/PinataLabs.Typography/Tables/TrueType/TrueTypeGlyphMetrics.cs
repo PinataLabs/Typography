@@ -23,8 +23,14 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
     // A glyph of the default instance has none, and its ControlPoints are null.
     private readonly GlyphVector varied;
 
-    // The hinted points of the glyph for each size. An unhinted glyph is drawn from the font data and keeps nothing.
-    private readonly ConcurrentDictionary<float, GlyphVector> hintedVectorCache = new();
+    // A glyph drawn at many sizes or offsets drops the hinted points it keeps once it has this many, so that the cache, which lives as
+    // long as the font, stays small.
+    private const int MaxHintedVectors = 32;
+
+    // The hinted points of the glyph for each input that they depend on, which the glyph shares with every clone of it. A clone has the
+    // offset of its place in a layout, which moves the points before hinting rounds them. An unhinted glyph is drawn from the font data
+    // and keeps nothing.
+    private readonly ConcurrentDictionary<HintedVectorKey, GlyphVector> hintedVectorCache;
 
     internal TrueTypeGlyphMetrics(
         StreamFontMetrics font,
@@ -63,6 +69,7 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
     {
         this.glyphs = glyphs;
         this.varied = varied;
+        this.hintedVectorCache = new();
     }
 
     private TrueTypeGlyphMetrics(TrueTypeGlyphMetrics source, TextRun textRun, CodePoint codePoint)
@@ -70,6 +77,7 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
     {
         this.glyphs = source.glyphs;
         this.varied = source.varied;
+        this.hintedVectorCache = source.hintedVectorCache;
     }
 
     /// <inheritdoc/>
@@ -183,38 +191,50 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
             return false;
         }
 
-        hinted = this.hintedVectorCache.GetOrAdd(scaledPPEM, _ =>
+        HintedVectorKey key = new(scaledPPEM, this.Offset, rotation, hintingMode);
+        if (!this.hintedVectorCache.TryGetValue(key, out hinted))
         {
-            if (!this.TryGetPoints(out GlyphVector vector))
+            hinted = this.Hint(scaledPPEM, scale, rotation, hintingMode);
+            if (this.hintedVectorCache.Count >= MaxHintedVectors)
             {
-                return default;
+                this.hintedVectorCache.Clear();
             }
 
-            // The varied points of a glyph have moved left by the first phantom point. The hinting programs work on the points
-            // before that move, and the hinted points move after it by the phantom point as hinting rounds it. The phantom points that
-            // the programs see are those of FreeType, which are not always those that moved the points: a font with 'HVAR' or 'VVAR'
-            // has its advances from the tables, and the deltas of 'gvar' do not move the phantom points of that direction.
-            bool isVaried = this.varied.ControlPoints is not null;
-            float originX = isVaried ? this.varied.HintedOriginX : this.Bounds.Min.X - this.LeftSideBearing;
-            float top = isVaried ? this.varied.HintedTop : this.Bounds.Max.Y + this.TopSideBearing;
-            vector.Bounds = this.Bounds;
-            var matrix = Matrix3x2.CreateScale(scale);
-            matrix.Translation = (this.Offset + new Vector2(isVaried ? this.varied.OriginX : 0, 0)) * scale;
-            GlyphVector.TransformInPlace(ref vector, matrix);
-
-            float pixelSize = scaledPPEM / 72F;
-            float hintedOriginX = this.FontMetrics.ApplyTrueTypeHinting(hintingMode, this, ref vector, scale, pixelSize, originX, top);
-            if (isVaried)
-            {
-                GlyphVector.TransformInPlace(ref vector, Matrix3x2.CreateTranslation((this.Offset.X * scale.X) - hintedOriginX, 0));
-            }
-
-            // Rotation must happen after hinting.
-            GlyphVector.TransformInPlace(ref vector, rotation);
-            return vector;
-        });
+            hinted = this.hintedVectorCache.GetOrAdd(key, hinted);
+        }
 
         return hinted.ControlPoints is not null;
+    }
+
+    private GlyphVector Hint(float scaledPPEM, Vector2 scale, Matrix3x2 rotation, HintingMode hintingMode)
+    {
+        if (!this.TryGetPoints(out GlyphVector vector))
+        {
+            return default;
+        }
+
+        // The varied points of a glyph have moved left by the first phantom point. The hinting programs work on the points
+        // before that move, and the hinted points move after it by the phantom point as hinting rounds it. The phantom points that
+        // the programs see are those of FreeType, which are not always those that moved the points: a font with 'HVAR' or 'VVAR'
+        // has its advances from the tables, and the deltas of 'gvar' do not move the phantom points of that direction.
+        bool isVaried = this.varied.ControlPoints is not null;
+        float originX = isVaried ? this.varied.HintedOriginX : this.Bounds.Min.X - this.LeftSideBearing;
+        float top = isVaried ? this.varied.HintedTop : this.Bounds.Max.Y + this.TopSideBearing;
+        vector.Bounds = this.Bounds;
+        var matrix = Matrix3x2.CreateScale(scale);
+        matrix.Translation = (this.Offset + new Vector2(isVaried ? this.varied.OriginX : 0, 0)) * scale;
+        GlyphVector.TransformInPlace(ref vector, matrix);
+
+        float pixelSize = scaledPPEM / 72F;
+        float hintedOriginX = this.FontMetrics.ApplyTrueTypeHinting(hintingMode, this, ref vector, scale, pixelSize, originX, top);
+        if (isVaried)
+        {
+            GlyphVector.TransformInPlace(ref vector, Matrix3x2.CreateTranslation((this.Offset.X * scale.X) - hintedOriginX, 0));
+        }
+
+        // Rotation must happen after hinting.
+        GlyphVector.TransformInPlace(ref vector, rotation);
+        return vector;
     }
 
     // The interpreter changes the points in place, so a glyph of an instance hints a copy of its varied points.
@@ -228,4 +248,6 @@ public class TrueTypeGlyphMetrics : GlyphMetrics
         vector = new GlyphVector((ControlPoint[])this.varied.ControlPoints.Clone(), this.varied.EndPoints, default, this.varied.Instructions, this.varied.IsComposite);
         return true;
     }
+
+    private readonly record struct HintedVectorKey(float ScaledPPEM, Vector2 Offset, Matrix3x2 Rotation, HintingMode HintingMode);
 }
