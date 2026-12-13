@@ -143,35 +143,31 @@ internal sealed class Format14SubTable : CMapSubTable
     public override IEnumerable<int> GetAvailableCodePoints()
         => [];
 
+    /// <summary>
+    /// Gives the glyph of a character and the variation selector after it, as HarfBuzz does: the default glyph when a
+    /// default range of the selector holds the character, the glyph of its non-default mapping, or 0 when the selector
+    /// has no record or its record lists neither, so the selector stays a glyph of its own.
+    /// </summary>
+    /// <param name="codePoint">The character.</param>
+    /// <param name="defaultGlyphIndex">The glyph that the other subtable maps the character to.</param>
+    /// <param name="nextCodePoint">The code point after the character.</param>
+    /// <returns>The glyph of the sequence, or 0.</returns>
     public ushort CharacterPairToGlyphId(CodePoint codePoint, ushort defaultGlyphIndex, CodePoint nextCodePoint)
     {
-        // Only check codepoint if nextCodepoint is a variation selector
-        if (this.variationSelectors.TryGetValue(nextCodePoint.Value, out VariationSelector? sel))
+        if (!this.variationSelectors.TryGetValue(nextCodePoint.Value, out VariationSelector? sel))
         {
-            // If the sequence is a non-default UVS, return the mapped glyph
-            if (sel.UVSMappings.TryGetValue(codePoint.Value, out ushort ret))
-            {
-                return ret;
-            }
-
-            // If the sequence is a default UVS, return the default glyph
-            for (int i = 0; i < sel.DefaultStartCodes.Count; ++i)
-            {
-                if (codePoint.Value >= sel.DefaultStartCodes[i] && codePoint.Value < sel.DefaultEndCodes[i])
-                {
-                    return defaultGlyphIndex;
-                }
-            }
-
-            // At this point we are neither a non-default UVS nor a default UVS,
-            // but we know the nextCodepoint is a variation selector. Unicode says
-            // this glyph should be invisible: “no visible rendering for the VS”
-            // (http://unicode.org/faq/unsup_char.html#4)
-            return defaultGlyphIndex;
+            return 0;
         }
 
-        // In all other cases, return 0
-        return 0;
+        for (int i = 0; i < sel.DefaultStartCodes.Count; ++i)
+        {
+            if (codePoint.Value >= sel.DefaultStartCodes[i] && codePoint.Value <= sel.DefaultEndCodes[i])
+            {
+                return defaultGlyphIndex;
+            }
+        }
+
+        return sel.UVSMappings.TryGetValue(codePoint.Value, out ushort glyphId) ? glyphId : (ushort)0;
     }
 
     private class VariationSelector
