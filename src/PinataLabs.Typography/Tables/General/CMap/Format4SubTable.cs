@@ -139,16 +139,13 @@ internal sealed class Format4SubTable : CMapSubTable
 
     internal readonly struct Segment
     {
-        public Segment(ushort index, ushort end, ushort start, short delta, ushort offset)
+        public Segment(ushort end, ushort start, short delta, ushort offset)
         {
-            this.Index = index;
             this.End = end;
             this.Start = start;
             this.Delta = delta;
             this.Offset = offset;
         }
-
-        public ushort Index { get; }
 
         public short Delta { get; }
 
@@ -162,13 +159,13 @@ internal sealed class Format4SubTable : CMapSubTable
         {
             int count = endCounts.Length;
             var segments = new Segment[count];
-            for (ushort i = 0; i < count; i++)
+            for (int i = 0; i < count; i++)
             {
                 ushort start = startCode[i];
                 ushort end = endCounts[i];
                 short delta = idDelta[i];
                 ushort offset = idRangeOffset[i];
-                segments[i] = new Segment(i, end, start, delta, offset);
+                segments[i] = new Segment(end, start, delta, offset);
             }
 
             return segments;

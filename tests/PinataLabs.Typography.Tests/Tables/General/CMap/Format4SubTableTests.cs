@@ -24,7 +24,7 @@ public class Format4SubTableTests
                 0,
                 PlatformIDs.Windows,
                 2,
-                new[] { new Format4SubTable.Segment(0, 1, 2, 3, 4) },
+                new[] { new Format4SubTable.Segment(1, 2, 3, 4) },
                 new ushort[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
 
         BigEndianBinaryReader reader = writer.GetReader();
@@ -43,7 +43,6 @@ public class Format4SubTableTests
 
         await Assert.That(table.Segments).HasSingleItem();
         Format4SubTable.Segment seg = table.Segments[0];
-        await Assert.That(seg.Index).IsEqualTo(0);
         await Assert.That(seg.End).IsEqualTo(1);
         await Assert.That(seg.Start).IsEqualTo(2);
         await Assert.That(seg.Delta).IsEqualTo(3);
@@ -71,9 +70,9 @@ public class Format4SubTableTests
 
         Format4SubTable.Segment[] segments = new[]
         {
-            new Format4SubTable.Segment(0, 20, 10, -9, 0),
-            new Format4SubTable.Segment(1, 90, 30, -18, 0),
-            new Format4SubTable.Segment(2, 480, 153, -27, 0),
+            new Format4SubTable.Segment(20, 10, -9, 0),
+            new Format4SubTable.Segment(90, 30, -18, 0),
+            new Format4SubTable.Segment(480, 153, -27, 0),
         };
 
         var table = new Format4SubTable(
@@ -100,8 +99,8 @@ public class Format4SubTableTests
         // so a corrupt value can address memory outside of the array.
         Format4SubTable.Segment[] segments = new[]
         {
-            new Format4SubTable.Segment(1, 20, 10, 0, rangeOffset == 0 ? (ushort)1 : rangeOffset),
-            new Format4SubTable.Segment(2, 0xFFFF, 0xFFFF, 1, 0),
+            new Format4SubTable.Segment(20, 10, 0, rangeOffset == 0 ? (ushort)1 : rangeOffset),
+            new Format4SubTable.Segment(0xFFFF, 0xFFFF, 1, 0),
         };
 
         var table = new Format4SubTable(0, PlatformIDs.Windows, 0, segments, new ushort[] { 1, 2, 3 });
