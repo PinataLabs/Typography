@@ -31,6 +31,19 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+### Changed
+
+- Hinted TrueType text renders faster when the same glyphs are drawn again. Each laid-out glyph hinted its outline again,
+  so every layout ran the hinting interpreter for every glyph. The hinted outline is now kept on the font's glyph and
+  shared by its layouts, keyed by size, offset, rotation and hinting mode, so the output does not change. Drawing the same
+  hinted text a second time runs no hinting (#352).
+
+### Fixed
+
+- With hinting on, a GPOS anchor of format 2 placed marks and cursive glyphs at a contour point of the glyph that the
+  code point maps to in `cmap`, which after a substitution is another glyph. HarfBuzz 15.0.0 uses the design x and y of
+  a format 2 anchor at every size, and so does the library now. Turning hinting on no longer moves marks (#353).
+
 ## [1.1.0] - 2026-12-13
 
 ### Added
