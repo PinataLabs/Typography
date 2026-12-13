@@ -31,6 +31,6 @@ internal class FakeCmapSubtable : CMapSubTable
         return false;
     }
 
-    public override IEnumerable<int> GetAvailableCodePoints()
-        => this.glyphs.Select(x => x.CodePoint.Value);
+    public override IEnumerable<int> GetAvailableCodePoints(int glyphCount)
+        => this.glyphs.Select(x => x.CodePoint.Value).Distinct().OrderBy(x => x);
 }

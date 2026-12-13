@@ -2,6 +2,7 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using PinataLabs.Typography.Unicode;
@@ -17,6 +18,7 @@ internal sealed class Format12SubTable : CMapSubTable
 {
     private const int HeaderSize = 16;
     private const int GroupSize = 12;
+    private const uint LastCodePoint = 0x10FFFF;
 
     private readonly bool manyToOne;
 
@@ -51,16 +53,59 @@ internal sealed class Format12SubTable : CMapSubTable
         return false;
     }
 
-    // A format 13 group that maps to glyph 0 maps its characters to .notdef, which CMapTable reads as no glyph, so it
-    // lists none. The other groups list the characters that TryGetGlyphId finds a glyph for: a last resort font lists
-    // all the characters that it draws a glyph for.
-    public override IEnumerable<int> GetAvailableCodePoints()
-        => this.SequentialMapGroups.Where(segment => !this.manyToOne || segment.StartGlyphId != 0).SelectMany(segment =>
+    // As HarfBuzz's collect_unicodes, which looks no code point up and works in unsigned 32-bit arithmetic. Its cut by the
+    // glyph count keeps one code point whose glyph is the glyph count, and a group whose start is after its end wraps in
+    // the cut and lists from its start.
+    public override IEnumerable<int> GetAvailableCodePoints(int glyphCount)
+    {
+        uint count = (uint)glyphCount;
+        List<(uint Start, uint End)> ranges = new(this.SequentialMapGroups.Length);
+        foreach (SequentialMapGroup group in this.SequentialMapGroups)
         {
-            int start = (int)segment.StartCodePoint;
-            int end = (int)segment.EndCodePoint;
-            return Enumerable.Range(start, end - start + 1);
-        }).Where(c => this.TryGetGlyphId(new CodePoint(c), out ushort glyphId) && glyphId != 0);
+            uint start = group.StartCodePoint;
+            uint end = Math.Min(group.EndCodePoint, LastCodePoint);
+            uint glyph = group.StartGlyphId;
+            if (glyph == 0)
+            {
+                uint glyphOfEnd = this.manyToOne || group.StartCodePoint > group.EndCodePoint ? 0 : unchecked(end - start);
+                if (glyphOfEnd == 0)
+                {
+                    continue;
+                }
+
+                start++;
+                glyph++;
+            }
+
+            if (glyph >= count)
+            {
+                continue;
+            }
+
+            if (unchecked(glyph + end - start) >= count)
+            {
+                end = unchecked(start + count - glyph);
+            }
+
+            end = Math.Min(end, LastCodePoint);
+            if (start <= end)
+            {
+                ranges.Add((start, end));
+            }
+        }
+
+        ranges.Sort((a, b) => a.Start.CompareTo(b.Start));
+        long next = 0;
+        foreach ((uint start, uint end) in ranges)
+        {
+            for (long code = Math.Max(start, next); code <= end; code++)
+            {
+                yield return (int)code;
+            }
+
+            next = Math.Max(next, end + 1L);
+        }
+    }
 
     /// <summary>
     /// Reads the subtable for each of its encodings.

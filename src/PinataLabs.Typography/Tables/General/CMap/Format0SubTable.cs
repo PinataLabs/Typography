@@ -38,7 +38,7 @@ internal sealed class Format0SubTable : CMapSubTable
         return true;
     }
 
-    public override IEnumerable<int> GetAvailableCodePoints()
+    public override IEnumerable<int> GetAvailableCodePoints(int glyphCount)
         => Enumerable.Range(0, this.GlyphIds.Length).Where(c => this.GlyphIds[c] != 0);
 
     /// <summary>
