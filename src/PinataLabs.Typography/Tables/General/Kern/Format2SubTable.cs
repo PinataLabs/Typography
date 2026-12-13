@@ -1,7 +1,8 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
-using System.IO;
+using System;
+using System.Buffers.Binary;
 
 namespace PinataLabs.Typography.Tables.General.Kern;
 
@@ -10,7 +11,7 @@ namespace PinataLabs.Typography.Tables.General.Kern;
 /// offset of its row from the start of the subtable, and the class of a right glyph is the byte offset of its value
 /// within the row.
 /// </summary>
-internal sealed class Format2SubTable : KerningSubTable
+internal sealed class Format2SubTable : PairKerningSubTable
 {
     private readonly ClassTable left;
     private readonly ClassTable right;
@@ -27,14 +28,15 @@ internal sealed class Format2SubTable : KerningSubTable
     }
 
     /// <summary>
-    /// Loads the subtable from the reader, which is at the end of the subtable header.
+    /// Reads the subtable.
     /// </summary>
-    /// <param name="reader">The reader of the kern table.</param>
-    /// <param name="start">The offset of the subtable from the start of the table.</param>
-    /// <param name="end">The offset from the start of the table where the data of the subtable ends.</param>
+    /// <param name="table">The kern table.</param>
+    /// <param name="start">The offset of the subtable in the table.</param>
+    /// <param name="offset">The offset of the data of the subtable, after its header.</param>
+    /// <param name="end">The offset in the table where the data of the subtable ends.</param>
     /// <param name="coverage">The coverage of the subtable.</param>
     /// <returns>The subtable, or <see langword="null"/> when its class tables or its array are not within its data.</returns>
-    public static Format2SubTable? Load(BigEndianBinaryReader reader, long start, long end, KerningCoverage coverage)
+    public static Format2SubTable? Load(ReadOnlySpan<byte> table, int start, int offset, int end, KerningCoverage coverage)
     {
         // Type   | Name            | Description
         // -------|-----------------|---------------------------------------------------------------------
@@ -42,24 +44,31 @@ internal sealed class Format2SubTable : KerningSubTable
         // uint16 | leftClassTable  | Offset from the start of this subtable to the left-hand class table.
         // uint16 | rightClassTable | Offset from the start of this subtable to the right-hand class table.
         // uint16 | array           | Offset from the start of this subtable to the start of the kerning array.
-        reader.ReadUInt16();
-        ushort leftOffset = reader.ReadUInt16();
-        ushort rightOffset = reader.ReadUInt16();
-        ushort arrayOffset = reader.ReadUInt16();
+        if (offset + 8 > end)
+        {
+            return null;
+        }
 
-        if (!ClassTable.TryRead(reader, start + leftOffset, end, out ClassTable left)
-            || !ClassTable.TryRead(reader, start + rightOffset, end, out ClassTable right)
+        int leftOffset = BinaryPrimitives.ReadUInt16BigEndian(table[(offset + 2)..]);
+        int rightOffset = BinaryPrimitives.ReadUInt16BigEndian(table[(offset + 4)..]);
+        int arrayOffset = BinaryPrimitives.ReadUInt16BigEndian(table[(offset + 6)..]);
+        if (!ClassTable.TryRead(table, start + leftOffset, end, out ClassTable left)
+            || !ClassTable.TryRead(table, start + rightOffset, end, out ClassTable right)
             || start + arrayOffset > end)
         {
             return null;
         }
 
-        reader.Seek(start + arrayOffset, SeekOrigin.Begin);
-        short[] values = reader.ReadInt16Array((int)((end - start - arrayOffset) / 2));
+        short[] values = new short[(end - start - arrayOffset) / 2];
+        for (int i = 0; i < values.Length; i++)
+        {
+            values[i] = BinaryPrimitives.ReadInt16BigEndian(table[(start + arrayOffset + (i * 2))..]);
+        }
+
         return new Format2SubTable(left, right, arrayOffset, values, coverage);
     }
 
-    protected override bool TryGetOffset(ushort index1, ushort index2, out short offset)
+    public override bool TryGetOffset(ushort index1, ushort index2, out short offset)
     {
         offset = 0;
         if (!this.left.TryGetClass(index1, out int leftClass) || !this.right.TryGetClass(index2, out int rightClass))
@@ -89,23 +98,28 @@ internal sealed class Format2SubTable : KerningSubTable
         }
 
         // uint16 firstGlyph, uint16 nGlyphs, uint16 classes[nGlyphs].
-        public static bool TryRead(BigEndianBinaryReader reader, long offset, long end, out ClassTable table)
+        public static bool TryRead(ReadOnlySpan<byte> table, int offset, int end, out ClassTable classTable)
         {
-            table = default;
+            classTable = default;
             if (offset + 4 > end)
             {
                 return false;
             }
 
-            reader.Seek(offset, SeekOrigin.Begin);
-            ushort firstGlyph = reader.ReadUInt16();
-            ushort count = reader.ReadUInt16();
+            ushort firstGlyph = BinaryPrimitives.ReadUInt16BigEndian(table[offset..]);
+            int count = BinaryPrimitives.ReadUInt16BigEndian(table[(offset + 2)..]);
             if (offset + 4 + (count * 2) > end)
             {
                 return false;
             }
 
-            table = new ClassTable(firstGlyph, reader.ReadUInt16Array(count));
+            ushort[] classes = new ushort[count];
+            for (int i = 0; i < count; i++)
+            {
+                classes[i] = BinaryPrimitives.ReadUInt16BigEndian(table[(offset + 4 + (i * 2))..]);
+            }
+
+            classTable = new ClassTable(firstGlyph, classes);
             return true;
         }
 

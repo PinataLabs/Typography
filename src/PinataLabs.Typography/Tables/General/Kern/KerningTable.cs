@@ -3,8 +3,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.IO;
 using System.Numerics;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
@@ -17,10 +17,19 @@ internal sealed class KerningTable : Table
     internal const string TableName = "kern";
     private readonly KerningSubTable[] kerningSubTable;
 
-    public KerningTable(KerningSubTable[] kerningSubTable)
-        => this.kerningSubTable = kerningSubTable;
+    public KerningTable(KerningSubTable[] kerningSubTable, bool hasCrossStream = false)
+    {
+        this.kerningSubTable = kerningSubTable;
+        this.HasCrossStream = hasCrossStream;
+    }
 
     public int Count => this.kerningSubTable.Length;
+
+    /// <summary>
+    /// Gets a value indicating whether a subtable kerns across the line. HarfBuzz then does not place marks on their
+    /// base when GPOS does not position them.
+    /// </summary>
+    public bool HasCrossStream { get; }
 
     public static KerningTable Load(FontReader fontReader)
     {
@@ -38,77 +47,92 @@ internal sealed class KerningTable : Table
     }
 
     public static KerningTable Load(BigEndianBinaryReader reader)
+        => Load(reader.ReadBytes((int)(reader.EndOfTable - reader.BaseStream.Position)));
+
+    /// <summary>
+    /// Reads the table as HarfBuzz sanitizes it: when the header, the length or the data of any subtable does not fit,
+    /// the whole table is dropped. A subtable of a format that HarfBuzz does not know passes.
+    /// </summary>
+    /// <param name="table">The bytes of the table.</param>
+    /// <returns>The table, with no subtables when it is dropped.</returns>
+    public static KerningTable Load(byte[] table)
     {
         // An OpenType table has a uint16 version of 0 and a uint16 count of subtables. An Apple table, which HarfBuzz
         // also reads, has a 16.16 version of 1.0 and a uint32 count.
-        long tableLength = reader.EndOfTable - reader.BaseStream.Position;
-        ushort majorVersion = reader.ReadUInt16();
-        bool apple = majorVersion == 1;
-        if (majorVersion > 1)
+        if (table.Length < 4)
         {
             return new KerningTable([]);
         }
 
-        if (apple)
+        ushort majorVersion = BinaryPrimitives.ReadUInt16BigEndian(table);
+        bool apple = majorVersion == 1;
+        if (majorVersion > 1 || (apple && table.Length < 8))
         {
-            reader.ReadUInt16();
+            return new KerningTable([]);
         }
 
-        uint subTableCount = apple ? reader.ReadUInt32() : reader.ReadUInt16();
-
+        uint subTableCount = apple ? BinaryPrimitives.ReadUInt32BigEndian(table.AsSpan(4)) : BinaryPrimitives.ReadUInt16BigEndian(table.AsSpan(2));
         long start = apple ? 8 : 4;
         int headerSize = apple ? 8 : 6;
+        bool hasCrossStream = false;
         List<KerningSubTable> tables = [];
-        for (uint i = 0; i < subTableCount && start + headerSize <= tableLength; i++)
+        for (uint i = 0; i < subTableCount; i++)
         {
             // OpenType subtable header: uint16 version, uint16 length, uint8 format, uint8 coverage.
             // Apple subtable header: uint32 length, uint8 coverage, uint8 format, uint16 tupleIndex.
-            reader.Seek(start, SeekOrigin.Begin);
-            uint length;
-            byte format;
-            byte coverageBits;
-            if (apple)
+            if (start + headerSize > table.Length)
             {
-                length = reader.ReadUInt32();
-                coverageBits = reader.ReadUInt8();
-                format = reader.ReadUInt8();
-                reader.ReadUInt16();
-            }
-            else
-            {
-                reader.ReadUInt16();
-                length = reader.ReadUInt16();
-                format = reader.ReadUInt8();
-                coverageBits = reader.ReadUInt8();
+                return new KerningTable([]);
             }
 
-            if (length < headerSize)
+            int offset = (int)start;
+            ReadOnlySpan<byte> header = table.AsSpan(offset, headerSize);
+            long length = apple ? BinaryPrimitives.ReadUInt32BigEndian(header) : BinaryPrimitives.ReadUInt16BigEndian(header[2..]);
+            byte format = apple ? header[5] : header[4];
+            byte coverageBits = apple ? header[4] : header[5];
+            if (length < headerSize || start + length > table.Length)
             {
-                break;
+                return new KerningTable([]);
             }
 
-            // As HarfBuzz does, the last subtable runs to the end of the table whatever its length says, since the
+            // As HarfBuzz does, the last subtable may read to the end of the table whatever its length says, since the
             // 16-bit length of a large OpenType format 0 subtable overflows.
-            long end = i == subTableCount - 1 ? tableLength : Math.Min(start + length, tableLength);
+            bool last = i == subTableCount - 1;
+            int rangeStart = last ? 0 : offset;
+            int end = last ? table.Length : (int)(start + length);
             KerningCoverage coverage = apple ? KerningCoverage.FromApple(coverageBits) : KerningCoverage.FromOpenType(coverageBits);
-
-            // HarfBuzz skips an Apple variation subtable. The library also skips formats 1 and 3, which HarfBuzz reads.
-            KerningSubTable? table = (apple && (coverageBits & 0x20) != 0) ? null : format switch
+            hasCrossStream |= coverage.CrossStream;
+            int data = offset + headerSize;
+            KerningSubTable? subTable;
+            switch (format)
             {
-                0 => Format0SubTable.Load(reader, coverage),
-                2 => Format2SubTable.Load(reader, start, end, coverage),
-                _ => null,
-            };
-
-            if (table is not null)
-            {
-                tables.Add(table);
+                case 0:
+                    subTable = Format0SubTable.Load(table, data, end, coverage);
+                    break;
+                case 1:
+                    subTable = Format1SubTable.Load(table, data, rangeStart, end, coverage);
+                    break;
+                case 2:
+                    subTable = Format2SubTable.Load(table, offset, data, end, coverage);
+                    break;
+                case 3:
+                    subTable = Format3SubTable.Load(table, data, end, coverage);
+                    break;
+                default:
+                    start += length;
+                    continue;
             }
 
+            if (subTable is null)
+            {
+                return new KerningTable([]);
+            }
+
+            tables.Add(subTable);
             start += length;
         }
 
-        return new KerningTable([.. tables]);
+        return new KerningTable([.. tables], hasCrossStream);
     }
 
     /// <summary>
@@ -147,30 +171,7 @@ internal sealed class KerningTable : Table
                     collection.ReverseGlyphs(start, end - start);
                 }
 
-                // The change that the kerning makes to the advance and to the offset of each glyph of the run.
-                using Buffer<int> buffer = new((end - start) * 2);
-                Span<int> advances = buffer.GetSpan()[..(end - start)];
-                Span<int> offsets = buffer.GetSpan()[(end - start)..];
-                advances.Clear();
-                offsets.Clear();
-
-                bool kerned = false;
-                int left = start;
-                for (int right = start + 1; right < end; right++)
-                {
-                    if (collection.ShouldProcess(fontMetrics, right) && AdvancedTypographicUtils.IsMarkGlyph(fontMetrics, collection[right]))
-                    {
-                        continue;
-                    }
-
-                    kerned |= this.KernPair(fontMetrics, collection, left, right, advances[(left - start)..], offsets[(left - start)..]);
-                    left = right;
-                }
-
-                if (kerned)
-                {
-                    MoveAttachedMarks(fontMetrics, collection, start, advances, offsets);
-                }
+                this.KernRun(fontMetrics, collection, start, end);
 
                 if (reversed)
                 {
@@ -180,43 +181,43 @@ internal sealed class KerningTable : Table
         }
     }
 
-    // Adds the change to each advance and offset to the spans, which start at the left glyph. Returns whether the pair
-    // was kerned along the line.
-    private bool KernPair(FontMetrics fontMetrics, GlyphPositioningCollection collection, int left, int right, Span<int> advances, Span<int> offsets)
+    // Kerns with each subtable in turn, as HarfBuzz's KerxTable::apply does. Each subtable sees the glyphs in the order
+    // of the line, so a run that is shaped from right to left is reversed for it.
+    private void KernRun(FontMetrics fontMetrics, GlyphPositioningCollection collection, int start, int end)
     {
-        GlyphShapingData leftData = collection[left];
-        GlyphShapingData rightData = collection[right];
-        if (!collection.ShouldProcess(fontMetrics, left) || !collection.ShouldProcess(fontMetrics, right))
+        int count = end - start;
+        using Buffer<int> buffer = new(count * 3);
+        using Buffer<bool> chained = new(count);
+        Span<int> order = buffer.GetSpan()[..count];
+        Span<int> advances = buffer.GetSpan()[count..(count * 2)];
+        Span<int> offsets = buffer.GetSpan()[(count * 2)..];
+        bool backward = collection[start].ShapingDirection == TextDirection.RightToLeft;
+        for (int i = 0; i < count; i++)
         {
-            return false;
+            order[i] = backward ? end - 1 - i : start + i;
         }
 
-        // HarfBuzz does not kern vertical text with this table. In vertical mixed text a run of rotated glyphs is
-        // horizontal text, which HarfBuzz shapes apart from the upright glyphs around it, so a pair kerns only when
-        // both of its glyphs are rotated.
-        if (leftData.IsInUprightRun || rightData.IsInUprightRun)
+        KerningRun run = new(fontMetrics, collection, start, order, advances, offsets, chained.GetSpan());
+        foreach (KerningSubTable subTable in this.kerningSubTable)
         {
-            return false;
+            if (!subTable.Coverage.Horizontal || subTable.Coverage.Variation)
+            {
+                continue;
+            }
+
+            if (subTable.Coverage.CrossStream && !run.IsChained)
+            {
+                run.Chain();
+            }
+
+            subTable.Apply(ref run);
         }
 
-        // The table has the pairs in the order of the line, so the glyph that comes later in backward text is first.
-        (int first, int second) = leftData.ShapingDirection == TextDirection.RightToLeft ? (right, left) : (left, right);
-        if (!this.TryGetKerningOffset(collection[first].GlyphId, collection[second].GlyphId, out Vector2 kerning))
+        run.PropagateCrossStream();
+        if (run.Kerned)
         {
-            return false;
+            MoveAttachedMarks(fontMetrics, collection, start, advances, offsets);
         }
-
-        // Each glyph takes half of the kerning. The second glyph also moves by its half, so that it stays in
-        // place within its advance.
-        int firstHalf = (int)kerning.X >> 1;
-        short secondHalf = (short)((int)kerning.X - firstHalf);
-        collection.Advance(fontMetrics, first, (short)firstHalf);
-        collection.Advance(fontMetrics, second, secondHalf);
-        collection.Offset(fontMetrics, second, secondHalf, 0);
-        advances[first - left] += firstHalf;
-        advances[second - left] += secondHalf;
-        offsets[second - left] += secondHalf;
-        return true;
     }
 
     /// <summary>
@@ -272,6 +273,14 @@ internal sealed class KerningTable : Table
         return advancesBefore[index] + offsets[index];
     }
 
+    /// <summary>
+    /// Gives the sum of the values that the subtables of pairs give the pair, as HarfBuzz's <c>get_h_kerning</c> reads
+    /// the table: cross-stream subtables and variation subtables do not count.
+    /// </summary>
+    /// <param name="previous">The glyph on the left.</param>
+    /// <param name="current">The glyph on the right.</param>
+    /// <param name="result">The value along the line of horizontal and of vertical subtables.</param>
+    /// <returns>Whether a subtable has the pair.</returns>
     public bool TryGetKerningOffset(ushort previous, ushort current, out Vector2 result)
     {
         result = Vector2.Zero;
@@ -283,7 +292,22 @@ internal sealed class KerningTable : Table
         bool kerned = false;
         foreach (KerningSubTable sub in this.kerningSubTable)
         {
-            kerned |= sub.TryApplyOffset(previous, current, ref result);
+            if (sub is PairKerningSubTable pairs
+                && !sub.Coverage.CrossStream
+                && !sub.Coverage.Variation
+                && pairs.TryGetOffset(previous, current, out short offset))
+            {
+                if (sub.Coverage.Horizontal)
+                {
+                    result.X += offset;
+                }
+                else
+                {
+                    result.Y += offset;
+                }
+
+                kerned = true;
+            }
         }
 
         return kerned;
