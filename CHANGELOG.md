@@ -31,6 +31,8 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
 ### Added
 
 - **`IPaintGlyphRenderer`, `PaintColor`, `ColorStop`, `GradientExtend`, `ColorCompositeMode`, `GlyphType.ColrPaint`,

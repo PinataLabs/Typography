@@ -525,6 +525,16 @@ PinataLabs.Typography.Unicode.ScriptClass.Yezidi = 160 -> PinataLabs.Typography.
 PinataLabs.Typography.Unicode.ScriptClass.Yi = 161 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClass.ZanabazarSquare = 162 -> PinataLabs.Typography.Unicode.ScriptClass
 PinataLabs.Typography.Unicode.ScriptClassExtensions
+PinataLabs.Typography.Unicode.SentenceBreakEnumerator
+PinataLabs.Typography.Unicode.SentenceBreakEnumerator.Current.get -> PinataLabs.Typography.Unicode.SentenceSegment
+PinataLabs.Typography.Unicode.SentenceBreakEnumerator.GetEnumerator() -> PinataLabs.Typography.Unicode.SentenceBreakEnumerator
+PinataLabs.Typography.Unicode.SentenceBreakEnumerator.MoveNext() -> bool
+PinataLabs.Typography.Unicode.SentenceBreakEnumerator.SentenceBreakEnumerator() -> void
+PinataLabs.Typography.Unicode.SentenceBreakEnumerator.SentenceBreakEnumerator(System.ReadOnlySpan<char> source) -> void
+PinataLabs.Typography.Unicode.SentenceSegment
+PinataLabs.Typography.Unicode.SentenceSegment.Length.get -> int
+PinataLabs.Typography.Unicode.SentenceSegment.SentenceSegment() -> void
+PinataLabs.Typography.Unicode.SentenceSegment.Start.get -> int
 PinataLabs.Typography.Unicode.SimpleFontEncoding
 PinataLabs.Typography.Unicode.SimpleFontEncoding.MacExpert = 3 -> PinataLabs.Typography.Unicode.SimpleFontEncoding
 PinataLabs.Typography.Unicode.SimpleFontEncoding.MacRoman = 2 -> PinataLabs.Typography.Unicode.SimpleFontEncoding
@@ -551,6 +561,23 @@ PinataLabs.Typography.Unicode.VerticalOrientationType.Rotate = 1 -> PinataLabs.T
 PinataLabs.Typography.Unicode.VerticalOrientationType.TransformRotate = 3 -> PinataLabs.Typography.Unicode.VerticalOrientationType
 PinataLabs.Typography.Unicode.VerticalOrientationType.TransformUpright = 2 -> PinataLabs.Typography.Unicode.VerticalOrientationType
 PinataLabs.Typography.Unicode.VerticalOrientationType.Upright = 0 -> PinataLabs.Typography.Unicode.VerticalOrientationType
+PinataLabs.Typography.Unicode.WordBreakEnumerator
+PinataLabs.Typography.Unicode.WordBreakEnumerator.Current.get -> PinataLabs.Typography.Unicode.WordSegment
+PinataLabs.Typography.Unicode.WordBreakEnumerator.GetEnumerator() -> PinataLabs.Typography.Unicode.WordBreakEnumerator
+PinataLabs.Typography.Unicode.WordBreakEnumerator.MoveNext() -> bool
+PinataLabs.Typography.Unicode.WordBreakEnumerator.WordBreakEnumerator() -> void
+PinataLabs.Typography.Unicode.WordBreakEnumerator.WordBreakEnumerator(System.ReadOnlySpan<char> source) -> void
+PinataLabs.Typography.Unicode.WordBreakKind
+PinataLabs.Typography.Unicode.WordBreakKind.Ideographic = 4 -> PinataLabs.Typography.Unicode.WordBreakKind
+PinataLabs.Typography.Unicode.WordBreakKind.Kana = 3 -> PinataLabs.Typography.Unicode.WordBreakKind
+PinataLabs.Typography.Unicode.WordBreakKind.Letter = 2 -> PinataLabs.Typography.Unicode.WordBreakKind
+PinataLabs.Typography.Unicode.WordBreakKind.None = 0 -> PinataLabs.Typography.Unicode.WordBreakKind
+PinataLabs.Typography.Unicode.WordBreakKind.Number = 1 -> PinataLabs.Typography.Unicode.WordBreakKind
+PinataLabs.Typography.Unicode.WordSegment
+PinataLabs.Typography.Unicode.WordSegment.Kind.get -> PinataLabs.Typography.Unicode.WordBreakKind
+PinataLabs.Typography.Unicode.WordSegment.Length.get -> int
+PinataLabs.Typography.Unicode.WordSegment.Start.get -> int
+PinataLabs.Typography.Unicode.WordSegment.WordSegment() -> void
 override PinataLabs.Typography.Unicode.BidiLevelRun.Equals(object? obj) -> bool
 override PinataLabs.Typography.Unicode.BidiLevelRun.GetHashCode() -> int
 override PinataLabs.Typography.Unicode.BidiLevelRun.ToString() -> string!
