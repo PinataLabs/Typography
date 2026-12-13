@@ -112,30 +112,23 @@ internal sealed class CMapTable : Table
             _ => NotRead
         };
 
-    public bool TryGetGlyphId(CodePoint codePoint, CodePoint? nextCodePoint, out ushort glyphId, out bool skipNextCodePoint)
+    /// <summary>
+    /// Gets the glyph of a character and the variation selector after it, as HarfBuzz's <c>get_variation_glyph</c>
+    /// does. A non-default mapping needs no glyph of the character, and a default one gives the glyph of the character.
+    /// </summary>
+    /// <param name="codePoint">The character.</param>
+    /// <param name="selector">The variation selector.</param>
+    /// <param name="glyphId">The glyph of the sequence, or 0.</param>
+    /// <returns><see langword="true"/> if the sequence has a glyph.</returns>
+    public bool TryGetVariationGlyph(CodePoint codePoint, CodePoint selector, out ushort glyphId)
     {
-        skipNextCodePoint = false;
-        if (!this.TryGetGlyphId(codePoint, out glyphId))
+        glyphId = 0;
+        return this.variationSequences?.GetGlyphVariant(codePoint, selector, out glyphId) switch
         {
-            return false;
-        }
-
-        // With a next code point, the pair may be a variation sequence that maps to a glyph of its own.
-        if (nextCodePoint is not null && this.variationSequences is not null)
-        {
-            switch (this.variationSequences.GetGlyphVariant(codePoint, nextCodePoint.Value, out ushort variantGlyphId))
-            {
-                case GlyphVariant.Found:
-                    glyphId = variantGlyphId;
-                    skipNextCodePoint = true;
-                    break;
-                case GlyphVariant.UseDefault:
-                    skipNextCodePoint = true;
-                    break;
-            }
-        }
-
-        return true;
+            GlyphVariant.Found => true,
+            GlyphVariant.UseDefault => this.TryGetGlyphId(codePoint, out glyphId),
+            _ => false,
+        };
     }
 
     private static bool TryGetMacRoman(int unicode, out int macRoman)
@@ -152,7 +145,7 @@ internal sealed class CMapTable : Table
     }
 
     // Glyph 0 is .notdef, the glyph of a character that the font does not map.
-    private bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
+    public bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
     {
         glyphId = 0;
         if (this.subtable is null)

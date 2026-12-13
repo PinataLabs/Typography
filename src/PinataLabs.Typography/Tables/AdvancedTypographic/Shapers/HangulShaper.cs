@@ -58,10 +58,14 @@ internal sealed class HangulShaper : DefaultShaper
     protected override void AssignFeatures(IGlyphShapingCollection collection, int index, int count)
     {
         // The GSUB pass shapes the syllables and gives each jamo of a syllable left in jamo its jamo feature. Each glyph
-        // keeps that feature for GPOS, as the mask of a glyph in HarfBuzz serves both.
-        int end = collection is GlyphSubstitutionCollection substitutionCollection
-            ? ShapeSyllables(substitutionCollection, index, index + count)
-            : index + count;
+        // keeps that feature for GPOS, as the mask of a glyph in HarfBuzz serves both. As in HarfBuzz, the variation
+        // sequences are looked up after the syllables are shaped, so a syllable is taken apart by its nominal glyph.
+        int end = index + count;
+        if (collection is GlyphSubstitutionCollection substitutionCollection)
+        {
+            end = ShapeSyllables(substitutionCollection, index, end);
+            end -= GlyphNormalizer.ReplaceVariationSequences(substitutionCollection.FontMetrics!, substitutionCollection, index, end);
+        }
 
         for (int i = index; i < end; i++)
         {

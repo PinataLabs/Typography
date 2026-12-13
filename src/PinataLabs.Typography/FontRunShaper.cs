@@ -106,7 +106,6 @@ internal static class FontRunShaper
         var graphemeEnumerator = new SpanGraphemeEnumerator(text);
         while (graphemeEnumerator.MoveNext())
         {
-            int charIndex = 0;
             substitutions.GraphemeOffsets?.Add(codePointIndex);
 
             if (graphemeIndex == textRuns[textRunIndex].End)
@@ -115,7 +114,6 @@ internal static class FontRunShaper
             }
 
             // Now enumerate through each codepoint in the grapheme.
-            bool skipNextCodePoint = false;
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
@@ -127,25 +125,14 @@ internal static class FontRunShaper
                 CodePoint current = codePointEnumerator.Current;
                 int codePointTextIndex = textIndex;
                 textIndex += current.Utf16SequenceLength;
-                charIndex += current.Utf16SequenceLength;
                 if (codePointIndex == bidiRuns[bidiRunIndex].End)
                 {
                     bidiRunIndex++;
                 }
 
-                if (skipNextCodePoint)
-                {
-                    skipNextCodePoint = false;
-                    codePointIndex++;
-                    continue;
-                }
-
-                CodePoint? next = charIndex < graphemeEnumerator.Current.Length
-                    ? CodePoint.DecodeFromUtf16At(graphemeEnumerator.Current, charIndex)
-                    : null;
-
-                // Get the glyph id for the codepoint and add to the collection.
-                font.FontMetrics.TryGetGlyphId(current, next, out ushort glyphId, out skipNextCodePoint);
+                // A variation selector gets a glyph of its own too. Its sequence is looked up after the shaper has
+                // preprocessed the text, as HarfBuzz does.
+                font.FontMetrics.TryGetGlyphId(current, out ushort glyphId);
                 substitutions.AddGlyph(glyphId, current, (TextDirection)bidiRuns[bidiRunIndex].Direction, textRuns[textRunIndex], codePointIndex, codePointTextIndex, graphemeIndex);
 
                 codePointIndex++;

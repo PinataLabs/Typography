@@ -23,20 +23,20 @@ public class Format13SubTableTests
     {
         CMapTable table = CMapTable.Load(WriteCMap(format: 13));
 
-        await Assert.That(table.TryGetGlyphId(new CodePoint(codePoint), null, out ushort glyphId, out _)).IsTrue();
+        await Assert.That(table.TryGetGlyphId(new CodePoint(codePoint), out ushort glyphId)).IsTrue();
         await Assert.That(glyphId).IsEqualTo(expected);
     }
 
     [Test]
     public async Task ACodePointOutsideTheRangesHasNoGlyph()
-        => await Assert.That(CMapTable.Load(WriteCMap(format: 13)).TryGetGlyphId(new CodePoint(0x0030), null, out _, out _)).IsFalse();
+        => await Assert.That(CMapTable.Load(WriteCMap(format: 13)).TryGetGlyphId(new CodePoint(0x0030), out _)).IsFalse();
 
     [Test]
     public async Task Format12MapsTheSameRangesToRangesOfGlyphs()
     {
         CMapTable table = CMapTable.Load(WriteCMap(format: 12));
 
-        await Assert.That(table.TryGetGlyphId(new CodePoint(0x005A), null, out ushort glyphId, out _)).IsTrue();
+        await Assert.That(table.TryGetGlyphId(new CodePoint(0x005A), out ushort glyphId)).IsTrue();
         await Assert.That(glyphId).IsEqualTo((ushort)(5 + 0x5A - 0x41));
     }
 
