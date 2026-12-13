@@ -41,15 +41,7 @@ internal abstract class ClassDefinitionTable
         }
 
         reader.Seek(parentOffset + offset, SeekOrigin.Begin);
-        ushort classFormat = reader.ReadUInt16();
-        return classFormat switch
-        {
-            1 => ClassDefinitionFormat1Table.Load(reader),
-            2 => ClassDefinitionFormat2Table.Load(reader),
-            3 => ClassDefinitionFormat1Table.Load24(reader),
-            4 => ClassDefinitionFormat2Table.Load24(reader),
-            _ => ClassDefinitionFormat1Table.Empty
-        };
+        return Read(reader);
     }
 
     /// <summary>
@@ -67,35 +59,45 @@ internal abstract class ClassDefinitionTable
         }
 
         reader.Seek(offset, SeekOrigin.Begin);
-        ushort classFormat = reader.ReadUInt16();
 
-        // Format 1 has startGlyphID and glyphCount before 2-byte class values, format 2 has classRangeCount before 6-byte records.
-        (int headerSize, int recordSize) = classFormat switch
+        // Formats 1 and 3 have startGlyphID before the count of class values, formats 2 and 4 have the count of range records first.
+        (int countPosition, int countSize, int recordSize) = reader.ReadUInt16() switch
         {
-            1 => (6, 2),
-            2 => (4, 6),
-            _ => (2, 0)
+            1 => (4, 2, 2),
+            2 => (2, 2, 6),
+            3 => (5, 3, 3),
+            4 => (2, 3, 8),
+            _ => (0, 0, 0)
         };
 
-        if (!reader.IsWithinTable(offset, headerSize))
+        if (countSize > 0)
         {
-            return null;
+            if (!reader.IsWithinTable(offset, countPosition + countSize))
+            {
+                return null;
+            }
+
+            reader.Seek(offset + countPosition, SeekOrigin.Begin);
+            int count = countSize == 2 ? reader.ReadUInt16() : reader.ReadUInt24();
+            if (!reader.IsWithinTable(offset + countPosition + countSize, (long)recordSize * count))
+            {
+                return null;
+            }
         }
 
-        reader.Seek(offset + headerSize - 2, SeekOrigin.Begin);
-        if (recordSize > 0 && !reader.IsWithinTable(offset + headerSize, (long)recordSize * reader.ReadUInt16()))
-        {
-            return null;
-        }
+        reader.Seek(offset, SeekOrigin.Begin);
+        return Read(reader);
+    }
 
-        reader.Seek(offset + 2, SeekOrigin.Begin);
-        return classFormat switch
+    private static ClassDefinitionTable Read(BigEndianBinaryReader reader)
+        => reader.ReadUInt16() switch
         {
             1 => ClassDefinitionFormat1Table.Load(reader),
             2 => ClassDefinitionFormat2Table.Load(reader),
+            3 => ClassDefinitionFormat1Table.Load24(reader),
+            4 => ClassDefinitionFormat2Table.Load24(reader),
             _ => ClassDefinitionFormat1Table.Empty
         };
-    }
 }
 
 internal sealed class ClassDefinitionFormat1Table : ClassDefinitionTable

@@ -36,15 +36,7 @@ internal abstract class CoverageTable
         }
 
         reader.Seek(parentOffset + offset, SeekOrigin.Begin);
-        ushort coverageFormat = reader.ReadUInt16();
-        return coverageFormat switch
-        {
-            1 => CoverageFormat1Table.Load(reader),
-            2 => CoverageFormat2Table.Load(reader),
-            3 => CoverageFormat1Table.Load24(reader),
-            4 => CoverageFormat2Table.Load24(reader),
-            _ => CoverageFormat1Table.Empty
-        };
+        return Read(reader);
     }
 
     /// <summary>
@@ -61,22 +53,44 @@ internal abstract class CoverageTable
         }
 
         reader.Seek(offset, SeekOrigin.Begin);
-        ushort coverageFormat = reader.ReadUInt16();
-        if (coverageFormat is not (1 or 2))
+
+        // Each format has a count after the format, of glyph IDs in formats 1 and 3 and of range records in formats 2 and 4.
+        (int countSize, int recordSize) = reader.ReadUInt16() switch
         {
-            return CoverageFormat1Table.Empty;
+            1 => (2, 2),
+            2 => (2, 6),
+            3 => (3, 3),
+            4 => (3, 9),
+            _ => (0, 0)
+        };
+
+        if (countSize > 0)
+        {
+            if (!reader.IsWithinTable(offset + 2, countSize))
+            {
+                return null;
+            }
+
+            int count = countSize == 2 ? reader.ReadUInt16() : reader.ReadUInt24();
+            if (!reader.IsWithinTable(offset + 2 + countSize, (long)recordSize * count))
+            {
+                return null;
+            }
         }
 
-        // Both formats have a count after the format, of 2-byte glyph IDs in format 1 and of 6-byte range records in format 2.
-        int recordSize = coverageFormat == 1 ? 2 : 6;
-        if (!reader.IsWithinTable(offset, 4) || !reader.IsWithinTable(offset + 4, (long)recordSize * reader.ReadUInt16()))
-        {
-            return null;
-        }
-
-        reader.Seek(offset + 2, SeekOrigin.Begin);
-        return coverageFormat == 1 ? CoverageFormat1Table.Load(reader) : CoverageFormat2Table.Load(reader);
+        reader.Seek(offset, SeekOrigin.Begin);
+        return Read(reader);
     }
+
+    private static CoverageTable Read(BigEndianBinaryReader reader)
+        => reader.ReadUInt16() switch
+        {
+            1 => CoverageFormat1Table.Load(reader),
+            2 => CoverageFormat2Table.Load(reader),
+            3 => CoverageFormat1Table.Load24(reader),
+            4 => CoverageFormat2Table.Load24(reader),
+            _ => CoverageFormat1Table.Empty
+        };
 
     public static CoverageTable[] LoadArray(BigEndianBinaryReader reader, long offset, ReadOnlySpan<ushort> coverageOffsets)
     {
