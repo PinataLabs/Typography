@@ -309,7 +309,9 @@ Unicode conformance suites to that version.
 - **Variation sequences are looked up after the shaper preprocesses the text, as in HarfBuzz.** Each character first
   gets its own glyph, and a base and its variation selector are then resolved through cmap format 14. A non-default
   mapping now applies when the base has no glyph of its own. The Hangul shaper takes a syllable apart by its own glyph
-  before the lookup. U+E0100 to U+E01EF are treated as variation selectors in normalization, as in HarfBuzz (#340).
+  before the lookup. U+E0100 to U+E01EF are treated as variation selectors in normalization, as in HarfBuzz. In a
+  cluster with a variation selector, no character is decomposed and no two-part vowel sign is split, but marks are
+  still sorted and composed up to the selector, as in HarfBuzz (#340).
 
 ### Fixed
 
