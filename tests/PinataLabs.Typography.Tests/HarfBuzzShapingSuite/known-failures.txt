@@ -44,18 +44,11 @@ in-house/sara-am.tests:38	Thai sara am (U+0E33): the decomposed nikhahit moves b
 in-house/sara-am.tests:39	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/cluster.tests:10	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
 in-house/cluster.tests:14	Thai sara am (U+0E33): the decomposed nikhahit moves before the marks, but its cluster is not merged with them, so clusters decrease.
-in-house/arabic-fallback-shaping.tests:3	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:4	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:5	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:6	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:7	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:8	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:9	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:10	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:11	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:12	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:13	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
-in-house/arabic-fallback-shaping.tests:14	A font with only a symbol (3,0) cmap: HarfBuzz maps Arabic through the PUA of legacy Simplified Arabic fonts; the library gives .notdef.
+in-house/arabic-fallback-shaping.tests:5	Text of only Common characters with an Arabic letter bidi class (U+061B, U+061F): TextShaper.Shape picks right to left from the first strong character, HarfBuzz left to right from the script.
+in-house/arabic-fallback-shaping.tests:6	Text of only Common characters with an Arabic letter bidi class (U+061B, U+061F): TextShaper.Shape picks right to left from the first strong character, HarfBuzz left to right from the script.
+in-house/arabic-fallback-shaping.tests:8	The Arabic fallback has no PUA ligatures of legacy Traditional Arabic fonts, such as U+F201 for lam lam heh; HarfBuzz gives the Allah glyph.
+in-house/arabic-fallback-shaping.tests:10	Text of only Common characters with an Arabic letter bidi class (U+061B, U+061F): TextShaper.Shape picks right to left from the first strong character, HarfBuzz left to right from the script.
+in-house/arabic-fallback-shaping.tests:11	Text of only Common characters with an Arabic letter bidi class (U+061B, U+061F): TextShaper.Shape picks right to left from the first strong character, HarfBuzz left to right from the script.
 aots/cmap6.tests:2	cmap formats 6 and 10 are not read.
 aots/cmap10.tests:2	cmap formats 6 and 10 are not read.
 in-house/kern-format2.tests:1	kern table format 2 (class kerning) is not read.
