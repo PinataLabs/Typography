@@ -525,8 +525,42 @@ internal static class AdvancedTypographicUtils
 
         markData.Bounds.X = Round(baseXY.XCoordinate - markXY.XCoordinate);
         markData.Bounds.Y = Round(baseXY.YCoordinate - markXY.YCoordinate);
+        if (markData.IsInUprightRun)
+        {
+            // The offset of an upright glyph is from its vertical origin, and HarfBuzz attaches from horizontal origins.
+            markData.Bounds.X += GetCrossOffset(collection, baseGlyphIndex, upright: true) + Round(collection.GetMetrics(index).VerticalOrigin.X);
+        }
+        else
+        {
+            markData.Bounds.Y += GetCrossOffset(collection, baseGlyphIndex, upright: false);
+        }
+
         markData.MarkAttachment = baseGlyphIndex;
         return true;
+    }
+
+    /// <summary>
+    /// Gets the offset across the line that a glyph has now, with the offsets of the glyphs it is cursively attached to,
+    /// as <c>resolve_cross_offset</c> of HarfBuzz 15.0.0 does. A mark takes it when it attaches, so a base that moves
+    /// across the line later leaves the mark where it is. Only the offset along the line follows the base afterwards.
+    /// </summary>
+    private static int GetCrossOffset(GlyphPositioningCollection collection, int index, bool upright)
+    {
+        GlyphShapingData data = collection[index];
+        int offset = upright ? data.Bounds.X - Round(collection.GetMetrics(index).VerticalOrigin.X) : data.Bounds.Y;
+        while (data.CursiveAttachment != 0)
+        {
+            index += data.CursiveAttachment;
+            if (index < collection.RunStart || index >= collection.RunEnd)
+            {
+                break;
+            }
+
+            data = collection[index];
+            offset += upright ? data.Bounds.X - Round(collection.GetMetrics(index).VerticalOrigin.X) : data.Bounds.Y;
+        }
+
+        return offset;
     }
 
     public static void ApplyPosition(

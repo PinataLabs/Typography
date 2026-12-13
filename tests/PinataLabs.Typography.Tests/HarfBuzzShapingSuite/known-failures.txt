@@ -49,4 +49,3 @@ text-rendering-tests/SHBALI-3.tests:4	Runner: with --font-size, HarfBuzz rounds 
 text-rendering-tests/SHBALI-3.tests:5	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
 in-house/mark-attachment.tests:2	An Arabic mark on a ligature component gets no offset, where HarfBuzz attaches it.
 in-house/mark-attachment.tests:4	An Arabic mark on a ligature component gets no offset, where HarfBuzz attaches it.
-in-house/mark-attachment.tests:8	An Arabic mark on a ligature component gets no offset, where HarfBuzz attaches it.

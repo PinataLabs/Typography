@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using PinataLabs.Typography.Tables.AdvancedTypographic.GPos;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 using PinataLabs.Typography.Tables.Variations;
@@ -351,18 +350,20 @@ internal class GPosTable : Table
             GlyphShapingData data = collection[currentIndex];
             if (data.MarkAttachment != -1)
             {
+                // The mark took the offset of its base across the line when it attached. As in HarfBuzz 15.0.0, it
+                // follows the base along the line only.
                 int j = data.MarkAttachment;
-                GlyphShapingData markData = collection[j];
-                data.Bounds.X += markData.Bounds.X;
-                data.Bounds.Y += markData.Bounds.Y;
-
-                // Anchors are in the coordinates of each glyph, whose origin an upright glyph does not sit on. The
-                // offset of the mark is from its own vertical origin, so it moves by how far that is from the base's.
+                GlyphShapingData baseData = collection[j];
                 if (data.IsInUprightRun)
                 {
-                    Vector2 origin = collection.GetMetrics(currentIndex).VerticalOrigin - collection.GetMetrics(j).VerticalOrigin;
-                    data.Bounds.X += AdvancedTypographicUtils.Round(origin.X);
-                    data.Bounds.Y += AdvancedTypographicUtils.Round(origin.Y);
+                    // Anchors are in the coordinates of each glyph, whose origin an upright glyph does not sit on. The
+                    // offset of the mark is from its own vertical origin, so it moves by how far that is from the base's.
+                    float origin = collection.GetMetrics(currentIndex).VerticalOrigin.Y - collection.GetMetrics(j).VerticalOrigin.Y;
+                    data.Bounds.Y += baseData.Bounds.Y + AdvancedTypographicUtils.Round(origin);
+                }
+                else
+                {
+                    data.Bounds.X += baseData.Bounds.X;
                 }
 
                 // The advance height goes down the line, against y, and an upright glyph runs from left to right. The
