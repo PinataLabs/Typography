@@ -191,7 +191,7 @@ internal sealed class CMapTable : Table
     }
 
     /// <summary>
-    /// Gets the unicode codepoints for which a glyph exists in the font.
+    /// Gets the code points that the cmap table of the font lists.
     /// </summary>
     /// <returns>The <see cref="IReadOnlyList{CodePoint}"/>.</returns>
     public IReadOnlyList<CodePoint> GetAvailableCodePoints()
@@ -207,21 +207,20 @@ internal sealed class CMapTable : Table
             subtableValues = subtableValues.Where(v => v <= 0xFF).Select(v => v < 0x80 ? v : MacRomanUpper[v - 0x80]);
         }
 
+        // Each subtable decides which of its code points it lists: format 4 lists them as HarfBuzz does, also one that has
+        // no glyph. The code points of a symbol remap are listed only when their PUA code point has a glyph.
         HashSet<int> values = [.. subtableValues];
-        values.UnionWith(this.symbolRemap switch
+        values.UnionWith((this.symbolRemap switch
         {
             SymbolRemap.LowByte => Enumerable.Range(0, 0x100),
             SymbolRemap.SimplifiedArabic => ArabicPuaTable.GetSimplifiedCodePoints(),
             SymbolRemap.TraditionalArabic => ArabicPuaTable.GetTraditionalCodePoints(),
             _ => [],
-        });
+        }).Where(v => this.TryGetGlyphId(new CodePoint(v), out _)));
 
-        // The subtable may list code points that give no glyph: all 256 of format 0, the 0xFFFF sentinel of format 4,
-        // and the code points of a symbol remap whose PUA code point the subtable lacks.
         return this.codepoints = values
             .OrderBy(v => v)
             .Select(v => new CodePoint(v))
-            .Where(c => this.TryGetGlyphId(c, out _))
             .ToArray();
     }
 

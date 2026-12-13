@@ -52,15 +52,15 @@ internal sealed class Format12SubTable : CMapSubTable
     }
 
     // A format 13 group that maps to glyph 0 maps its characters to .notdef, which CMapTable reads as no glyph, so it
-    // lists none. The other groups are listed in full, as TryGetGlyphId finds a glyph for each character of them: a last
-    // resort font lists all the characters that it draws a glyph for.
+    // lists none. The other groups list the characters that TryGetGlyphId finds a glyph for: a last resort font lists
+    // all the characters that it draws a glyph for.
     public override IEnumerable<int> GetAvailableCodePoints()
         => this.SequentialMapGroups.Where(segment => !this.manyToOne || segment.StartGlyphId != 0).SelectMany(segment =>
         {
             int start = (int)segment.StartCodePoint;
             int end = (int)segment.EndCodePoint;
             return Enumerable.Range(start, end - start + 1);
-        });
+        }).Where(c => this.TryGetGlyphId(new CodePoint(c), out ushort glyphId) && glyphId != 0);
 
     /// <summary>
     /// Reads the subtable for each of its encodings.

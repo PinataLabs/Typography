@@ -62,8 +62,59 @@ internal sealed class Format4SubTable : CMapSubTable
         return glyphId != 0;
     }
 
+    // As HarfBuzz's collect_unicodes, which looks no code point up: it can list a code point that has no glyph, such as
+    // one that a binary search does not reach, and leave out one that has, which a later segment removed.
     public override IEnumerable<int> GetAvailableCodePoints()
-        => this.Segments.SelectMany(segment => Enumerable.Range(segment.Start, segment.End - segment.Start + 1));
+    {
+        int count = this.Segments.Length;
+        if (count > 0 && this.Segments[count - 1].Start == 0xFFFF)
+        {
+            count--;
+        }
+
+        bool[] listed = new bool[ushort.MaxValue + 1];
+        for (int i = 0; i < count; i++)
+        {
+            Segment seg = this.Segments[i];
+            for (int code = seg.Start; code <= seg.End; code++)
+            {
+                listed[code] = true;
+            }
+
+            for (int code = seg.Start; code <= seg.End; code++)
+            {
+                if (seg.Offset == 0)
+                {
+                    if (((code + seg.Delta) & 0xFFFF) == 0)
+                    {
+                        listed[code] = false;
+                    }
+
+                    continue;
+                }
+
+                uint index = (uint)(seg.Offset / 2) + (uint)(code - seg.Start) + (uint)i - (uint)this.Segments.Length;
+                if (index >= (uint)this.GlyphIds.Length)
+                {
+                    listed.AsSpan(code, seg.End - code + 1).Clear();
+                    break;
+                }
+
+                if (this.GlyphIds[index] == 0)
+                {
+                    listed[code] = false;
+                }
+            }
+        }
+
+        for (int code = 0; code < listed.Length; code++)
+        {
+            if (listed[code])
+            {
+                yield return code;
+            }
+        }
+    }
 
     /// <summary>
     /// Reads the subtable for each of its encodings.
