@@ -47,6 +47,7 @@ internal static class FontRunShaper
         Shape(text, default, default, 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, null, font, bidiRuns, substitutions, positionings);
         font.FontMetrics.UpdatePositions(positionings);
         positionings.HideDefaultIgnorables();
+        ArabicShaper.ApplyStretch(positionings);
         return positionings;
     }
 

@@ -56,6 +56,7 @@ internal class GlyphShapingData
         this.IsDecomposed = data.IsDecomposed;
         this.IsVowelSignPart = data.IsVowelSignPart;
         this.IsMultiplied = data.IsMultiplied;
+        this.StretchTile = data.StretchTile;
         this.IsUnhiddenJoiner = data.IsUnhiddenJoiner;
         this.HasVerticalForm = data.HasVerticalForm;
         this.IsInUprightRun = data.IsInUprightRun;
@@ -280,6 +281,11 @@ internal class GlyphShapingData
     /// As in HarfBuzz, a ligature that the glyph then forms is not.
     /// </summary>
     public bool IsMultiplied { get; set; }
+
+    /// <summary>
+    /// Gets or sets the part that the glyph plays in a glyph that the <c>stch</c> feature stretches.
+    /// </summary>
+    public StretchTile StretchTile { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether this glyph was resolved to a vertical form (the font's
