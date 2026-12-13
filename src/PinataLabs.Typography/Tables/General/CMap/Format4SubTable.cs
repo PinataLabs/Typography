@@ -64,7 +64,7 @@ internal sealed class Format4SubTable : CMapSubTable
 
     // As HarfBuzz's collect_unicodes, which looks no code point up: it can list a code point that has no glyph, such as
     // one that a binary search does not reach, and leave out one that has, which a later segment removed.
-    public override IEnumerable<int> GetAvailableCodePoints()
+    public override IEnumerable<int> GetAvailableCodePoints(int glyphCount)
     {
         int count = this.Segments.Length;
         if (count > 0 && this.Segments[count - 1].Start == 0xFFFF)

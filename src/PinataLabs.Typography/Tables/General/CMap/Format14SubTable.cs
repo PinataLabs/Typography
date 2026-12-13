@@ -120,7 +120,7 @@ internal sealed class Format14SubTable : CMapSubTable
         return false;
     }
 
-    public override IEnumerable<int> GetAvailableCodePoints()
+    public override IEnumerable<int> GetAvailableCodePoints(int glyphCount)
         => [];
 
     /// <summary>

@@ -46,7 +46,7 @@ public class Format13SubTableTests
     {
         CMapTable table = CMapTable.Load(WriteCMap(format: 13, (0x30, 0x32, 0), (0x41, 0x43, 5)));
 
-        await Assert.That(table.GetAvailableCodePoints().Select(c => c.Value).ToArray()).IsEquivalentTo([0x41, 0x42, 0x43]);
+        await Assert.That(table.GetAvailableCodePoints(glyphCount: 8).Select(c => c.Value).ToArray()).IsEquivalentTo([0x41, 0x42, 0x43]);
     }
 
     // A cmap table with one (3,10) subtable of two groups: U+0041..U+005A from glyph 5, U+1F600..U+10FFFF from glyph 7.

@@ -401,13 +401,7 @@ internal partial class StreamFontMetrics : FontMetrics
 
     /// <inheritdoc />
     internal override IReadOnlyList<CodePoint> GetAvailableCodePoints()
-    {
-        CMapTable cmap = this.outlineType == OutlineType.TrueType
-            ? this.trueTypeFontTables!.Cmap
-            : this.compactFontTables!.Cmap;
-
-        return cmap.GetAvailableCodePoints();
-    }
+        => this.FontTables.Cmap.GetAvailableCodePoints(this.GlyphCount);
 
     /// <inheritdoc/>
     internal override GSubTable GetGSubTable() => this.substitution;

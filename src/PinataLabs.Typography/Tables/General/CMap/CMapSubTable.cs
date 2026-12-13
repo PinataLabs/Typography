@@ -30,7 +30,13 @@ internal abstract class CMapSubTable
 
     public abstract bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId);
 
-    public abstract IEnumerable<int> GetAvailableCodePoints();
+    /// <summary>
+    /// Gets the code points that the subtable lists, as HarfBuzz's <c>collect_unicodes</c> does, in ascending order and
+    /// each once.
+    /// </summary>
+    /// <param name="glyphCount">The number of glyphs in the font.</param>
+    /// <returns>The code points.</returns>
+    public abstract IEnumerable<int> GetAvailableCodePoints(int glyphCount);
 
     // HarfBuzz's hb_bsearch_impl, which gives the first entry that it meets that matches, or -1.
     protected static int BinarySearch<T>(T[] items, int key, Func<T, int, int> compare)

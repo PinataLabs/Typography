@@ -193,8 +193,9 @@ internal sealed class CMapTable : Table
     /// <summary>
     /// Gets the code points that the cmap table of the font lists.
     /// </summary>
+    /// <param name="glyphCount">The number of glyphs in the font, from the maxp table.</param>
     /// <returns>The <see cref="IReadOnlyList{CodePoint}"/>.</returns>
-    public IReadOnlyList<CodePoint> GetAvailableCodePoints()
+    public IReadOnlyList<CodePoint> GetAvailableCodePoints(int glyphCount)
     {
         if (this.codepoints is not null)
         {
@@ -203,7 +204,7 @@ internal sealed class CMapTable : Table
 
         // As HarfBuzz, which lists the code points of the subtable as it has them: a Macintosh subtable lists Mac Roman
         // codes, and a symbol subtable none of the code points that a lookup tries again in the private use area.
-        return this.codepoints = [.. (this.subtable?.GetAvailableCodePoints() ?? []).Distinct().OrderBy(v => v).Select(v => new CodePoint(v))];
+        return this.codepoints = [.. (this.subtable?.GetAvailableCodePoints(glyphCount) ?? []).Select(v => new CodePoint(v))];
     }
 
     public static CMapTable Load(FontReader reader)

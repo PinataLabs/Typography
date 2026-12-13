@@ -40,7 +40,7 @@ internal sealed class TrimmedSubTable : CMapSubTable
         return true;
     }
 
-    public override IEnumerable<int> GetAvailableCodePoints()
+    public override IEnumerable<int> GetAvailableCodePoints(int glyphCount)
         => Enumerable.Range(0, this.glyphIds.Length).Where(i => this.glyphIds[i] != 0).Select(i => (int)this.startCodePoint + i);
 
     /// <summary>
