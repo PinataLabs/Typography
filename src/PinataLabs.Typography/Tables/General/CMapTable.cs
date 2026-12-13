@@ -201,27 +201,9 @@ internal sealed class CMapTable : Table
             return this.codepoints;
         }
 
-        IEnumerable<int> subtableValues = this.subtable?.GetAvailableCodePoints() ?? [];
-        if (this.macRoman)
-        {
-            subtableValues = subtableValues.Where(v => v <= 0xFF).Select(v => v < 0x80 ? v : MacRomanUpper[v - 0x80]);
-        }
-
-        // Each subtable decides which of its code points it lists: format 4 lists them as HarfBuzz does, also one that has
-        // no glyph. The code points of a symbol remap are listed only when their PUA code point has a glyph.
-        HashSet<int> values = [.. subtableValues];
-        values.UnionWith((this.symbolRemap switch
-        {
-            SymbolRemap.LowByte => Enumerable.Range(0, 0x100),
-            SymbolRemap.SimplifiedArabic => ArabicPuaTable.GetSimplifiedCodePoints(),
-            SymbolRemap.TraditionalArabic => ArabicPuaTable.GetTraditionalCodePoints(),
-            _ => [],
-        }).Where(v => this.TryGetGlyphId(new CodePoint(v), out _)));
-
-        return this.codepoints = values
-            .OrderBy(v => v)
-            .Select(v => new CodePoint(v))
-            .ToArray();
+        // As HarfBuzz, which lists the code points of the subtable as it has them: a Macintosh subtable lists Mac Roman
+        // codes, and a symbol subtable none of the code points that a lookup tries again in the private use area.
+        return this.codepoints = [.. (this.subtable?.GetAvailableCodePoints() ?? []).Distinct().OrderBy(v => v).Select(v => new CodePoint(v))];
     }
 
     public static CMapTable Load(FontReader reader)

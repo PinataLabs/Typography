@@ -25,18 +25,6 @@ internal static partial class ArabicPuaTable
     /// <returns>The PUA code point, or 0 when the encoding has none.</returns>
     public static int GetTraditional(int codePoint) => Find(TraditionalUnicode, TraditionalPua, codePoint);
 
-    /// <summary>
-    /// Gets the code points that the Simplified Arabic encoding maps.
-    /// </summary>
-    /// <returns>The code points.</returns>
-    public static int[] GetSimplifiedCodePoints() => ToArray(SimplifiedUnicode);
-
-    /// <summary>
-    /// Gets the code points that the Traditional Arabic encoding maps.
-    /// </summary>
-    /// <returns>The code points.</returns>
-    public static int[] GetTraditionalCodePoints() => ToArray(TraditionalUnicode);
-
     private static int Find(ReadOnlySpan<ushort> unicode, ReadOnlySpan<ushort> pua, int codePoint)
     {
         if (codePoint > ushort.MaxValue)
@@ -46,16 +34,5 @@ internal static partial class ArabicPuaTable
 
         int index = unicode.BinarySearch((ushort)codePoint);
         return index >= 0 ? pua[index] : 0;
-    }
-
-    private static int[] ToArray(ReadOnlySpan<ushort> values)
-    {
-        int[] result = new int[values.Length];
-        for (int i = 0; i < values.Length; i++)
-        {
-            result[i] = values[i];
-        }
-
-        return result;
     }
 }

@@ -47,32 +47,33 @@ public class FontCodePointsTests
         await Assert.That(glyphIds.Count).IsEqualTo(7);
     }
 
-    // The format 4 subtable ends with a 0xFFFF segment that maps no glyph, and the symbol remap makes U+0041 and U+0042 map one.
+    // As in HarfBuzz, a symbol subtable lists its own code points and not U+0041 and U+0042, which a lookup finds at U+F041
+    // and U+F042. The format 4 subtable ends with a 0xFFFF segment, which is not listed.
     [Test]
-    public async Task FormatFourSubtableListsOnlyCodePointsWithAGlyph()
+    public async Task SymbolSubtableListsItsOwnCodePoints()
     {
         FontFamily family = new FontCollection().Add(TestFonts.GetPath("CMapSubTableOrderSymbolOnly.ttf"));
         Font font = family.CreateFont(12);
 
         int[] codePoints = [.. font.FontMetrics.GetAvailableCodePoints().Select(x => x.Value)];
 
-        await Assert.That(codePoints).IsEquivalentTo(new[] { 0x41, 0x42, 0xF041, 0xF042, 0xF141 });
+        await Assert.That(codePoints).IsEquivalentTo(new[] { 0xF041, 0xF042, 0xF141 });
         foreach (int codePoint in codePoints)
         {
             await Assert.That(font.TryGetGlyphs(new CodePoint(codePoint), out _)).IsTrue();
         }
     }
 
-    // A format 0 subtable has 256 entries, and a Macintosh subtable is indexed by Mac Roman, not Unicode.
+    // As in HarfBuzz, a Macintosh subtable lists its Mac Roman codes, not the Unicode code points that they stand for.
     [Test]
-    public async Task MacRomanSubtableListsUnicodeCodePointsWithAGlyph()
+    public async Task MacRomanSubtableListsMacRomanCodes()
     {
         FontFamily family = new FontCollection().Add(TestFonts.GetPath("CMapSubTableOrderMacRomanOnly.ttf"));
         Font font = family.CreateFont(12);
 
         int[] codePoints = [.. font.FontMetrics.GetAvailableCodePoints().Select(x => x.Value)];
 
-        await Assert.That(codePoints).IsEquivalentTo(new[] { 0x41, 0xE9, 0x20AC });
+        await Assert.That(codePoints).IsEquivalentTo(new[] { 0x41, 0x8E, 0xDB });
     }
 
     [Test]
