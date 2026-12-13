@@ -12,6 +12,8 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 /// The FeatureVariations table of GSUB or GPOS. Each record has a set of conditions on the normalised coordinates of an
 /// instance, and the feature tables that stand in for those of the FeatureList when the conditions hold. The first record
 /// whose conditions all hold decides. This is how a variable font swaps the lookups of <c>rvrn</c> and of other features.
+/// Version 1.1 adds lookup variations, as HarfBuzz reads them. A feature with a lookup variation gets each lookup list whose
+/// condition holds, and its own lookups only when a flag says so.
 /// <see href="https://learn.microsoft.com/typography/opentype/spec/chapter2#featurevariations-table"/>
 /// </summary>
 /// <remarks>
@@ -29,7 +31,13 @@ internal sealed class FeatureVariationsTable
 
     private readonly Record[] records;
 
-    private FeatureVariationsTable(Record[] records) => this.records = records;
+    private readonly LookupVariation[] lookupVariations;
+
+    private FeatureVariationsTable(Record[] records, LookupVariation[] lookupVariations)
+    {
+        this.records = records;
+        this.lookupVariations = lookupVariations;
+    }
 
     /// <summary>
     /// Reads the FeatureVariations table that a GSUB or GPOS header points to.
@@ -60,27 +68,45 @@ internal sealed class FeatureVariationsTable
     public static FeatureVariationsTable? TryRead(ReadOnlySpan<byte> table, uint offset, int featureCount)
     {
         Reader reader = new(table, featureCount);
-        return reader.TryReadRecords(offset, out Record[] records) ? new FeatureVariationsTable(records) : null;
+        return reader.TryReadRecords(offset, out Record[] records) && reader.TryReadLookupVariations(offset, out LookupVariation[] lookupVariations)
+            ? new FeatureVariationsTable(records, lookupVariations)
+            : null;
     }
 
     /// <summary>
-    /// Finds the first record whose conditions hold for an instance and applies its substitutions.
+    /// Finds the first record whose conditions hold for an instance and applies its substitutions, and then the lookup
+    /// variations.
     /// </summary>
     /// <param name="featureList">The FeatureList of the table.</param>
     /// <param name="coordinates">The normalised coordinates of the instance as F2Dot14 values, in <c>fvar</c> order.</param>
     /// <param name="scalars">The scalars of the GDEF Item Variation Store for the instance.</param>
-    /// <returns>The FeatureList with the feature tables of the record in place of its own, or <see langword="null"/> when no record holds or the one that does has no substitution.</returns>
+    /// <returns>The FeatureList with the lookups that the instance selects, or <see langword="null"/> when it selects none other than those of the list.</returns>
     public FeatureListTable? Select(FeatureListTable featureList, ReadOnlySpan<short> coordinates, in ItemVariationScalars scalars)
     {
+        FeatureListTable? selected = null;
         foreach (Record record in this.records)
         {
             if (record.Matches(coordinates, scalars))
             {
-                return record.Substitutions.Length == 0 ? null : featureList.WithLookups(record.Substitutions);
+                selected = record.Substitutions.Length == 0 ? null : featureList.WithLookups(record.Substitutions);
+                break;
             }
         }
 
-        return null;
+        if (this.lookupVariations.Length == 0)
+        {
+            return selected;
+        }
+
+        FeatureListTable features = selected ?? featureList;
+        var substitutions = new (ushort FeatureIndex, ushort[] LookupListIndices)[this.lookupVariations.Length];
+        for (int i = 0; i < substitutions.Length; i++)
+        {
+            LookupVariation variation = this.lookupVariations[i];
+            substitutions[i] = (variation.FeatureIndex, variation.Select(features.FeatureTables[variation.FeatureIndex].LookupListIndices, coordinates, scalars));
+        }
+
+        return features.WithLookups(substitutions);
     }
 
     private ref struct Reader
@@ -91,6 +117,8 @@ internal sealed class FeatureVariationsTable
         private const int SubstitutionHeaderSize = 6;
         private const int SubstitutionRecordSize = 6;
         private const int FeatureHeaderSize = 4;
+        private const int LookupVariationRecordSize = 6;
+        private const int FeatureLookupsHeaderSize = 10;
         private const int MaxDepth = 16;
 
         private readonly ReadOnlySpan<byte> data;
@@ -139,6 +167,106 @@ internal sealed class FeatureVariationsTable
 
             records = valid.ToArray();
             return true;
+        }
+
+        // Version 1.1 puts the lookup variation records after the records. HarfBuzz uses the first record of a feature.
+        public bool TryReadLookupVariations(uint offset, out LookupVariation[] lookupVariations)
+        {
+            lookupVariations = [];
+            if (this.U16(offset + 2) < 1)
+            {
+                return true;
+            }
+
+            long position = offset + HeaderSize + (this.U32(offset + 4) * (long)RecordSize);
+            if (!this.Has(position, 4))
+            {
+                return false;
+            }
+
+            long count = this.U32(position);
+            if (!this.Has(position + 4, count * LookupVariationRecordSize) || !this.Spend(count))
+            {
+                return false;
+            }
+
+            List<LookupVariation> valid = [];
+            HashSet<ushort> features = [];
+            for (int i = 0; i < count; i++)
+            {
+                long recordPosition = position + 4 + (i * (long)LookupVariationRecordSize);
+                ushort featureIndex = this.U16(recordPosition);
+                LookupVariation? variation = this.ReadFeatureLookups(featureIndex, offset + this.U32(recordPosition + 2));
+                if (this.work > MaxWork)
+                {
+                    return false;
+                }
+
+                // HarfBuzz drops the offset of a lookup table that does not sanitize, which leaves the feature no lookups.
+                if (featureIndex < this.featureCount && features.Add(featureIndex))
+                {
+                    valid.Add(variation ?? new LookupVariation(featureIndex, false, []));
+                }
+            }
+
+            lookupVariations = valid.ToArray();
+            return true;
+        }
+
+        private LookupVariation? ReadFeatureLookups(ushort featureIndex, long position)
+        {
+            if (!this.Has(position, FeatureLookupsHeaderSize) || this.U16(position) != 1)
+            {
+                return null;
+            }
+
+            bool addsFeatureLookups = (this.U16(position + 4) & 1) != 0;
+            long count = this.U32(position + 6);
+            if (!this.Has(position + FeatureLookupsHeaderSize, count * 8) || !this.Spend(count))
+            {
+                return null;
+            }
+
+            var lookups = new (Condition? Condition, ushort[] LookupListIndices)[count];
+            for (int i = 0; i < count; i++)
+            {
+                long recordPosition = position + FeatureLookupsHeaderSize + (8L * i);
+                uint conditionOffset = this.U32(recordPosition);
+
+                // A NULL condition always holds.
+                Condition? condition = conditionOffset == 0 ? null : this.ReadCondition(position + conditionOffset, 0);
+                ushort[]? indices = this.ReadLookupIndices(position + this.U32(recordPosition + 4));
+                if ((conditionOffset != 0 && condition is null) || indices is null)
+                {
+                    return null;
+                }
+
+                lookups[i] = (condition, indices);
+            }
+
+            return new LookupVariation(featureIndex, addsFeatureLookups, lookups);
+        }
+
+        private ushort[]? ReadLookupIndices(long position)
+        {
+            if (!this.Has(position, 2))
+            {
+                return null;
+            }
+
+            int count = this.U16(position);
+            if (!this.Has(position + 2, 2L * count) || !this.Spend(count))
+            {
+                return null;
+            }
+
+            ushort[] indices = new ushort[count];
+            for (int i = 0; i < indices.Length; i++)
+            {
+                indices[i] = this.U16(position + 2 + (2L * i));
+            }
+
+            return indices;
         }
 
         // A NULL offset is a set of no conditions, which every instance meets.
@@ -330,6 +458,37 @@ internal sealed class FeatureVariationsTable
             }
 
             return true;
+        }
+    }
+
+    // The lookups of a feature are the lookups of each record whose condition holds, with those of the feature when the
+    // flags say so. HarfBuzz collects them into a set, so they come in the order of their indices, once each.
+    private sealed class LookupVariation
+    {
+        private readonly bool addsFeatureLookups;
+        private readonly (Condition? Condition, ushort[] LookupListIndices)[] lookups;
+
+        public LookupVariation(ushort featureIndex, bool addsFeatureLookups, (Condition? Condition, ushort[] LookupListIndices)[] lookups)
+        {
+            this.FeatureIndex = featureIndex;
+            this.addsFeatureLookups = addsFeatureLookups;
+            this.lookups = lookups;
+        }
+
+        public ushort FeatureIndex { get; }
+
+        public ushort[] Select(ushort[] featureLookups, ReadOnlySpan<short> coordinates, in ItemVariationScalars scalars)
+        {
+            SortedSet<ushort> selected = this.addsFeatureLookups ? [.. featureLookups] : [];
+            foreach ((Condition? condition, ushort[] indices) in this.lookups)
+            {
+                if (condition is null || condition.Evaluate(coordinates, scalars))
+                {
+                    selected.UnionWith(indices);
+                }
+            }
+
+            return [.. selected];
         }
     }
 

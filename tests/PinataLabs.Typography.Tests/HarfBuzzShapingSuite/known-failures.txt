@@ -11,15 +11,6 @@ text-rendering-tests/GVAR-4.tests	The library rejects a font that has no glyf, C
 text-rendering-tests/GVAR-5.tests	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
 text-rendering-tests/GVAR-6.tests	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
 in-house/spaces.tests	The library rejects a font that has no name table (InvalidFontTableException). HarfBuzz shapes it.
-in-house/automatic-fractions.tests:1	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
-in-house/automatic-fractions.tests:2	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
-in-house/automatic-fractions.tests:3	No automatic fractions: HarfBuzz applies numr, dnom and frac around U+2044 FRACTION SLASH.
-in-house/variations.tests:7	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
-in-house/variations.tests:8	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
-in-house/variations.tests:9	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
-in-house/variations.tests:10	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
-in-house/variations.tests:11	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
-in-house/variations.tests:12	Feature variations on the TEST axis pick other alternates than HarfBuzz, and the advance of E does not vary.
 in-house/anchor-variations.tests:9	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
 in-house/anchor-variations.tests:11	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
 text-rendering-tests/SHBALI-3.tests:3	Runner: with --font-size, HarfBuzz rounds each scaled part of a position (anchor, delta); the runner scales the sum in font units, 1 unit apart.
