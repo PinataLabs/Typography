@@ -271,8 +271,8 @@ internal static class LookupType2SubTable
             }
 
             var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
-            var classDefTable1 = ClassDefinitionTable.Load(reader, offset + classDef1Offset);
-            var classDefTable2 = ClassDefinitionTable.Load(reader, offset + classDef2Offset);
+            var classDefTable1 = ClassDefinitionTable.Load(reader, offset, classDef1Offset);
+            var classDefTable2 = ClassDefinitionTable.Load(reader, offset, classDef2Offset);
 
             return new LookupType2Format2SubTable(coverageTable, class1Records, classDefTable1, classDefTable2, valueFormat2, lookupFlags);
         }

@@ -72,7 +72,7 @@ internal static class TableLoadingUtils
         reader.ReadUInt16Array(classSeqRuleSetOffsets);
 
         var coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
-        classDefTable = ClassDefinitionTable.Load(reader, offset + classDefOffset);
+        classDefTable = ClassDefinitionTable.Load(reader, offset, classDefOffset);
 
         classSeqRuleSets = new ClassSequenceRuleSetTable[classSeqRuleSetCount];
         for (int i = 0; i < classSeqRuleSets.Length; i++)
@@ -215,9 +215,9 @@ internal static class TableLoadingUtils
         }
 
         coverageTable = CoverageTable.Load(reader, offset + coverageOffset);
-        backtrackClassDefTable = ClassDefinitionTable.Load(reader, offset + backtrackClassDefOffset);
-        inputClassDefTable = ClassDefinitionTable.Load(reader, offset + inputClassDefOffset);
-        lookaheadClassDefTable = ClassDefinitionTable.Load(reader, offset + lookaheadClassDefOffset);
+        backtrackClassDefTable = ClassDefinitionTable.Load(reader, offset, backtrackClassDefOffset);
+        inputClassDefTable = ClassDefinitionTable.Load(reader, offset, inputClassDefOffset);
+        lookaheadClassDefTable = ClassDefinitionTable.Load(reader, offset, lookaheadClassDefOffset);
         return seqRuleSets;
     }
 
