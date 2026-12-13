@@ -264,7 +264,7 @@ Unicode conformance suites to that version.
   (#269, #271).
 - **The default shaper applies automatic fractions around U+2044 FRACTION SLASH, and U+002F no longer starts a
   fraction.** As in HarfBuzz, digits before U+2044 take `numr`, digits after it take `dnom`, and the whole run takes
-  `frac`, when the font has `frac` or both `numr` and `dnom` in GSUB. Before, a solidus (U+002F) between digits started a
+  `frac`, when the font has `frac`, or both `numr` and `dnom`, in GSUB or GPOS. Before, a solidus (U+002F) between digits started a
   fraction too. A `frac`, `numr` or `dnom` feature that the caller turns on applies to every glyph, as in HarfBuzz,
   where it applied only around a slash (#275).
 - **A legacy Arabic symbol font maps Arabic text through its private use area.** As in HarfBuzz, the remap of a cmap
