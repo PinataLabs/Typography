@@ -28,7 +28,7 @@ public API addition or breaking change. The build checks the public API against
 
 ## Build and test
 
-You need the .NET 11 SDK, RC2 or later, and the .NET 8 and .NET 10 runtimes for the tests.
+You need the .NET 11 SDK, version `11.0.100` or later, and the .NET 8 and .NET 10 runtimes for the tests.
 
 ```bash
 git clone https://github.com/PinataLabs/Typography

@@ -65,5 +65,5 @@ The library does not draw decorations itself. Your renderer must return the deco
 
 ## The build of the repository fails with an SDK error
 
-`global.json` pins the .NET 11 SDK, RC2 or later. Install it, or build only your own project
+`global.json` pins the .NET 11 SDK, version `11.0.100` or later. Install it, or build only your own project
 against the package. See [Installation](../installation.md).

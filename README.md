@@ -2,6 +2,8 @@
 
 ![A piñata donkey setting metal type on a letterpress, under the word Typography](assets/logo.png)
 
+[![NuGet](https://img.shields.io/nuget/v/PinataLabs.Typography.svg)](https://www.nuget.org/packages/PinataLabs.Typography)
+[![NuGet Unicode](https://img.shields.io/nuget/v/PinataLabs.Typography.Unicode.svg?label=nuget%20unicode)](https://www.nuget.org/packages/PinataLabs.Typography.Unicode)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Documentation](https://img.shields.io/badge/docs-pinatalabs.github.io-blue.svg)](https://pinatalabs.github.io/Typography/)
 
@@ -33,19 +35,25 @@ Read the [documentation](https://pinatalabs.github.io/Typography/) for guides, t
 ## Requirements
 
 - The library targets `netstandard2.1`, `net8.0`, `net10.0` and `net11.0`.
-- To build the repository, you must install the **.NET 11 SDK, RC2 or later** (`11.0.100-rc.2`). `global.json` pins this SDK. If it is not installed, `dotnet build` stops with an SDK-not-found error.
+- To build the repository, you must install the **.NET 11 SDK**, version `11.0.100` or later. `global.json` pins this SDK. If it is not installed, `dotnet build` stops with an SDK-not-found error.
 
 ## Install
 
-The package is not yet published to NuGet. To use the library, build it from source:
+Install the package from [NuGet](https://www.nuget.org/packages/PinataLabs.Typography):
 
 ```bash
-git clone https://github.com/PinataLabs/Typography
-cd Typography
-dotnet build PinataLabs.Typography.slnx -c Release
+dotnet add package PinataLabs.Typography
 ```
 
-Then add a project reference to `src/PinataLabs.Typography/PinataLabs.Typography.csproj`, or create local packages with `dotnet pack src/PinataLabs.Typography.Unicode -c Release` and `dotnet pack src/PinataLabs.Typography -c Release` and install `PinataLabs.Typography` from that folder. `PinataLabs.Typography` depends on `PinataLabs.Typography.Unicode`, so the folder needs both packages.
+`PinataLabs.Typography` depends on `PinataLabs.Typography.Unicode`, so NuGet installs both.
+
+To use only the Unicode algorithms and character properties, without the font code, install [`PinataLabs.Typography.Unicode`](https://www.nuget.org/packages/PinataLabs.Typography.Unicode) on its own:
+
+```bash
+dotnet add package PinataLabs.Typography.Unicode
+```
+
+To build the library from source, see [Build and test](#build-and-test).
 
 ## Quick start
 
@@ -104,6 +112,8 @@ ShapedGlyph[] glyphs = TextShaper.Shape(font, "office");
 ## Build and test
 
 ```bash
+git clone https://github.com/PinataLabs/Typography
+cd Typography
 dotnet build PinataLabs.Typography.slnx -c Release
 dotnet test PinataLabs.Typography.slnx -c Release
 ```
