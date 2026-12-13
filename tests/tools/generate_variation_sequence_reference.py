@@ -18,8 +18,10 @@ The font has a glyph for the space, x, A to E, G, U+FE00, and the glyphs altA, a
 and U+E0100 have no glyph. The format 14 subtable has these records:
 
 * U+FE00: the default ranges A to C and E, and the non-default mapping D to altD.
-* U+FE01: the default range B, and the non-default mappings A to altA and B to altB. B is in both, so it is default.
-* U+E0100: the non-default mapping G to altG.
+* U+FE01: the default ranges B and F, and the non-default mappings A to altA and B to altB. B is in both, so it is
+  default. F is in a default range but has no glyph, so the pair is not found and the selector stays.
+* U+E0100: the non-default mappings F to altD and G to altG. F has no glyph of its own, which a non-default mapping
+  does not need (issue #340).
 
 The reference holds each text and the glyph ID, cluster (an index of UTF-16 code units) and advance of each glyph, as
 HarfBuzz gives them. VariationSequenceTests reads it. The output is deterministic for one HarfBuzz version. The
@@ -60,8 +62,10 @@ TEXTS = [
     "A\uFE01",
     "B\uFE01",
     "C\uFE01",
+    "F\uFE01",
     "A\uFE02",
     "G\U000E0100",
+    "F\U000E0100",
     "xA\uFE00B\uFE00C\uFE00D\uFE00F\uFE00x",
     "xC\uFE01G\U000E0100x",
 ]
@@ -80,8 +84,8 @@ def build():
     uvs.cmap = {}
     uvs.uvsDict = {
         VS1: [(A, None), (B, None), (C, None), (E, None), (D, alt_d)],
-        VS2: [(B, None), (A, alt_a), (B, alt_b)],
-        VS17: [(G, alt_g)],
+        VS2: [(B, None), (F, None), (A, alt_a), (B, alt_b)],
+        VS17: [(F, alt_d), (G, alt_g)],
     }
     font["cmap"].tables.append(uvs)
     font.save(path)
