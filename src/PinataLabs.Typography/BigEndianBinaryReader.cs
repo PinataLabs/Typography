@@ -27,6 +27,9 @@ internal class BigEndianBinaryReader : IDisposable
     // The number of bytes of the table that the reader reads, or -1 when the reader has no table of its own.
     private readonly long length;
 
+    // The position that no read may pass, or -1 when a read may run to the end of the stream.
+    private long readLimit = -1;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="BigEndianBinaryReader" /> class.
     /// Constructs a new binary reader with the given bit converter, reading
@@ -76,6 +79,12 @@ internal class BigEndianBinaryReader : IDisposable
     /// <returns><see langword="true"/> if the whole range is within the table.</returns>
     public bool IsWithinTable(long offset, long size)
         => offset >= 0 && size >= 0 && this.StartOfStream + offset + size <= this.EndOfTable;
+
+    /// <summary>
+    /// Makes each later read that would pass the end of the table throw <see cref="TableOverrunException"/>, in place
+    /// of reading the bytes of the next table or of throwing <see cref="EndOfStreamException"/> at the end of the stream.
+    /// </summary>
+    public void LimitReadsToTable() => this.readLimit = this.EndOfTable;
 
     /// <summary>
     /// Seeks within the stream.
@@ -400,7 +409,14 @@ internal class BigEndianBinaryReader : IDisposable
     /// <param name="data">Buffer to read into.</param>
     /// <param name="size">Number of bytes to read.</param>
     private void ReadInternal(byte[] data, int size)
-        => this.BaseStream.ReadExactly(data, 0, size);
+    {
+        if (this.readLimit >= 0 && this.BaseStream.Position + size > this.readLimit)
+        {
+            throw new TableOverrunException();
+        }
+
+        this.BaseStream.ReadExactly(data, 0, size);
+    }
 
     public void Dispose()
     {

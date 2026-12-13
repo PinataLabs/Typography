@@ -36,6 +36,17 @@ internal abstract class ClassDefinitionTable
     }
 
     /// <summary>
+    /// Reads the class definition table that an offset of a lookup subtable points to. As in HarfBuzz, a null offset is
+    /// a table that puts every glyph in class 0.
+    /// </summary>
+    /// <param name="reader">The big endian binary reader.</param>
+    /// <param name="parentOffset">The position of the subtable that holds the offset.</param>
+    /// <param name="offset">The offset of the class definition table from <paramref name="parentOffset"/>, or 0 for none.</param>
+    /// <returns>The class definition table.</returns>
+    public static ClassDefinitionTable Load(BigEndianBinaryReader reader, long parentOffset, ushort offset)
+        => offset == 0 ? ClassDefinitionFormat1Table.Empty : Load(reader, parentOffset + offset);
+
+    /// <summary>
     /// Reads a class definition table that may be damaged. As in HarfBuzz, a table of a format that is not known puts
     /// every glyph in class 0.
     /// </summary>

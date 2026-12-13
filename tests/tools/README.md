@@ -59,6 +59,25 @@ fail, each with a reason. The tests fail for a case that fails and is not listed
 so the list stays true. Set `HARFBUZZ_SHAPING_RESULTS` to a folder to write the outcome and the reason of every case
 to a TSV file per suite.
 
+## Damaged layout tables
+
+HarfBuzz 15.0.0 sanitizes GDEF, GSUB and GPOS each as a whole. When a subtable does not fit within its table, HarfBuzz
+drops the whole table and neuters no offset. Two scripts patch one field of a test font for each case and record with
+uharfbuzz whether HarfBuzz keeps the table:
+
+- `generate_gdef_damage_reference.py` writes `GdefDamage.harfbuzz.json`, with the glyph classes of a kept GDEF
+  (issue #326). `GlyphDefinitionDamageTests` reads it.
+- `generate_layout_damage_reference.py` writes `LayoutDamage.harfbuzz.json` for GSUB and GPOS (issue #273).
+  `LayoutDamageTests` reads it.
+
+Each test applies the same patches and checks that the library keeps or drops the table as HarfBuzz does. To write the
+files again, install fontTools and uharfbuzz and run this from the repository root:
+
+```
+python tests/tools/generate_gdef_damage_reference.py
+python tests/tools/generate_layout_damage_reference.py
+```
+
 ## Font program fixtures
 
 `generate_font_program_fixtures.py` writes the reference data for the `FontProgram` tests into

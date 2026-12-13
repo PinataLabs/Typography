@@ -15,7 +15,7 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// A GDEF header with a version or length that HarfBuzz 15.0.0 does not expect still loads (issue #324). Each test patches
 /// the GDEF of a real font and shapes it as the font that HarfBuzz shapes the same: a major version other than 1, or a
 /// table shorter than the header of its version, gives no GDEF, minor version 1 reads the fields of version 1.0, and a
-/// minor version above 3 reads the fields of version 1.3.
+/// minor version above 3 reads the five 32-bit offsets of version 1.4 (issue #326).
 /// </summary>
 public class GlyphDefinitionVersionTests
 {
@@ -36,12 +36,14 @@ public class GlyphDefinitionVersionTests
         await Assert.That(patched).IsNotEqualTo(Shape(VariationFontBytes.Read(LookupFlags), MarkToMarkPastFilteredMark));
     }
 
+    // The five 32-bit offsets of version 1.4 take the bytes of the GlyphClassDef, and point outside the table.
     [Test]
-    public async Task MinorVersion4ReadsTheFieldsOfVersion13()
+    public async Task MinorVersion4ReadsTheOffsetsOfVersion14()
     {
-        string patched = Shape(PatchVersion(SourceSans, major: 1, minor: 4), "fi á");
+        string patched = Shape(PatchVersion(LookupFlags, major: 1, minor: 4), MarkToMarkPastFilteredMark);
 
-        await Assert.That(patched).IsEqualTo(Shape(VariationFontBytes.Read(SourceSans), "fi á"));
+        await Assert.That(patched).IsEqualTo(Shape(WithoutGdef(LookupFlags), MarkToMarkPastFilteredMark));
+        await Assert.That(patched).IsNotEqualTo(Shape(VariationFontBytes.Read(LookupFlags), MarkToMarkPastFilteredMark));
     }
 
     [Test]

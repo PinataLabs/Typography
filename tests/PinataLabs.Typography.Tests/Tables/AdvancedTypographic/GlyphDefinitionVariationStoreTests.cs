@@ -16,7 +16,7 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 
 /// <summary>
 /// A GDEF table of version 1.3 holds the Item Variation Store of the GPOS <c>VariationIndex</c> device tables (issue #129).
-/// A store that is missing or malformed counts as absent, so that every delta is 0.
+/// A table with no store has every delta 0, and a store that does not fit within GDEF drops GDEF, as in HarfBuzz (issue #326).
 /// </summary>
 public class GlyphDefinitionVariationStoreTests
 {
@@ -57,15 +57,12 @@ public class GlyphDefinitionVariationStoreTests
     [Arguments(0xFFFFFFF0U)]
     [Arguments(0x7FFFFFFFU)]
     [Arguments(0x80000000U)]
-    public async Task AStoreThatIsNotInTheTableCountsAsAbsent(uint offset)
+    public async Task AStoreThatIsNotInTheTableDropsGdef(uint offset)
     {
         byte[] font = VariationFontBytes.Read("Teko/Teko-Variable.ttf");
         BinaryPrimitives.WriteUInt32BigEndian(VariationFontBytes.Table(font, "GDEF").Slice(StoreOffsetPosition), offset);
 
-        ItemVariationStore store = ReadGdef(font).VariationStore;
-
-        await Assert.That(store.RegionCount).IsEqualTo(0);
-        await Assert.That(store.DataCount).IsEqualTo(0);
+        await Assert.That(new FontReader(new MemoryStream(font)).TryGetTable<GlyphDefinitionTable>()).IsNull();
     }
 
     [Test]
@@ -73,7 +70,7 @@ public class GlyphDefinitionVariationStoreTests
     {
         // At wght 700 the mark anchors of Teko move. Without the store they stay where the default instance puts them.
         byte[] bytes = VariationFontBytes.Read("Teko/Teko-Variable.ttf");
-        BinaryPrimitives.WriteUInt32BigEndian(VariationFontBytes.Table(bytes, "GDEF").Slice(StoreOffsetPosition), 0xFFFFFFF0U);
+        BinaryPrimitives.WriteUInt32BigEndian(VariationFontBytes.Table(bytes, "GDEF").Slice(StoreOffsetPosition), 0);
         FontFamily family = VariationFontBytes.Load(bytes);
         float size = 72 * family.CreateFont(1).FontMetrics.UnitsPerEm;
         (int[] weights, List<GposVariationReference.Row> rows) = GposVariationReference.Get("Teko/Teko-Variable.ttf", "mark");

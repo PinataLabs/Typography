@@ -88,6 +88,41 @@ internal readonly struct ItemVariationStore
     }
 
     /// <summary>
+    /// Gets a value indicating whether the VariationRegionList and every ItemVariationData subtable of the store fit
+    /// within it, as HarfBuzz requires of the store of a GDEF table. A null offset has no subtable, which fits.
+    /// </summary>
+    /// <returns><see langword="true"/> if every subtable fits.</returns>
+    public bool AreSubtablesWithinStore()
+    {
+        ReadOnlySpan<byte> span = this.data.Span;
+        uint regionListOffset = BinaryPrimitives.ReadUInt32BigEndian(span.Slice(2));
+        if (regionListOffset != 0)
+        {
+            if ((long)regionListOffset + RegionListHeaderSize > span.Length)
+            {
+                return false;
+            }
+
+            int axes = BinaryPrimitives.ReadUInt16BigEndian(span.Slice((int)regionListOffset));
+            int regions = BinaryPrimitives.ReadUInt16BigEndian(span.Slice((int)regionListOffset + 2));
+            if (regionListOffset + RegionListHeaderSize + ((long)axes * regions * RegionAxisSize) > span.Length)
+            {
+                return false;
+            }
+        }
+
+        for (int i = 0; i < this.DataCount; i++)
+        {
+            if (!this.TryGetData(i, out _))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Gets the size of an ItemVariationData subtable.
     /// </summary>
     /// <param name="dataIndex">The index of the subtable, which is the outer index of a delta, or the <c>vsindex</c> of CFF2.</param>

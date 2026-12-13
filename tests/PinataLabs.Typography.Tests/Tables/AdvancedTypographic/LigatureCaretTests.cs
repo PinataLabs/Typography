@@ -20,7 +20,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 /// contour points, so the reference holds the point that fontTools finds at each weight for those carets, and the vertical
 /// origin that HarfBuzz subtracts from it in a vertical direction. LigatureCaretsNulls.ttf has a null offset for a LigGlyph
 /// and for a CaretValue, which HarfBuzz reads as an empty table. The tests that patch the GDEF table of the font hold
-/// offsets that point outside the table, which HarfBuzz rejects as a whole table and the library reads as no carets.
+/// offsets that point outside the table, which drop the whole GDEF table, as HarfBuzz drops it (issue #326), so no
+/// ligature has carets.
 /// </summary>
 public class LigatureCaretTests
 {
@@ -130,7 +131,7 @@ public class LigatureCaretTests
         Font font = CreatePatchedFont(data => SetLigGlyphOffset(data, 3, 0xFFF0));
 
         await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG4"), vertical: false)).IsEmpty();
-        await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG1"), vertical: false)).IsEquivalentTo([500F]);
+        await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG1"), vertical: false)).IsEmpty();
     }
 
     [Test]
@@ -140,7 +141,7 @@ public class LigatureCaretTests
         Font font = CreatePatchedFont(data => SetLigGlyphOffset(data, 3, 200));
 
         await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG4"), vertical: false)).IsEmpty();
-        await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG1"), vertical: false)).IsEquivalentTo([500F]);
+        await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG1"), vertical: false)).IsEmpty();
     }
 
     [Test]
@@ -149,17 +150,16 @@ public class LigatureCaretTests
         Font font = CreatePatchedFont(data => WriteUInt16(data, LigGlyphPosition(data, 0), 0xFFFF));
 
         await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG1"), vertical: false)).IsEmpty();
-        await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG3"), vertical: false).Length).IsEqualTo(2);
+        await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG3"), vertical: false)).IsEmpty();
     }
 
     [Test]
-    public async Task ACaretValueOffsetPastTheTableGivesNoCaretsForItsGlyph()
+    public async Task ACaretValueOffsetPastTheTableGivesNoCarets()
     {
-        // The second CaretValue of LIG3 is out of the table, so the ligature has no carets that a caller could trust.
         Font font = CreatePatchedFont(data => WriteUInt16(data, LigGlyphPosition(data, 2) + 4, 0xFFF0));
 
         await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG3"), vertical: false)).IsEmpty();
-        await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG1"), vertical: false)).IsEquivalentTo([500F]);
+        await Assert.That(font.FontMetrics.GetLigatureCarets(GlyphId("LIG1"), vertical: false)).IsEmpty();
     }
 
     [Test]
