@@ -4,6 +4,7 @@
 
 using System;
 using System.Numerics;
+using PinataLabs.Typography.FontPrograms;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.General;
 using PinataLabs.Typography.Tables.General.Colr;
@@ -127,7 +128,7 @@ internal partial class StreamFontMetrics
         FpgmTable? fpgm = reader.TryGetTable<FpgmTable>();
         PrepTable? prep = reader.TryGetTable<PrepTable>();
         CvtTable? cvt = reader.TryGetTable<CvtTable>();
-        GlyphTable glyf = reader.GetTable<GlyphTable>();
+        GlyphTable glyf = reader.TryGetTable<GlyphTable>() ?? new GlyphTable(new TrueTypeGlyphData(default, default, longOffsets: false, glyphCount: 0));
         KerningTable? kern = reader.TryGetTable<KerningTable>();
         NameTable name = reader.GetTable<NameTable>();
         PostTable post = reader.GetTable<PostTable>();

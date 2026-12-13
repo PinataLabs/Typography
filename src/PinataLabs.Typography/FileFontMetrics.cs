@@ -242,7 +242,7 @@ internal sealed class FileFontMetrics : FontMetrics
         for (int i = 0; i < ttcHeader.NumFonts; ++i)
         {
             fs.Position = startPos + ttcHeader.OffsetTable[i];
-            fonts[i] = new FileFontMetrics(LoadDescription(fs), path, ttcHeader.OffsetTable[i]);
+            fonts[i] = new FileFontMetrics(FontDescription.LoadDescription(fs), path, ttcHeader.OffsetTable[i]);
         }
 
         return fonts;
@@ -252,14 +252,6 @@ internal sealed class FileFontMetrics : FontMetrics
     {
         using FileStream fs = File.OpenRead(path);
         fs.Position = offset;
-        return LoadDescription(fs);
-    }
-
-    // The metrics of a face load when the face is first used, so a face that cannot load must fail here, when it is added.
-    private static FontDescription LoadDescription(Stream stream)
-    {
-        var reader = new FontReader(stream);
-        StreamFontMetrics.ThrowIfNoSupportedOutlines(reader);
-        return FontDescription.LoadDescription(reader);
+        return FontDescription.LoadDescription(fs);
     }
 }
