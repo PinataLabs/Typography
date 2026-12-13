@@ -106,8 +106,6 @@ internal static class FontRunShaper
         var graphemeEnumerator = new SpanGraphemeEnumerator(text);
         while (graphemeEnumerator.MoveNext())
         {
-            int graphemeMax = graphemeEnumerator.Current.Length - 1;
-            int graphemeCodePointIndex = 0;
             int charIndex = 0;
             substitutions.GraphemeOffsets?.Add(codePointIndex);
 
@@ -126,8 +124,10 @@ internal static class FontRunShaper
                     substitutions.UnresolvedOffsets!.Add(codePointIndex);
                 }
 
+                CodePoint current = codePointEnumerator.Current;
                 int codePointTextIndex = textIndex;
-                textIndex += codePointEnumerator.Current.Utf16SequenceLength;
+                textIndex += current.Utf16SequenceLength;
+                charIndex += current.Utf16SequenceLength;
                 if (codePointIndex == bidiRuns[bidiRunIndex].End)
                 {
                     bidiRunIndex++;
@@ -135,26 +135,20 @@ internal static class FontRunShaper
 
                 if (skipNextCodePoint)
                 {
+                    skipNextCodePoint = false;
                     codePointIndex++;
-                    graphemeCodePointIndex++;
                     continue;
                 }
 
-                int charsConsumed = 0;
-                CodePoint current = codePointEnumerator.Current;
-                charIndex += current.Utf16SequenceLength;
-                CodePoint? next = graphemeCodePointIndex < graphemeMax
-                    ? CodePoint.DecodeFromUtf16At(graphemeEnumerator.Current, charIndex, out charsConsumed)
+                CodePoint? next = charIndex < graphemeEnumerator.Current.Length
+                    ? CodePoint.DecodeFromUtf16At(graphemeEnumerator.Current, charIndex)
                     : null;
-
-                charIndex += charsConsumed;
 
                 // Get the glyph id for the codepoint and add to the collection.
                 font.FontMetrics.TryGetGlyphId(current, next, out ushort glyphId, out skipNextCodePoint);
                 substitutions.AddGlyph(glyphId, current, (TextDirection)bidiRuns[bidiRunIndex].Direction, textRuns[textRunIndex], codePointIndex, codePointTextIndex, graphemeIndex);
 
                 codePointIndex++;
-                graphemeCodePointIndex++;
             }
 
             graphemeIndex++;
