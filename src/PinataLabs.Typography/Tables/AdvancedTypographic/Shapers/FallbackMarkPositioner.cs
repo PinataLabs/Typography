@@ -3,6 +3,7 @@
 
 using System;
 using System.Numerics;
+using PinataLabs.Typography.Tables.General.Kern;
 using PinataLabs.Typography.Unicode;
 using PinataLabs.Typography.Unicode.Resources;
 
@@ -24,7 +25,8 @@ internal static class FallbackMarkPositioner
     /// <param name="fontMetrics">The font.</param>
     /// <param name="collection">The glyphs of the text.</param>
     /// <param name="gpos">The GPOS table of the font, if it has one.</param>
-    public static void ZeroMarksBeforeKerning(FontMetrics fontMetrics, GlyphPositioningCollection collection, GPosTable? gpos)
+    /// <param name="kern">The kern table of the font, if it has one.</param>
+    public static void ZeroMarksBeforeKerning(FontMetrics fontMetrics, GlyphPositioningCollection collection, GPosTable? gpos, KerningTable? kern)
     {
         ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
         while (runs.MoveNext())
@@ -32,7 +34,7 @@ internal static class FallbackMarkPositioner
             ScriptClass script = runs.Script;
             if (gpos?.PositionsScript(script) != true && GetMarkZeroingMode(fontMetrics, script, collection.TextOptions) == MarkZeroingMode.PreGPos)
             {
-                ZeroMarks(fontMetrics, collection, runs.Start, runs.End);
+                ZeroMarks(fontMetrics, collection, runs.Start, runs.End, !KernsAcrossTheLine(fontMetrics, script, kern));
                 UpdatePositions(fontMetrics, collection, runs.Start, runs.End);
             }
         }
@@ -44,7 +46,8 @@ internal static class FallbackMarkPositioner
     /// <param name="fontMetrics">The font.</param>
     /// <param name="collection">The glyphs of the text.</param>
     /// <param name="gpos">The GPOS table of the font, if it has one.</param>
-    public static void PlaceMarksAfterKerning(FontMetrics fontMetrics, GlyphPositioningCollection collection, GPosTable? gpos)
+    /// <param name="kern">The kern table of the font, if it has one.</param>
+    public static void PlaceMarksAfterKerning(FontMetrics fontMetrics, GlyphPositioningCollection collection, GPosTable? gpos, KerningTable? kern)
     {
         ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
         while (runs.MoveNext())
@@ -58,10 +61,11 @@ internal static class FallbackMarkPositioner
             }
 
             bool zeroes = GetMarkZeroingMode(fontMetrics, script, collection.TextOptions) == MarkZeroingMode.PostGpos;
-            bool places = ShaperFactory.HasFallbackPositioning(script, fontMetrics.GetGSubTable().GetScriptTag(script));
+            bool crossStream = KernsAcrossTheLine(fontMetrics, script, kern);
+            bool places = ShaperFactory.HasFallbackPositioning(script, fontMetrics.GetGSubTable().GetScriptTag(script)) && !crossStream;
             if (zeroes)
             {
-                ZeroMarks(fontMetrics, collection, start, end);
+                ZeroMarks(fontMetrics, collection, start, end, !crossStream);
             }
 
             if (places)
@@ -91,10 +95,15 @@ internal static class FallbackMarkPositioner
         }
     }
 
+    // As in HarfBuzz, a kern table with a cross-stream subtable that kerns the script stops the placement of its marks,
+    // and a mark that loses its advance keeps its offset.
+    private static bool KernsAcrossTheLine(FontMetrics fontMetrics, ScriptClass script, KerningTable? kern)
+        => kern?.HasCrossStream == true && ShaperFactory.HasFallbackPositioning(script, fontMetrics.GetGSubTable().GetScriptTag(script));
+
     private static MarkZeroingMode GetMarkZeroingMode(FontMetrics fontMetrics, ScriptClass script, TextOptions options)
         => ShaperFactory.Create(script, fontMetrics.GetGSubTable().GetScriptTag(script), options).MarkZeroingMode;
 
-    private static void ZeroMarks(FontMetrics fontMetrics, GlyphPositioningCollection collection, int start, int end)
+    private static void ZeroMarks(FontMetrics fontMetrics, GlyphPositioningCollection collection, int start, int end, bool adjustOffsets)
     {
         for (int i = start; i < end; i++)
         {
@@ -106,7 +115,7 @@ internal static class FallbackMarkPositioner
 
             // The mark was drawn after the glyph before it. In text that runs forward it moves back by its advance,
             // so that it hangs over that glyph. In text that runs backward it already hangs over the glyph after it.
-            if (IsPlaceable(data) && data.ShapingDirection == TextDirection.LeftToRight)
+            if (adjustOffsets && IsPlaceable(data) && data.ShapingDirection == TextDirection.LeftToRight)
             {
                 data.Bounds.X -= GetAdvance(collection, i);
             }
