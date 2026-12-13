@@ -15,7 +15,8 @@ namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 
 /// <summary>
 /// A GDEF table with a damaged header or subtable is dropped as a whole, as HarfBuzz 15.0.0 drops a table that fails to
-/// sanitize, and a subtable of a format that HarfBuzz does not know is kept (issue #326).
+/// sanitize, and a subtable of a format that HarfBuzz does not know is kept (issue #326). Class definition and coverage
+/// tables of formats 3 and 4, with 24-bit glyph IDs and counts, are read and checked as formats 1 and 2 are (issue #338).
 /// tests/tools/generate_gdef_damage_reference.py patches one field of the GDEF of a test font for each case and records
 /// whether HarfBuzz keeps the table, and the glyph classes that it gives.
 /// </summary>
@@ -37,13 +38,9 @@ public class GlyphDefinitionDamageTests
         foreach (uint[] patch in row.Patches)
         {
             Span<byte> field = gdef.Slice((int)patch[0], (int)patch[1]);
-            if (field.Length == 2)
+            for (int i = 0; i < field.Length; i++)
             {
-                BinaryPrimitives.WriteUInt16BigEndian(field, (ushort)patch[2]);
-            }
-            else
-            {
-                BinaryPrimitives.WriteUInt32BigEndian(field, patch[2]);
+                field[i] = (byte)(patch[2] >> (8 * (field.Length - 1 - i)));
             }
         }
 
