@@ -10,7 +10,6 @@ in-house/indic-misc.tests:2	The library rejects a font that has no glyf, CFF or 
 text-rendering-tests/GVAR-4.tests	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
 text-rendering-tests/GVAR-5.tests	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
 text-rendering-tests/GVAR-6.tests	The library rejects a font that has no glyf, CFF or CFF2 table (InvalidFontFileException). HarfBuzz shapes it.
-in-house/spaces.tests	The library rejects a font that has no name table (InvalidFontTableException). HarfBuzz shapes it.
 in-house/context-matching.tests:9	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
 in-house/context-matching.tests:10	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.
 in-house/context-matching.tests:11	The library throws EndOfStreamException on a table that reads past its end. HarfBuzz sanitizes the table and shapes.

@@ -74,17 +74,17 @@ public class NameTableTests
     }
 
     [Test]
-    public async Task ShouldThrowExceptionWhenTableCouldNotBeFound()
+    public async Task ShouldHaveEmptyNamesWhenTableCouldNotBeFound()
     {
         var writer = new BigEndianBinaryWriter();
         writer.WriteTrueTypeFileHeader();
 
         using (System.IO.MemoryStream stream = writer.GetStream())
         {
-            InvalidFontTableException? exception = await Assert.That(
-                () => NameTable.Load(new FontReader(stream))).ThrowsExactly<InvalidFontTableException>();
+            NameTable table = NameTable.Load(new FontReader(stream));
 
-            await Assert.That(exception!.Table).IsEqualTo("name");
+            await Assert.That(table.FontName(CultureInfo.InvariantCulture)).IsEqualTo(string.Empty);
+            await Assert.That(table.GetNameIds()).IsEmpty();
         }
     }
 }
