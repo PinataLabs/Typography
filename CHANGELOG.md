@@ -31,6 +31,8 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-14
+
 ### Changed
 
 - Hinted TrueType text renders faster when the same glyphs are drawn again. Each laid-out glyph hinted its outline again,
