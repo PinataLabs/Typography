@@ -43,6 +43,10 @@ Unicode conformance suites to that version.
 - With hinting on, a GPOS anchor of format 2 placed marks and cursive glyphs at a contour point of the glyph that the
   code point maps to in `cmap`, which after a substitution is another glyph. HarfBuzz 15.0.0 uses the design x and y of
   a format 2 anchor at every size, and so does the library now. Turning hinting on no longer moves marks (#353).
+- A hinted TrueType glyph could take another outline depending on the glyphs hinted before it. The interpreter kept the
+  control value and storage writes of one glyph program for the next glyph, so on a font such as Sumana the same text
+  drew differently after other text. As in FreeType 2.13.2, each glyph program now starts from the values that `prep`
+  left, and its writes last only for that glyph (#355).
 
 ## [1.1.0] - 2026-12-13
 
