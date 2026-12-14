@@ -24,7 +24,12 @@ internal class TrueTypeInterpreter
     private readonly InstructionStream[] functions;
     private readonly InstructionStream[] instructionDefs;
     private float[] controlValueTable;
-    private readonly int[] storage;
+    private int[] storage;
+
+    // A glyph program writes copies of the control values and the storage, as FreeType does, so that the next glyph starts from
+    // what 'prep' left. Each is copied on its first write, because most glyph programs write neither.
+    private bool copyControlValueTableOnWrite;
+    private bool copyStorageOnWrite;
 
     // The F2Dot14 coordinates of the instance that the font program sees, one for each axis of the font. A font without axes has none.
     private readonly short[] variationCoordinates;
@@ -159,7 +164,43 @@ internal class TrueTypeInterpreter
                 break;
         }
 
-        this.Execute(new StackInstructionStream(instructions, 0), false, false);
+        float[] preppedControlValueTable = this.controlValueTable;
+        int[] preppedStorage = this.storage;
+        this.copyControlValueTableOnWrite = true;
+        this.copyStorageOnWrite = true;
+        try
+        {
+            this.Execute(new StackInstructionStream(instructions, 0), false, false);
+        }
+        finally
+        {
+            this.controlValueTable = preppedControlValueTable;
+            this.storage = preppedStorage;
+            this.copyControlValueTableOnWrite = false;
+            this.copyStorageOnWrite = false;
+        }
+    }
+
+    private float[] WritableControlValueTable()
+    {
+        if (this.copyControlValueTableOnWrite)
+        {
+            this.controlValueTable = (float[])this.controlValueTable.Clone();
+            this.copyControlValueTableOnWrite = false;
+        }
+
+        return this.controlValueTable;
+    }
+
+    private int[] WritableStorage()
+    {
+        if (this.copyStorageOnWrite)
+        {
+            this.storage = (int[])this.storage.Clone();
+            this.copyStorageOnWrite = false;
+        }
+
+        return this.storage;
     }
 
     private void Execute(StackInstructionStream stream, bool inFunction, bool allowFunctionDefs)
@@ -221,7 +262,7 @@ internal class TrueTypeInterpreter
                 {
                     int value = this.stack.Pop();
                     int loc = this.CheckIndex(this.stack.Pop(), this.storage.Length);
-                    this.storage[loc] = value;
+                    this.WritableStorage()[loc] = value;
                 }
 
                 break;
@@ -231,7 +272,7 @@ internal class TrueTypeInterpreter
                 {
                     float value = this.stack.PopFloat();
                     int loc = this.CheckIndex(this.stack.Pop(), this.controlValueTable.Length);
-                    this.controlValueTable[loc] = value;
+                    this.WritableControlValueTable()[loc] = value;
                 }
 
                 break;
@@ -239,7 +280,7 @@ internal class TrueTypeInterpreter
                 {
                     int value = this.stack.Pop();
                     int loc = this.CheckIndex(this.stack.Pop(), this.controlValueTable.Length);
-                    this.controlValueTable[loc] = value * this.scale;
+                    this.WritableControlValueTable()[loc] = value * this.scale;
                 }
 
                 break;
@@ -1365,7 +1406,7 @@ internal class TrueTypeInterpreter
 
                             // update the CVT
                             this.CheckIndex(cvtIndex, this.controlValueTable.Length);
-                            this.controlValueTable[cvtIndex] += F26Dot6ToFloat(amount);
+                            this.WritableControlValueTable()[cvtIndex] += F26Dot6ToFloat(amount);
                         }
                     }
                 }
