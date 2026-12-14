@@ -64,6 +64,22 @@ _Avoid_: Font fallback (that replaces a missing glyph with the glyph of another 
 Placing a mark on its base from the boxes of the two glyphs, in a font that has no GPOS table to attach it. The mark takes no advance, and its combining class gives the side of the base.
 _Avoid_: Mark attachment (that is the GPOS lookup with anchors)
 
+**Shaping context**:
+The inputs that decide how one text run is shaped: the resolved features, the run's language, the script, the layout mode, whether fallback fonts exist, and the colour font support. It does not hold render settings such as DPI or hinting.
+_Avoid_: Shaping options (that is the public type that `TextShaper` takes), text options (that is the public type that also holds render settings)
+
+**Shape plan**:
+The fixed steps for shaping one run with one font: the shaper kind, the GSUB and GPOS stages with their features, the features the shaper turns off, how marks lose their advance, and whether kern, mark positioning and fallback mark placement apply. It is made once per run from the font, the script, the direction, the upright flag and the shaping context, and it does not change after that.
+_Avoid_: Shaper (that is the script-specific code that makes a plan), feature list
+
+**Text shaper**:
+The internal step that turns text, its runs with their shaping contexts, its bidi runs and a list of fallback fonts into positioned glyphs. Text layout, the public `TextShaper` and soft-hyphen shaping all call it. They differ only in what they pass.
+_Avoid_: `TextShaper` (that is the public entry point, one of the three callers), font run shaper
+
+**Line ordering**:
+Putting the runs of one line in visual order from their bidi levels, with UAX #9 rules L1 and L2, in code-point positions. `BidiParagraph` and text layout each map their own units (UTF-16 code units, glyphs) to code points and back.
+_Avoid_: Reordering, visual runs (that is the output of `BidiParagraph.GetVisualRuns`)
+
 ## Font subsetting
 
 **Font subset**:
