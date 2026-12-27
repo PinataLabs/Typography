@@ -11,13 +11,15 @@ using PinataLabs.Typography.Unicode;
 namespace PinataLabs.Typography;
 
 /// <summary>
-/// Shapes the text of one font run: it maps the characters to glyphs, applies GSUB and fills the positioning collection.
+/// Shapes the text runs of a text: it maps the characters to glyphs, applies GSUB, takes the glyphs that a font lacks from
+/// the fallback fonts, and positions the glyphs. Text layout, <see cref="TextShaper"/> and <see cref="SoftHyphens"/> all
+/// shape with it.
 /// </summary>
-internal static class FontRunShaper
+internal static class TextRunsShaper
 {
     /// <summary>
-    /// Shapes a text of one font, one direction and, when the context names it, one script: the same steps as the layout
-    /// takes for one text run, with GPOS and the kerning after them. The text is not split into lines or into bidi runs.
+    /// Shapes a text of one font, one direction and, when the context names it, one script. The text is not split into
+    /// lines or into bidi runs, and no fallback font draws the glyphs that the font lacks.
     /// </summary>
     /// <param name="font">The font of the text.</param>
     /// <param name="text">The text.</param>
@@ -27,60 +29,113 @@ internal static class FontRunShaper
     /// <returns>The glyphs of the text in logical order, with their advances and offsets in font units.</returns>
     public static GlyphPositioningCollection Shape(Font font, ReadOnlySpan<char> text, ShapingContext context, TextDirection direction, TextRun? style = null)
     {
+        TextRun textRun = new()
+        {
+            Start = 0,
+            End = text.GetGraphemeCount(),
+            Font = font,
+            TextAttributes = style?.TextAttributes ?? default,
+            TextDecorations = style?.TextDecorations ?? default,
+            ShapingContext = context,
+        };
+        BidiRun bidiRun = new((BidiCharacterType)direction, (int)direction, 0, CodePoint.GetCodePointCount(text));
+        return Shape(text, [textRun], [], [bidiRun], context);
+    }
+
+    /// <summary>
+    /// Shapes a text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="textRuns">The text runs, which cover the text in its order. Each has a font and a shaping context.</param>
+    /// <param name="fallbackFonts">The fonts that draw the glyphs that the fonts of the runs lack, in the order of their use.</param>
+    /// <param name="bidiRuns">The bidi runs of the text.</param>
+    /// <param name="context">The shaping context of the text as a whole.</param>
+    /// <returns>The glyphs of the text in logical order, with their advances and offsets in font units.</returns>
+    public static GlyphPositioningCollection Shape(
+        ReadOnlySpan<char> text,
+        IReadOnlyList<TextRun> textRuns,
+        IReadOnlyList<Font> fallbackFonts,
+        BidiRun[] bidiRuns,
+        ShapingContext context)
+    {
         GlyphSubstitutionCollection substitutions = new(context);
         GlyphPositioningCollection positionings = new(context);
-        TextRun[] textRuns =
-        [
-            new()
+
+        bool complete = true;
+        Cursor cursor = default;
+        foreach (TextRun textRun in textRuns)
+        {
+            // Only a slice needs the graphemes of the text, and a run on its own is the whole text.
+            int length = textRuns.Count == 1 ? text.Length : textRun.Slice(text).Length;
+            complete &= ShapeWithFont(text, length, textRuns, ref cursor, null, textRun.Font!, bidiRuns, substitutions, positionings);
+        }
+
+        if (!complete)
+        {
+            ShapeFallbacks(text, textRuns, fallbackFonts, bidiRuns, substitutions, positionings);
+        }
+
+        // Each font positions only its own glyphs, all of them in one pass, so the text runs and the fallbacks that share a
+        // font take one turn.
+        HashSet<FontMetrics> positioned = [];
+        foreach (TextRun textRun in textRuns)
+        {
+            if (positioned.Add(textRun.Font!.FontMetrics))
             {
-                Start = 0,
-                End = text.GetGraphemeCount(),
-                Font = font,
-                TextAttributes = style?.TextAttributes ?? default,
-                TextDecorations = style?.TextDecorations ?? default,
+                textRun.Font.FontMetrics.UpdatePositions(positionings);
             }
-        ];
-        BidiRun[] bidiRuns = [new((BidiCharacterType)direction, (int)direction, 0, CodePoint.GetCodePointCount(text))];
-        int textRunIndex = 0;
-        int codePointIndex = 0;
-        int bidiRunIndex = 0;
-        Shape(text, default, default, 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, null, font, bidiRuns, substitutions, positionings);
-        font.FontMetrics.UpdatePositions(positionings);
+        }
+
+        // The glyphs come from more than one font only when text runs of two fonts or a fallback font drew them.
+        bool hasManyFonts = positioned.Count > 1 || (!complete && fallbackFonts.Count > 0);
+        foreach (Font font in fallbackFonts)
+        {
+            if (positioned.Add(font.FontMetrics))
+            {
+                font.FontMetrics.UpdatePositions(positionings);
+            }
+        }
+
         positionings.HideDefaultIgnorables();
+
+        // A cluster whose base and marks come from two fonts takes the places of its marks once both fonts have
+        // positioned their own glyphs.
+        if (hasManyFonts)
+        {
+            FallbackMarkPositioner.PlaceMarksAcrossFonts(positionings);
+        }
+
         ArabicShaper.ApplyStretch(positionings);
+        foreach (TextRun textRun in textRuns)
+        {
+            textRun.ShapingContext!.ReleasePlans();
+        }
+
         return positionings;
     }
 
     /// <summary>
-    /// Maps the characters of a text run to the glyphs of a font, applies GSUB to them, and adds the glyphs to the
-    /// positioning collection, or updates its fallback glyphs when the run is a fallback run. GPOS comes after, with
+    /// Maps the characters of a part of the text to the glyphs of a font, applies GSUB to them, and adds the glyphs to the
+    /// positioning collection, or updates its fallback glyphs when the font is a fallback font. GPOS comes after, with
     /// <see cref="FontMetrics.UpdatePositions"/>, once every run has its glyphs.
     /// </summary>
-    /// <param name="text">The text of the run.</param>
-    /// <param name="textBefore">The text before the run, which gives the letters at its start their joining form.</param>
-    /// <param name="textAfter">The text after the run.</param>
-    /// <param name="start">The index of the first grapheme of the run in the text.</param>
+    /// <param name="text">The whole text. What is around the part gives the letters at its ends their joining form.</param>
+    /// <param name="length">The number of UTF-16 code units to shape, from the cursor on.</param>
     /// <param name="textRuns">The text runs of the text.</param>
-    /// <param name="textRunIndex">The index of the text run that the next grapheme belongs to.</param>
-    /// <param name="codePointIndex">The index of the next codepoint in the text.</param>
-    /// <param name="bidiRunIndex">The index of the bidi run that the next codepoint belongs to.</param>
+    /// <param name="cursor">The place where the part starts, which moves to the end of it.</param>
     /// <param name="fallbackUnit">
     /// What the font replaces of the glyphs that an earlier font lacks, or <see langword="null"/> for the font of the run.
     /// </param>
-    /// <param name="font">The font of the run.</param>
+    /// <param name="font">The font.</param>
     /// <param name="bidiRuns">The bidi runs of the text.</param>
     /// <param name="substitutions">The collection of glyphs to shape, which this method clears first.</param>
     /// <param name="positionings">The collection that receives the shaped glyphs.</param>
     /// <returns><see langword="true"/> if no glyph of the text needs a fallback font any more.</returns>
-    public static bool Shape(
+    public static bool ShapeWithFont(
         ReadOnlySpan<char> text,
-        ReadOnlySpan<char> textBefore,
-        ReadOnlySpan<char> textAfter,
-        int start,
+        int length,
         IReadOnlyList<TextRun> textRuns,
-        ref int textRunIndex,
-        ref int codePointIndex,
-        ref int bidiRunIndex,
+        ref Cursor cursor,
         FallbackUnit? fallbackUnit,
         Font font,
         BidiRun[] bidiRuns,
@@ -90,7 +145,7 @@ internal static class FontRunShaper
         // For each run we start with a fresh substitution collection to avoid
         // overwriting the glyph ids.
         substitutions.Clear();
-        substitutions.SetContext(textBefore, textAfter);
+        substitutions.SetContext(text[..cursor.Char], text[(cursor.Char + length)..]);
         HashSet<int>? unresolvedGraphemes = fallbackUnit == FallbackUnit.GraphemeCluster ? positionings.GetUnresolvedGraphemes() : null;
         substitutions.UnresolvedOffsets = fallbackUnit switch
         {
@@ -101,44 +156,41 @@ internal static class FontRunShaper
         substitutions.GraphemeOffsets = fallbackUnit == FallbackUnit.GraphemeCluster ? [] : null;
 
         // Enumerate through each grapheme in the text.
-        int graphemeIndex = start;
-        int textIndex = textBefore.Length;
-        var graphemeEnumerator = new SpanGraphemeEnumerator(text);
+        var graphemeEnumerator = new SpanGraphemeEnumerator(text.Slice(cursor.Char, length));
         while (graphemeEnumerator.MoveNext())
         {
-            substitutions.GraphemeOffsets?.Add(codePointIndex);
+            substitutions.GraphemeOffsets?.Add(cursor.CodePoint);
 
-            if (graphemeIndex == textRuns[textRunIndex].End)
+            if (cursor.Grapheme == textRuns[cursor.TextRun].End)
             {
-                textRunIndex++;
+                cursor.TextRun++;
             }
 
             // Now enumerate through each codepoint in the grapheme.
             var codePointEnumerator = new SpanCodePointEnumerator(graphemeEnumerator.Current);
             while (codePointEnumerator.MoveNext())
             {
-                if (unresolvedGraphemes?.Contains(graphemeIndex) == true)
+                if (unresolvedGraphemes?.Contains(cursor.Grapheme) == true)
                 {
-                    substitutions.UnresolvedOffsets!.Add(codePointIndex);
+                    substitutions.UnresolvedOffsets!.Add(cursor.CodePoint);
                 }
 
                 CodePoint current = codePointEnumerator.Current;
-                int codePointTextIndex = textIndex;
-                textIndex += current.Utf16SequenceLength;
-                if (codePointIndex == bidiRuns[bidiRunIndex].End)
+                if (cursor.CodePoint == bidiRuns[cursor.BidiRun].End)
                 {
-                    bidiRunIndex++;
+                    cursor.BidiRun++;
                 }
 
                 // A variation selector gets a glyph of its own too. Its sequence is looked up after the shaper has
                 // preprocessed the text, as HarfBuzz does.
                 font.FontMetrics.TryGetGlyphId(current, out ushort glyphId);
-                substitutions.AddGlyph(glyphId, current, (TextDirection)bidiRuns[bidiRunIndex].Direction, textRuns[textRunIndex], codePointIndex, codePointTextIndex, graphemeIndex);
+                substitutions.AddGlyph(glyphId, current, (TextDirection)bidiRuns[cursor.BidiRun].Direction, textRuns[cursor.TextRun], cursor.CodePoint, cursor.Char, cursor.Grapheme);
 
-                codePointIndex++;
+                cursor.Char += current.Utf16SequenceLength;
+                cursor.CodePoint++;
             }
 
-            graphemeIndex++;
+            cursor.Grapheme++;
         }
 
         // Apply the simple and complex substitutions.
@@ -181,10 +233,8 @@ internal static class FontRunShaper
 
             foreach (Font font in fallbackFonts)
             {
-                int textRunIndex = 0;
-                int codePointIndex = 0;
-                int bidiRunIndex = 0;
-                if (Shape(text, [], [], 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, unit, font, bidiRuns, substitutions, positionings))
+                Cursor cursor = default;
+                if (ShapeWithFont(text, text.Length, textRuns, ref cursor, unit, font, bidiRuns, substitutions, positionings))
                 {
                     return;
                 }
@@ -264,5 +314,26 @@ internal static class FontRunShaper
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// A place in the text, at the start of a grapheme. The default is the start of the text.
+    /// </summary>
+    internal struct Cursor
+    {
+        /// <summary>The index of the next UTF-16 code unit.</summary>
+        public int Char;
+
+        /// <summary>The index of the next code point.</summary>
+        public int CodePoint;
+
+        /// <summary>The index of the next grapheme.</summary>
+        public int Grapheme;
+
+        /// <summary>The index of the text run of the code point before, or of the first run.</summary>
+        public int TextRun;
+
+        /// <summary>The index of the bidi run of the code point before, or of the first run.</summary>
+        public int BidiRun;
     }
 }

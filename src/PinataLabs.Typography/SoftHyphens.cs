@@ -422,7 +422,7 @@ internal sealed class SoftHyphens
                 continue;
             }
 
-            GlyphPositioningCollection positionings = FontRunShaper.Shape(font, [hyphen], context, direction, run);
+            GlyphPositioningCollection positionings = TextRunsShaper.Shape(font, [hyphen], context, direction, run);
             if (positionings.Count == 0)
             {
                 return null;

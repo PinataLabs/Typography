@@ -33,10 +33,8 @@ internal static class CharacterFallback
         BidiRun[] bidiRuns = [new(BidiCharacterType.LeftToRight, 0, 0, codePoints)];
         foreach (FallbackUnit? unit in (ReadOnlySpan<FallbackUnit?>)[null, FallbackUnit.Character])
         {
-            int textRunIndex = 0;
-            int codePointIndex = 0;
-            int bidiRunIndex = 0;
-            FontRunShaper.Shape(text, [], [], 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, unit, unit is null ? font : fallback, bidiRuns, substitutions, positionings);
+            TextRunsShaper.Cursor cursor = default;
+            TextRunsShaper.ShapeWithFont(text, text.Length, textRuns, ref cursor, unit, unit is null ? font : fallback, bidiRuns, substitutions, positionings);
         }
 
         List<GlyphMetrics> glyphs = [];
