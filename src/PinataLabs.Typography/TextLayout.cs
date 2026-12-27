@@ -1297,10 +1297,10 @@ internal static class TextLayout
 
     /// <summary>
     /// The bidi types and resolved levels of the codepoints of the text, and its paragraphs. Rule L1 applies to each line,
-    /// and <see cref="TextLine.OrderVisually"/> applies it to the levels of the line in place.
+    /// and <see cref="TextLine.OrderVisually"/> applies it to a copy of the levels of the line.
     /// </summary>
     /// <param name="Types">The bidi type of each codepoint.</param>
-    /// <param name="Levels">The level of each codepoint, before rule L1 until its line is ordered.</param>
+    /// <param name="Levels">The level of each codepoint, before rule L1.</param>
     /// <param name="Paragraphs">The paragraphs of the text, each with its embedding level (UAX #9 P1 to P3).</param>
     internal readonly record struct BidiLevels(ReadOnlyArraySlice<BidiCharacterType> Types, sbyte[] Levels, BidiAlgorithm.Paragraph[] Paragraphs)
     {
@@ -1716,9 +1716,8 @@ internal static class TextLayout
         }
 
         /// <summary>
-        /// Orders the glyphs of the line visually. Rule L1 is applied in place to the levels of the codepoints of the
-        /// line, then rule L2 orders the glyphs by the levels it gives. It changes only the levels of the whitespace and
-        /// of the characters that rule X9 removes, and no two lines hold the same one of those.
+        /// Orders the glyphs of the line visually, as <see cref="LineOrdering"/> does. Rule L1 gives the levels of the
+        /// codepoints of the line. Each glyph takes the level of its first codepoint, and rule L2 orders the glyphs.
         /// </summary>
         /// <param name="bidiLevels">The bidi types and levels of the text, before rule L1 for this line.</param>
         /// <param name="paragraphLevel">The embedding level of the paragraph that holds the line.</param>
@@ -1731,9 +1730,8 @@ internal static class TextLayout
             // The glyphs are in logical order, so the line holds the codepoints from the first glyph to the last.
             int lineStart = this.data[0].Offset;
             int lineLength = this.data[^1].Offset + 1 - lineStart;
-            ArraySlice<sbyte> lineLevels = new(bidiLevels.Levels, lineStart, lineLength);
             ReadOnlyArraySlice<BidiCharacterType> lineTypes = bidiLevels.Types.Slice(lineStart, lineLength);
-            BidiAlgorithm.ResetWhitespaceLevels(lineTypes, lineLevels, paragraphLevel);
+            sbyte[] lineLevels = LineOrdering.GetLineLevels(bidiLevels.Types, bidiLevels.Levels, lineStart, lineLength, paragraphLevel);
 
             // A character that rule X9 removes at the start of the line has no character before it on the line, and
             // keeps the level of the one before it in the paragraph, which ends the line before. It takes the level of
@@ -1746,7 +1744,7 @@ internal static class TextLayout
 
             if (first < lineLength)
             {
-                lineLevels.Span.Slice(0, first).Fill(lineLevels[first]);
+                lineLevels.AsSpan(0, first).Fill(lineLevels[first]);
             }
 
             // Rule L1 gives the soft hyphen at the end of the line the paragraph level. The hyphen that replaces it ends
@@ -1767,156 +1765,30 @@ internal static class TextLayout
                 }
             }
 
-            // Keep the level that orders each glyph, for the caret of its grapheme.
-            for (int i = 0; i < this.data.Count; i++)
+            GlyphLayoutData[] glyphs = [.. this.data];
+            sbyte[] glyphLevels = new sbyte[glyphs.Length];
+            for (int i = 0; i < glyphs.Length; i++)
             {
-                GlyphLayoutData g = this.data[i];
-                g.BidiLevel = LevelOf(g);
-                this.data[i] = g;
-            }
-
-            // Build up the collection of ordered runs.
-            OrderedBidiRun orderedRun = new(LevelOf(this.data[0]));
-            OrderedBidiRun? current = orderedRun;
-            for (int i = 0; i < this.data.Count; i++)
-            {
-                GlyphLayoutData g = this.data[i];
-                int level = LevelOf(g);
-                if (level != current.Level)
+                sbyte level = lineLevels[glyphs[i].Offset - lineStart];
+                if (isVerticalMixed && !glyphs[i].IsRotated && (level & 1) != 0)
                 {
-                    current.Next = new(level);
-                    current = current.Next;
+                    level++;
                 }
 
-                current.Add(g);
-            }
+                glyphLevels[i] = level;
 
-            // Reorder them into visual order.
-            orderedRun = LinearReOrder(orderedRun);
-
-            // Now perform a recursive reversal of each run.
-            // From the highest level found in the text to the lowest odd level on each line, including intermediate levels
-            // not actually present in the text, reverse any contiguous sequence of characters that are at that level or higher.
-            // https://unicode.org/reports/tr9/#L2
-            int max = 0;
-            int min = int.MaxValue;
-            for (int i = 0; i < this.data.Count; i++)
-            {
-                int level = LevelOf(this.data[i]);
-                if (level > max)
-                {
-                    max = level;
-                }
-
-                if ((level & 1) != 0 && level < min)
-                {
-                    min = level;
-                }
-            }
-
-            if (min > max)
-            {
-                min = max;
-            }
-
-            if (max == 0 || (min == max && (max & 1) == 0))
-            {
-                // Nothing to reverse.
-                return;
-            }
-
-            // Now apply the reversal and replace the original contents.
-            int minLevelToReverse = max;
-            while (minLevelToReverse >= min)
-            {
-                current = orderedRun;
-                while (current != null)
-                {
-                    if (current.Level >= minLevelToReverse)
-                    {
-                        current.Reverse();
-                    }
-
-                    current = current.Next;
-                }
-
-                minLevelToReverse--;
+                // Keep the level that orders each glyph, for the caret of its grapheme.
+                glyphs[i].BidiLevel = level;
             }
 
             this.data.Clear();
-            current = orderedRun;
-            while (current != null)
+            foreach (LineOrdering.Run run in LineOrdering.GetVisualRuns(glyphLevels))
             {
-                this.data.AddRange(current.AsSlice());
-                current = current.Next;
-            }
-
-            int LevelOf(GlyphLayoutData glyph)
-            {
-                int level = lineLevels[glyph.Offset - lineStart];
-                return isVerticalMixed && !glyph.IsRotated && (level & 1) != 0 ? level + 1 : level;
-            }
-        }
-
-        /// <summary>
-        /// Reorders a series of runs from logical to visual order, returning the left most run.
-        /// <see href="https://github.com/fribidi/linear-reorder/blob/f2f872257d4d8b8e137fcf831f254d6d4db79d3c/linear-reorder.c"/>
-        /// </summary>
-        /// <param name="line">The ordered bidi run.</param>
-        /// <returns>The <see cref="OrderedBidiRun"/>.</returns>
-        private static OrderedBidiRun LinearReOrder(OrderedBidiRun? line)
-        {
-            BidiRange? range = null;
-            OrderedBidiRun? run = line;
-
-            while (run != null)
-            {
-                OrderedBidiRun? next = run.Next;
-
-                while (range != null && range.Level > run.Level
-                    && range.Previous != null && range.Previous.Level >= run.Level)
+                for (int i = 0; i < run.Length; i++)
                 {
-                    range = BidiRange.MergeWithPrevious(range);
+                    this.data.Add(glyphs[run.IsRightToLeft ? run.End - 1 - i : run.Start + i]);
                 }
-
-                if (range != null && range.Level >= run.Level)
-                {
-                    // Attach run to the range.
-                    if ((run.Level & 1) != 0)
-                    {
-                        // Odd, range goes to the right of run.
-                        run.Next = range.Left;
-                        range.Left = run;
-                    }
-                    else
-                    {
-                        // Even, range goes to the left of run.
-                        range.Right!.Next = run;
-                        range.Right = run;
-                    }
-
-                    range.Level = run.Level;
-                }
-                else
-                {
-                    BidiRange r = new();
-                    r.Left = r.Right = run;
-                    r.Level = run.Level;
-                    r.Previous = range;
-                    range = r;
-                }
-
-                run = next;
             }
-
-            while (range?.Previous != null)
-            {
-                range = BidiRange.MergeWithPrevious(range);
-            }
-
-            // Terminate.
-            range!.Right!.Next = null;
-            return range!.Left!;
         }
 
         [DebuggerDisplay("{DebuggerDisplay,nq}")]
@@ -1993,61 +1865,6 @@ internal static class TextLayout
 
             private readonly string DebuggerDisplay => FormattableString
                 .Invariant($"{this.CodePoint.ToDebuggerDisplay()} : {this.Offset}");
-        }
-
-        private sealed class OrderedBidiRun
-        {
-            private ArrayBuilder<GlyphLayoutData> info;
-
-            public OrderedBidiRun(int level) => this.Level = level;
-
-            public int Level { get; }
-
-            public OrderedBidiRun? Next { get; set; }
-
-            public void Add(GlyphLayoutData info) => this.info.Add(info);
-
-            public ArraySlice<GlyphLayoutData> AsSlice() => this.info.AsSlice();
-
-            public void Reverse() => this.AsSlice().Span.Reverse();
-        }
-
-        private sealed class BidiRange
-        {
-            public int Level { get; set; }
-
-            public OrderedBidiRun? Left { get; set; }
-
-            public OrderedBidiRun? Right { get; set; }
-
-            public BidiRange? Previous { get; set; }
-
-            public static BidiRange MergeWithPrevious(BidiRange? range)
-            {
-                BidiRange previous = range!.Previous!;
-                BidiRange left;
-                BidiRange right;
-
-                if ((previous.Level & 1) != 0)
-                {
-                    // Odd, previous goes to the right of range.
-                    left = range;
-                    right = previous;
-                }
-                else
-                {
-                    // Even, previous goes to the left of range.
-                    left = previous;
-                    right = range;
-                }
-
-                // Stitch them
-                left.Right!.Next = right.Left;
-                previous.Left = left.Left;
-                previous.Right = right.Right;
-
-                return previous;
-            }
         }
     }
 }
