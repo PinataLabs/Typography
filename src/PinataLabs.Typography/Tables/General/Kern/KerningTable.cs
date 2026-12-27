@@ -162,7 +162,7 @@ internal sealed class KerningTable : Table
             if (collection.ShouldProcess(fontMetrics, start)
                 && context.Features.KerningMode != KerningMode.None
                 && ShaperFactory.HasFallbackPositioning(script, substitutionScript)
-                && !(gpos?.PositionsScript(script) == true && gpos.HasFeature(script, GPosTable.KernTag, context.Language, ShaperFactory.Create(script, substitutionScript, context).DisabledFeatureTags)))
+                && !(gpos?.PositionsScript(script) == true && gpos.HasFeature(script, GPosTable.KernTag, context.Language, context.GetPlan(fontMetrics, script, collection[start]).DisabledFeatureTags)))
             {
                 // As in HarfBuzz, a run that is shaped in reverse is kerned in the order that it is shaped in.
                 bool reversed = collection[start].IsShapedInReverse;

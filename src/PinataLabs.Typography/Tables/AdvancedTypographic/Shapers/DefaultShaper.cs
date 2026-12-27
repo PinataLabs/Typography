@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using PinataLabs.Typography.Unicode;
 
@@ -354,6 +355,7 @@ internal class DefaultShaper : BaseShaper
             return;
         }
 
+        Debug.Assert(!this.IsPlanned, "A planned shaper only assigns features. A new one would change the plan of the runs before.");
         if (this.openStage is null || preAction is not null)
         {
             this.openStage = new ShapingStage(preAction);

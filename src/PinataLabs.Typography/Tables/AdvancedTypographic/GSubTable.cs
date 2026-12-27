@@ -153,11 +153,11 @@ internal class GSubTable : Table
         ShapingRunEnumerator runs = new(collection);
         while (runs.MoveNext() && runs.Start < maxCount)
         {
-            // Each run has a shaper of its script, so that the shapers of different scripts do not interfere.
+            // The runs of each script have a shaper of their own, so that the shapers of different scripts do not interfere.
             ScriptClass script = runs.Script;
             int index = runs.Start;
             ShapingContext context = runs.Context;
-            BaseShaper shaper = ShaperFactory.Create(script, this.GetScriptTag(script), context, collection[index].IsInUprightRun);
+            BaseShaper shaper = context.GetPlan(fontMetrics, script, collection[index]);
 
             // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
             collection.SetRun(index, runs.Count);
@@ -272,7 +272,7 @@ internal class GSubTable : Table
         {
             ScriptClass script = runs.Script;
             ShapingContext context = runs.Context;
-            IReadOnlyList<Tag> disabledFeatures = ShaperFactory.Create(script, this.GetScriptTag(script), context).DisabledFeatureTags;
+            IReadOnlyList<Tag> disabledFeatures = context.GetPlan(fontMetrics, script, collection[runs.Start]).DisabledFeatureTags;
             this.ResolveVerticalForms(fontMetrics, collection, runs.Start, runs.End, script, context.Language, disabledFeatures);
         }
     }

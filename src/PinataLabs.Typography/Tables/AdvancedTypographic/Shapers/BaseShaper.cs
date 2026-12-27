@@ -9,6 +9,12 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 
 internal abstract class BaseShaper
 {
+    /// <summary>
+    /// Gets a value indicating whether <see cref="Plan"/> has planned the features. A later call only assigns them to
+    /// glyphs, so it must find no feature that is not planned.
+    /// </summary>
+    protected bool IsPlanned { get; private set; }
+
     public ScriptClass ScriptClass { get; protected set; }
 
     public MarkZeroingMode MarkZeroingMode { get; protected set; }
@@ -20,7 +26,8 @@ internal abstract class BaseShaper
     public abstract IReadOnlyList<Tag> DisabledFeatureTags { get; }
 
     /// <summary>
-    /// Assigns the features to each glyph within the collection.
+    /// Plans the features on the first call, and assigns them to each glyph of a run. Every run that the shaper is the
+    /// plan of calls it, for GSUB and for GPOS.
     /// </summary>
     /// <param name="collection">The glyph shaping collection.</param>
     /// <param name="index">The zero-based index of the elements to assign.</param>
@@ -44,6 +51,7 @@ internal abstract class BaseShaper
         // HarfBuzz sets up the masks of the automatic fractions before those of the shaper, for every shaper.
         this.AssignAutomaticFractions(collection, index, count);
         this.AssignFeatures(collection, index, count);
+        this.IsPlanned = true;
     }
 
     /// <summary>

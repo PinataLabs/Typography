@@ -159,17 +159,17 @@ internal class GPosTable : Table
                 collection.ReverseGlyphs(index, count);
             }
 
-            // As in HarfBuzz, the script of the GSUB table chooses the shaper for both tables.
-            Tag substitutionScript = fontMetrics.GetGSubTable().GetScriptTag(current);
             ShapingContext context = runs.Context;
-            BaseShaper shaper = ShaperFactory.Create(current, substitutionScript, context, collection[index].IsInUprightRun);
+
+            // As in HarfBuzz, both tables share the shaper, which the script of the GSUB table chooses.
+            BaseShaper shaper = context.GetPlan(fontMetrics, current, collection[index]);
 
             if (shaper.MarkZeroingMode == MarkZeroingMode.PreGPos)
             {
                 ZeroMarkAdvances(fontMetrics, collection, index, count);
             }
 
-            // Plan positioning features for each glyph.
+            // Assign the planned features to each glyph.
             shaper.Plan(collection, index, count);
 
             // Positioning has no stage boundaries. The shapers pause only between substitutions, and

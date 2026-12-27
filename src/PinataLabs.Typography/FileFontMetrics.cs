@@ -203,8 +203,8 @@ internal sealed class FileFontMetrics : FontMetrics
         => this.fontMetrics.Value.GetArabicFallbackPlan();
 
     /// <inheritdoc/>
-    internal override bool HasMarkPositioning(ScriptClass script, ShapingContext context)
-        => this.fontMetrics.Value.HasMarkPositioning(script, context);
+    internal override bool HasMarkPositioning(ScriptClass script, ShapingContext context, GlyphShapingData first)
+        => this.fontMetrics.Value.HasMarkPositioning(script, context, first);
 
     /// <inheritdoc/>
     internal override bool TryGetColrPaintBounds(ushort glyphId, out Bounds bounds)

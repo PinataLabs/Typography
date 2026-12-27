@@ -101,7 +101,7 @@ internal ref struct GlyphNormalizer
 
             Tag scriptTag = this.fontMetrics.GetGSubTable().GetScriptTag(script);
             this.profile = ShaperFactory.GetNormalizationProfile(script, scriptTag);
-            this.composesPresentationForms = this.profile.ComposesPresentationForms && !this.fontMetrics.HasMarkPositioning(script, ShapingRunEnumerator.GetContext(this.collection, this.runStart));
+            this.composesPresentationForms = this.profile.ComposesPresentationForms && !this.fontMetrics.HasMarkPositioning(script, ShapingRunEnumerator.GetContext(this.collection, this.runStart), this.collection[this.runStart]);
 
             // As in HarfBuzz, this comes before the text is normalized.
             if (ShaperFactory.BreaksInvalidVowelSequences(script, scriptTag))
