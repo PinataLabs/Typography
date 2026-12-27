@@ -469,7 +469,7 @@ internal class DefaultShaper : BaseShaper
                 last++;
             }
 
-            if (first == i || last == i + 1 || !this.HasFractionFeatures(substitutionCollection.GetFontMetrics(slash), collection.TextOptions.Language))
+            if (first == i || last == i + 1 || !this.HasFractionFeatures(substitutionCollection.GetFontMetrics(slash), ShapingRunEnumerator.GetOptions(collection, i).Language))
             {
                 continue;
             }
