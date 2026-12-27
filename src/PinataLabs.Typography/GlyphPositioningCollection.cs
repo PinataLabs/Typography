@@ -34,14 +34,14 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphPositioningCollection"/> class.
     /// </summary>
-    /// <param name="textOptions">The text options.</param>
-    public GlyphPositioningCollection(TextOptions textOptions) => this.TextOptions = textOptions;
+    /// <param name="context">The shaping context of the glyphs whose text run has none of its own.</param>
+    public GlyphPositioningCollection(ShapingContext context) => this.Context = context;
 
     /// <inheritdoc />
     public int Count => this.glyphs.Count;
 
     /// <inheritdoc />
-    public TextOptions TextOptions { get; }
+    public ShapingContext Context { get; }
 
     /// <inheritdoc />
     public int RunStart => this.runStart;
@@ -794,8 +794,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         bool isDecomposed,
         [NotNullWhen(true)] out GlyphPositioningData? glyph)
     {
-        LayoutMode layoutMode = this.TextOptions.LayoutMode;
-        ColorFontSupport colorFontSupport = this.TextOptions.ColorFontSupport;
+        LayoutMode layoutMode = this.Context.LayoutMode;
+        ColorFontSupport colorFontSupport = this.Context.ColorFontSupport;
         ushort id = shape.GlyphId;
         CodePoint codePoint = shape.CodePoint;
         glyph = null;
@@ -816,7 +816,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             metrics.Add(gm.CloneForRendering(shape.TextRun, codePoint));
         }
 
-        SpaceFallback.SetAdvance(metrics, shape, fontMetrics, this.TextOptions, shape.IsInUprightRun);
+        SpaceFallback.SetAdvance(metrics, shape, fontMetrics, this.Context, shape.IsInUprightRun);
         GlyphMetrics[] glyphMetrics = metrics.ToArray();
         GlyphShapingData data = new(shape, true)
         {
@@ -839,8 +839,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         int start = this.glyphs.Count;
         this.AreRunOrientationsResolved &= collection.AreRunOrientationsResolved;
         FontMetrics fontMetrics = font.FontMetrics;
-        LayoutMode layoutMode = this.TextOptions.LayoutMode;
-        ColorFontSupport colorFontSupport = this.TextOptions.ColorFontSupport;
+        LayoutMode layoutMode = this.Context.LayoutMode;
+        ColorFontSupport colorFontSupport = this.Context.ColorFontSupport;
 
         for (int i = 0; i < collection.Count; i++)
         {
@@ -862,7 +862,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             if (metrics.Count > 0)
             {
                 GlyphMetrics[] gm = metrics.ToArray();
-                SpaceFallback.SetAdvance(gm, data, fontMetrics, this.TextOptions, data.IsInUprightRun);
+                SpaceFallback.SetAdvance(gm, data, fontMetrics, this.Context, data.IsInUprightRun);
                 this.glyphs.Add(new(offset, new(data, true) { Bounds = GetAdvanceBounds(gm, data.IsInUprightRun) }, font.Size, gm));
             }
         }
@@ -962,7 +962,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// </summary>
     public void HideDefaultIgnorables()
     {
-        LayoutMode layoutMode = this.TextOptions.LayoutMode;
+        LayoutMode layoutMode = this.Context.LayoutMode;
         for (int i = 0; i < this.glyphs.Count; i++)
         {
             GlyphPositioningData glyph = this.glyphs[i];

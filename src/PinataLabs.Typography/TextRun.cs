@@ -58,11 +58,10 @@ public class TextRun
     public Tag? Language { get; set; }
 
     /// <summary>
-    /// Gets or sets the options that shape the glyphs of this run: the options of the text with the features and the
-    /// language of the run, which <see cref="SetShapingOptions"/> gives. <see langword="null"/> takes the options of the
-    /// collection of glyphs.
+    /// Gets or sets the shaping context of the glyphs of this run, which <see cref="SetShapingContexts"/> gives.
+    /// <see langword="null"/> takes the context of the collection of glyphs.
     /// </summary>
-    internal TextOptions? ShapingOptions { get; set; }
+    internal ShapingContext? ShapingContext { get; set; }
 
     /// <summary>
     /// Returns the slice of the given text representing this <see cref="TextRun"/>.
@@ -111,35 +110,34 @@ public class TextRun
     internal TextRun Clone() => (TextRun)this.MemberwiseClone();
 
     /// <summary>
-    /// Gives each of the layout's own runs the options that shape its glyphs, with their features resolved once. Runs
-    /// whose features and language shape alike share one instance, and a run that sets neither shares the one of the
+    /// Gives each of the layout's own runs the context that shapes its glyphs, with their features resolved once. Runs
+    /// whose features and language shape alike share one instance, and a run that sets neither has the one of the
     /// text, so <see cref="Tables.AdvancedTypographic.ShapingRunEnumerator"/> cuts the text only where they change.
     /// </summary>
     /// <param name="runs">The runs, which the layout copied from those of the caller.</param>
     /// <param name="options">The options of the text.</param>
-    internal static void SetShapingOptions(IReadOnlyList<TextRun> runs, TextOptions options)
+    /// <param name="shaping">The shaping context of the options.</param>
+    internal static void SetShapingContexts(IReadOnlyList<TextRun> runs, TextOptions options, ShapingContext shaping)
     {
-        ResolvedFeatures features = ResolvedFeatures.Of(options);
-        TextOptions shaping = options.ForShaping(options.Features, options.Language, features);
-        Dictionary<(Tag? Language, ResolvedFeatures Features), TextOptions>? distinct = null;
+        Dictionary<(Tag? Language, ResolvedFeatures Features), ShapingContext>? distinct = null;
         foreach (TextRun run in runs)
         {
             if (run.Features is null && run.Language is null)
             {
-                run.ShapingOptions = shaping;
+                run.ShapingContext = shaping;
                 continue;
             }
 
             Tag? language = run.Language ?? options.Language;
-            ResolvedFeatures runFeatures = run.Features is null ? features : ResolvedFeatures.Of(options, run.Features);
-            distinct ??= new() { [(options.Language, features)] = shaping };
-            if (!distinct.TryGetValue((language, runFeatures), out TextOptions? runShaping))
+            ResolvedFeatures runFeatures = run.Features is null ? shaping.Features : ResolvedFeatures.Of(options, run.Features);
+            distinct ??= new() { [(shaping.Language, shaping.Features)] = shaping };
+            if (!distinct.TryGetValue((language, runFeatures), out ShapingContext? runShaping))
             {
-                runShaping = options.ForShaping([.. options.Features, .. run.Features ?? []], language, runFeatures);
+                runShaping = new ShapingContext(options, runFeatures, language);
                 distinct.Add((language, runFeatures), runShaping);
             }
 
-            run.ShapingOptions = runShaping;
+            run.ShapingContext = runShaping;
         }
     }
 

@@ -1,0 +1,112 @@
+// Copyright (c) PinataLabs.
+// Licensed under the Apache License, Version 2.0.
+
+using PinataLabs.Typography.Unicode;
+
+namespace PinataLabs.Typography.Tables.AdvancedTypographic;
+
+/// <summary>
+/// The inputs that decide how a text run is shaped. It holds no setting that only rendering reads, such as the DPI.
+/// </summary>
+/// <remarks>
+/// Two contexts are equal only when they are one instance, because <see cref="ShapingRunEnumerator"/> ends a run where the
+/// instance changes. <see cref="TextRun.SetShapingContexts"/> gives text runs that shape alike one instance.
+/// </remarks>
+internal sealed class ShapingContext
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ShapingContext"/> class for text with the settings of the options.
+    /// </summary>
+    /// <param name="options">The options of the text.</param>
+    public ShapingContext(TextOptions options)
+        : this(options, ResolvedFeatures.Of(options), options.Language)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ShapingContext"/> class for a text run, which can have other features
+    /// and another language than the options.
+    /// </summary>
+    /// <param name="options">The options of the text.</param>
+    /// <param name="features">The features of the run.</param>
+    /// <param name="language">The language of the run.</param>
+    public ShapingContext(TextOptions options, ResolvedFeatures features, Tag? language)
+    {
+        this.Features = features;
+        this.Language = language;
+        this.LayoutMode = options.LayoutMode;
+        this.HasFallbackFonts = options.FallbackFontFamilies?.Count > 0;
+        this.ColorFontSupport = options.ColorFontSupport;
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ShapingContext"/> class for a run that a caller shapes on its own, as
+    /// horizontal text with no fallback fonts and plain glyphs.
+    /// </summary>
+    /// <param name="features">The features of the run.</param>
+    /// <param name="language">The language of the run.</param>
+    /// <param name="script">The script of the run, or <see langword="null"/> for the scripts of its characters.</param>
+    public ShapingContext(ResolvedFeatures features, Tag? language, ScriptClass? script)
+    {
+        this.Features = features;
+        this.Language = language;
+        this.Script = script;
+        this.LayoutMode = LayoutMode.HorizontalTopBottom;
+        this.ColorFontSupport = ColorFontSupport.None;
+    }
+
+    private ShapingContext(ShapingContext context, ScriptClass? script)
+        : this(context.Features, context.Language, script)
+    {
+        this.LayoutMode = context.LayoutMode;
+        this.HasFallbackFonts = context.HasFallbackFonts;
+    }
+
+    /// <summary>
+    /// Gets the features that the caller turns on and off, and the kerning mode.
+    /// </summary>
+    public ResolvedFeatures Features { get; }
+
+    /// <summary>
+    /// Gets the OpenType language system, or <see langword="null"/> for the default one.
+    /// </summary>
+    public Tag? Language { get; }
+
+    /// <summary>
+    /// Gets the script of the text, for a caller that shapes one run and knows it. The shapers and the lookups then take
+    /// every character as of this script, as HarfBuzz does with the script of its buffer. When it is
+    /// <see langword="null"/>, each character has the script that Unicode gives it, and the characters of no script of
+    /// their own join the script next to them.
+    /// </summary>
+    public ScriptClass? Script { get; }
+
+    /// <summary>
+    /// Gets the layout mode.
+    /// </summary>
+    public LayoutMode LayoutMode { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether a fallback font can draw a glyph that the font of the text lacks.
+    /// </summary>
+    public bool HasFallbackFonts { get; }
+
+    /// <summary>
+    /// Gets the kinds of color glyphs that the text can take.
+    /// </summary>
+    public ColorFontSupport ColorFontSupport { get; }
+
+    /// <summary>
+    /// Gets a context for plain text of the script that takes the rest from this one. A color glyph in it has no layers.
+    /// </summary>
+    /// <param name="script">The script, or <see langword="null"/> for the scripts of the characters.</param>
+    /// <returns>The context.</returns>
+    public ShapingContext ForPlainText(ScriptClass? script) => new(this, script);
+
+    /// <summary>
+    /// Gets the script of a character for the shapers: <see cref="Script"/>, or else the script that Unicode gives the
+    /// character.
+    /// </summary>
+    /// <param name="codePoint">The character.</param>
+    /// <returns>The script.</returns>
+    public ScriptClass GetScriptClass(CodePoint codePoint) => this.Script ?? CodePoint.GetScriptClass(codePoint);
+}

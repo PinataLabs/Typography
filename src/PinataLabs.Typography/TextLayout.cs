@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 using PinataLabs.Typography.Unicode;
 
@@ -128,8 +129,9 @@ internal static class TextLayout
             : [];
 
         LayoutMode layoutMode = options.LayoutMode;
-        GlyphSubstitutionCollection substitutions = new(options);
-        GlyphPositioningCollection positionings = new(options);
+        ShapingContext context = new(options);
+        GlyphSubstitutionCollection substitutions = new(context);
+        GlyphPositioningCollection positionings = new(context);
 
         // Analyse the text for bidi directional runs.
         // A fixed text direction sets the paragraph embedding level only (UAX #9 HL1),
@@ -167,7 +169,7 @@ internal static class TextLayout
 
         // Incrementally build out collection of glyphs.
         IReadOnlyList<TextRun> textRuns = BuildTextRuns(text, options);
-        TextRun.SetShapingOptions(textRuns, options);
+        TextRun.SetShapingContexts(textRuns, options, context);
 
         // First do multiple font runs using the individual text runs.
         bool complete = true;

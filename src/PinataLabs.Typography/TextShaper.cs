@@ -52,7 +52,8 @@ public static class TextShaper
 
         ScriptClass? script = options.Script is ScriptClass.Common or ScriptClass.Inherited or ScriptClass.Unknown ? null : options.Script;
         TextDirection direction = options.Direction == TextDirection.Auto ? GetAutoDirection(text, script) : options.Direction;
-        GlyphPositioningCollection positionings = FontRunShaper.Shape(font, text, CreateTextOptions(font, options, script), direction);
+        ShapingContext context = new(ResolvedFeatures.Of([], options.Features, KerningMode.Standard), options.Language, script);
+        GlyphPositioningCollection positionings = FontRunShaper.Shape(font, text, context, direction);
 
         ShapedGlyph[] glyphs = new ShapedGlyph[positionings.Count];
         for (int i = 0; i < glyphs.Length; i++)
@@ -110,22 +111,5 @@ public static class TextShaper
         }
 
         return false;
-    }
-
-    // ResolvedFeatures reads -kern in the features as no kerning, the kern table too. The shapers of each script run
-    // take the features that ForShaping resolves once.
-    private static TextOptions CreateTextOptions(Font font, ShapingOptions options, ScriptClass? script)
-    {
-        TextOptions textOptions = new(font)
-        {
-            // Layers of a color glyph would each be a glyph of the run.
-            ColorFontSupport = ColorFontSupport.None,
-            KerningMode = KerningMode.Standard,
-            Features = options.Features,
-            Script = script,
-            Language = options.Language,
-        };
-
-        return textOptions.ForShaping(textOptions.Features, textOptions.Language, ResolvedFeatures.Of(textOptions));
     }
 }

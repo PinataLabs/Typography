@@ -43,8 +43,8 @@ internal sealed class MyanmarShaper : DefaultShaper
     // As in HarfBuzz, the lookups of locl, ccmp and the basic features match within a syllable.
     private static readonly HashSet<Tag> PerSyllableFeatures = [LoclTag, CcmpTag, RphfTag, PrefTag, BlwfTag, PstfTag];
 
-    public MyanmarShaper(ScriptClass script, TextOptions textOptions)
-       : base(script, MarkZeroingMode.PreGPos, textOptions, ManualJoinerFeatures)
+    public MyanmarShaper(ScriptClass script, ShapingContext context)
+       : base(script, MarkZeroingMode.PreGPos, context, ManualJoinerFeatures)
     {
     }
 
