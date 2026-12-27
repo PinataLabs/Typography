@@ -1,10 +1,12 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 
 namespace PinataLabs.Typography.Tests.Tables.AdvancedTypographic;
 
@@ -17,9 +19,9 @@ public class AutomaticFractionsTests
 {
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
-    private static readonly Reference HarfBuzz = JsonSerializer.Deserialize<Reference>(
-        File.ReadAllText(TestFonts.GetPath("AutomaticFractions.harfbuzz.json")),
-        Options)!;
+    private static readonly Reference HarfBuzz = Read("AutomaticFractions.harfbuzz.json");
+
+    private static readonly Reference HarfBuzzLanguages = Read("AutomaticFractionsLanguage.harfbuzz.json");
 
     [Test]
     [Arguments("Hangul")]
@@ -38,6 +40,32 @@ public class AutomaticFractionsTests
 
         await Assert.That(actual).IsEqualTo(expected);
     }
+
+    // The font has frac, numr and dnom in the language system TRK, and numr alone in the default one, which AZE takes.
+    // So the language decides whether a fraction forms, and that of the text run counts, not that of the options (issue #357).
+    [Test]
+    [Arguments("TRK ", null)]
+    [Arguments("TRK ", "AZE ")]
+    [Arguments("AZE ", "TRK ")]
+    public async Task LanguageOfTheTextRunDecidesWhetherAFractionForms(string runLanguage, string? optionsLanguage)
+    {
+        Font font = new FontCollection().Add(TestFonts.GetPath(HarfBuzzLanguages.Font)).CreateFont(12);
+        JsonElement[] row = HarfBuzzLanguages.Rows.Single(r => r[0].GetString() == runLanguage);
+        string text = row[1].GetString()!;
+        string expected = string.Join(' ', row[2].EnumerateArray().Select(g => g.GetInt32()));
+        TextOptions options = new(font)
+        {
+            Language = optionsLanguage is null ? null : Tag.Parse(optionsLanguage),
+            TextRuns = [new TextRun { Start = 0, End = text.Length, Language = Tag.Parse(runLanguage) }],
+        };
+
+        string actual = string.Join(' ', TextLayout.GenerateLayout(text.AsSpan(), options).Select(g => (int)g.Glyph.GlyphMetrics.GlyphId));
+
+        await Assert.That(actual).IsEqualTo(expected);
+    }
+
+    private static Reference Read(string name)
+        => JsonSerializer.Deserialize<Reference>(File.ReadAllText(TestFonts.GetPath(name)), Options)!;
 
     private sealed class Reference
     {
