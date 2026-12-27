@@ -1,6 +1,8 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Collections.Generic;
+using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography.Tables.AdvancedTypographic;
@@ -14,6 +16,9 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 /// </remarks>
 internal sealed class ShapingContext
 {
+    // One call shapes the text of a context, on one thread.
+    private Dictionary<PlanKey, BaseShaper>? plans;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="ShapingContext"/> class for text with the settings of the options.
     /// </summary>
@@ -103,10 +108,43 @@ internal sealed class ShapingContext
     public ShapingContext ForPlainText(ScriptClass? script) => new(this, script);
 
     /// <summary>
+    /// Gets the shape plan of a run: one shaper for GSUB, GPOS, the <c>kern</c> table and the fallback mark placement. The
+    /// first call for a font, a script, a direction and an orientation makes it. The runs of GPOS do not line up with those
+    /// of GSUB, which end where a text run ends, so each step finds the plan by these and not by the run.
+    /// </summary>
+    /// <remarks>
+    /// Before <see cref="GlyphSubstitutionCollection.ResolveRunOrientations"/>, no glyph is known to be upright, so an
+    /// upright run gets the plan of a run that is not. Only its <see cref="BaseShaper.DisabledFeatureTags"/> apply to both.
+    /// </remarks>
+    /// <param name="fontMetrics">The font that shapes the run.</param>
+    /// <param name="script">The script of the run.</param>
+    /// <param name="first">The first glyph of the run, which has the direction and the orientation of the run.</param>
+    /// <returns>The plan.</returns>
+    public BaseShaper GetPlan(FontMetrics fontMetrics, ScriptClass script, GlyphShapingData first)
+    {
+        PlanKey key = new(fontMetrics, script, first.Direction, first.IsInUprightRun);
+        this.plans ??= [];
+        if (!this.plans.TryGetValue(key, out BaseShaper? plan))
+        {
+            plan = ShaperFactory.Create(script, fontMetrics.GetGSubTable().GetScriptTag(script), this, first.IsInUprightRun);
+            this.plans.Add(key, plan);
+        }
+
+        return plan;
+    }
+
+    /// <summary>
+    /// Releases the shape plans once the text is shaped. The text runs of a text that is laid out keep their contexts.
+    /// </summary>
+    public void ReleasePlans() => this.plans = null;
+
+    /// <summary>
     /// Gets the script of a character for the shapers: <see cref="Script"/>, or else the script that Unicode gives the
     /// character.
     /// </summary>
     /// <param name="codePoint">The character.</param>
     /// <returns>The script.</returns>
     public ScriptClass GetScriptClass(CodePoint codePoint) => this.Script ?? CodePoint.GetScriptClass(codePoint);
+
+    private readonly record struct PlanKey(FontMetrics Font, ScriptClass Script, TextDirection Direction, bool IsUpright);
 }

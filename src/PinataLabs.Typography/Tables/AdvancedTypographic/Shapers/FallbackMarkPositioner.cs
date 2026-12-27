@@ -32,7 +32,7 @@ internal static class FallbackMarkPositioner
         while (runs.MoveNext())
         {
             ScriptClass script = runs.Script;
-            if (gpos?.PositionsScript(script) != true && GetMarkZeroingMode(fontMetrics, script, runs.Context) == MarkZeroingMode.PreGPos)
+            if (gpos?.PositionsScript(script) != true && runs.Context.GetPlan(fontMetrics, script, collection[runs.Start]).MarkZeroingMode == MarkZeroingMode.PreGPos)
             {
                 ZeroMarks(fontMetrics, collection, runs.Start, runs.End, !KernsAcrossTheLine(fontMetrics, script, kern));
                 UpdatePositions(fontMetrics, collection, runs.Start, runs.End);
@@ -60,7 +60,7 @@ internal static class FallbackMarkPositioner
                 continue;
             }
 
-            bool zeroes = GetMarkZeroingMode(fontMetrics, script, runs.Context) == MarkZeroingMode.PostGpos;
+            bool zeroes = runs.Context.GetPlan(fontMetrics, script, collection[runs.Start]).MarkZeroingMode == MarkZeroingMode.PostGpos;
             bool crossStream = KernsAcrossTheLine(fontMetrics, script, kern);
             bool places = ShaperFactory.HasFallbackPositioning(script, fontMetrics.GetGSubTable().GetScriptTag(script)) && !crossStream;
             if (zeroes)
@@ -99,9 +99,6 @@ internal static class FallbackMarkPositioner
     // and a mark that loses its advance keeps its offset.
     private static bool KernsAcrossTheLine(FontMetrics fontMetrics, ScriptClass script, KerningTable? kern)
         => kern?.HasCrossStream == true && ShaperFactory.HasFallbackPositioning(script, fontMetrics.GetGSubTable().GetScriptTag(script));
-
-    private static MarkZeroingMode GetMarkZeroingMode(FontMetrics fontMetrics, ScriptClass script, ShapingContext context)
-        => ShaperFactory.Create(script, fontMetrics.GetGSubTable().GetScriptTag(script), context).MarkZeroingMode;
 
     private static void ZeroMarks(FontMetrics fontMetrics, GlyphPositioningCollection collection, int start, int end, bool adjustOffsets)
     {

@@ -387,9 +387,10 @@ public abstract class FontMetrics
     /// lists a <c>mark</c> feature, and the caller did not turn it off.
     /// </summary>
     /// <param name="script">The script of the text.</param>
-    /// <param name="context">The shaping context of the text, which gives its language and the features that are off.</param>
+    /// <param name="context">The shaping context of the text, which gives its language and its shape plan.</param>
+    /// <param name="first">The first glyph of the run, as <see cref="ShapingContext.GetPlan"/> takes it.</param>
     /// <returns><see langword="true"/> if the font attaches marks for the script.</returns>
-    internal abstract bool HasMarkPositioning(ScriptClass script, ShapingContext context);
+    internal abstract bool HasMarkPositioning(ScriptClass script, ShapingContext context, GlyphShapingData first);
 
     /// <summary>
     /// Gets the bounds of a glyph that has a COLR version 1 paint graph. They are the clip box of the glyph when it has one,

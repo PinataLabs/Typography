@@ -241,6 +241,10 @@ internal static class TextLayout
         }
 
         ArabicShaper.ApplyStretch(positionings);
+        foreach (TextRun textRun in textRuns)
+        {
+            textRun.ShapingContext!.ReleasePlans();
+        }
 
         SoftHyphens? softHyphens = SoftHyphens.Create(text, options, textRuns, textRuns.Select(run => run.Font!).Concat(fallbackFonts), bidiLevels.Levels, positionings);
         return BreakLines(text, options, bidiLevels, positionings, layoutMode, softHyphens);
