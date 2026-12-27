@@ -121,7 +121,7 @@ public class GlyphClusterTests
     private static GlyphSubstitutionCollection Collection(string text, LayoutMode layoutMode = LayoutMode.HorizontalTopBottom)
     {
         Font font = FakeFont.CreateFont("a");
-        GlyphSubstitutionCollection collection = new(new TextOptions(font) { LayoutMode = layoutMode });
+        GlyphSubstitutionCollection collection = new(new ShapingContext(new TextOptions(font) { LayoutMode = layoutMode }));
         TextRun run = new() { Start = 0, End = text.Length, Font = font };
         int offset = 0;
         int index = 0;

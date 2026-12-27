@@ -32,7 +32,7 @@ internal static class FallbackMarkPositioner
         while (runs.MoveNext())
         {
             ScriptClass script = runs.Script;
-            if (gpos?.PositionsScript(script) != true && GetMarkZeroingMode(fontMetrics, script, collection.TextOptions) == MarkZeroingMode.PreGPos)
+            if (gpos?.PositionsScript(script) != true && GetMarkZeroingMode(fontMetrics, script, runs.Context) == MarkZeroingMode.PreGPos)
             {
                 ZeroMarks(fontMetrics, collection, runs.Start, runs.End, !KernsAcrossTheLine(fontMetrics, script, kern));
                 UpdatePositions(fontMetrics, collection, runs.Start, runs.End);
@@ -60,7 +60,7 @@ internal static class FallbackMarkPositioner
                 continue;
             }
 
-            bool zeroes = GetMarkZeroingMode(fontMetrics, script, collection.TextOptions) == MarkZeroingMode.PostGpos;
+            bool zeroes = GetMarkZeroingMode(fontMetrics, script, runs.Context) == MarkZeroingMode.PostGpos;
             bool crossStream = KernsAcrossTheLine(fontMetrics, script, kern);
             bool places = ShaperFactory.HasFallbackPositioning(script, fontMetrics.GetGSubTable().GetScriptTag(script)) && !crossStream;
             if (zeroes)
@@ -100,8 +100,8 @@ internal static class FallbackMarkPositioner
     private static bool KernsAcrossTheLine(FontMetrics fontMetrics, ScriptClass script, KerningTable? kern)
         => kern?.HasCrossStream == true && ShaperFactory.HasFallbackPositioning(script, fontMetrics.GetGSubTable().GetScriptTag(script));
 
-    private static MarkZeroingMode GetMarkZeroingMode(FontMetrics fontMetrics, ScriptClass script, TextOptions options)
-        => ShaperFactory.Create(script, fontMetrics.GetGSubTable().GetScriptTag(script), options).MarkZeroingMode;
+    private static MarkZeroingMode GetMarkZeroingMode(FontMetrics fontMetrics, ScriptClass script, ShapingContext context)
+        => ShaperFactory.Create(script, fontMetrics.GetGSubTable().GetScriptTag(script), context).MarkZeroingMode;
 
     private static void ZeroMarks(FontMetrics fontMetrics, GlyphPositioningCollection collection, int start, int end, bool adjustOffsets)
     {
@@ -441,14 +441,14 @@ internal static class FallbackMarkPositioner
 
     private static int GetFontAdvance(FontMetrics fontMetrics, GlyphPositioningCollection collection, GlyphShapingData data)
     {
-        TextOptions options = collection.TextOptions;
+        ShapingContext context = data.TextRun.ShapingContext ?? collection.Context;
         return fontMetrics.GetGlyphMetrics(
             data.CodePoint,
             data.GlyphId,
             data.TextRun.TextAttributes,
             data.TextRun.TextDecorations,
-            options.LayoutMode,
-            options.ColorFontSupport,
+            context.LayoutMode,
+            context.ColorFontSupport,
             data.HasVerticalForm)[0].AdvanceWidth;
     }
 

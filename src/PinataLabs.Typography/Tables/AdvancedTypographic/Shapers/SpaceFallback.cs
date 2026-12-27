@@ -92,9 +92,9 @@ internal static class SpaceFallback
     /// <param name="metrics">The metrics of the glyph, which belong to this layout alone.</param>
     /// <param name="data">The glyph.</param>
     /// <param name="fontMetrics">The font of the glyph.</param>
-    /// <param name="options">The options of the layout.</param>
+    /// <param name="context">The shaping context of the text.</param>
     /// <param name="isVertical">Whether the glyph advances down the line.</param>
-    public static void SetAdvance(IReadOnlyList<GlyphMetrics> metrics, GlyphShapingData data, FontMetrics fontMetrics, TextOptions options, bool isVertical)
+    public static void SetAdvance(IReadOnlyList<GlyphMetrics> metrics, GlyphShapingData data, FontMetrics fontMetrics, ShapingContext context, bool isVertical)
     {
         // A ligature that formed from the space keeps the advance that the font gives it.
         if (data.SpaceFallback is SpaceFallbackKind.None or SpaceFallbackKind.Space || data.IsLigated)
@@ -105,7 +105,7 @@ internal static class SpaceFallback
         for (int i = 0; i < metrics.Count; i++)
         {
             GlyphMetrics glyph = metrics[i];
-            int advance = GetAdvance(data, fontMetrics, options, isVertical, isVertical ? glyph.AdvanceHeight : glyph.AdvanceWidth);
+            int advance = GetAdvance(data, fontMetrics, context, isVertical, isVertical ? glyph.AdvanceHeight : glyph.AdvanceWidth);
             if (isVertical)
             {
                 glyph.SetAdvanceHeight(advance);
@@ -117,7 +117,7 @@ internal static class SpaceFallback
         }
     }
 
-    private static int GetAdvance(GlyphShapingData data, FontMetrics fontMetrics, TextOptions options, bool isVertical, int spaceAdvance)
+    private static int GetAdvance(GlyphShapingData data, FontMetrics fontMetrics, ShapingContext context, bool isVertical, int spaceAdvance)
     {
         int em = fontMetrics.UnitsPerEm;
         SpaceFallbackKind kind = data.SpaceFallback;
@@ -132,7 +132,7 @@ internal static class SpaceFallback
             case SpaceFallbackKind.Figure:
                 for (uint digit = '0'; digit <= '9'; digit++)
                 {
-                    if (TryGetAdvance(digit, data, fontMetrics, options, isVertical, out int advance))
+                    if (TryGetAdvance(digit, data, fontMetrics, context, isVertical, out int advance))
                     {
                         return advance;
                     }
@@ -141,8 +141,8 @@ internal static class SpaceFallback
                 return spaceAdvance;
 
             case SpaceFallbackKind.Punctuation:
-                return TryGetAdvance('.', data, fontMetrics, options, isVertical, out int stop)
-                    || TryGetAdvance(',', data, fontMetrics, options, isVertical, out stop)
+                return TryGetAdvance('.', data, fontMetrics, context, isVertical, out int stop)
+                    || TryGetAdvance(',', data, fontMetrics, context, isVertical, out stop)
                     ? stop
                     : spaceAdvance;
 
@@ -152,7 +152,7 @@ internal static class SpaceFallback
         }
     }
 
-    private static bool TryGetAdvance(uint codePoint, GlyphShapingData data, FontMetrics fontMetrics, TextOptions options, bool isVertical, out int advance)
+    private static bool TryGetAdvance(uint codePoint, GlyphShapingData data, FontMetrics fontMetrics, ShapingContext context, bool isVertical, out int advance)
     {
         CodePoint character = new(codePoint);
         if (!fontMetrics.TryGetGlyphId(character, out ushort glyphId) || glyphId == 0)
@@ -166,8 +166,8 @@ internal static class SpaceFallback
             glyphId,
             data.TextRun.TextAttributes,
             data.TextRun.TextDecorations,
-            options.LayoutMode,
-            options.ColorFontSupport)[0];
+            context.LayoutMode,
+            context.ColorFontSupport)[0];
 
         advance = isVertical ? glyph.AdvanceHeight : glyph.AdvanceWidth;
         return true;

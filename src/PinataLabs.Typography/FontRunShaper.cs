@@ -16,19 +16,19 @@ namespace PinataLabs.Typography;
 internal static class FontRunShaper
 {
     /// <summary>
-    /// Shapes a text of one font, one direction and, when the options name it, one script: the same steps as the layout
+    /// Shapes a text of one font, one direction and, when the context names it, one script: the same steps as the layout
     /// takes for one text run, with GPOS and the kerning after them. The text is not split into lines or into bidi runs.
     /// </summary>
     /// <param name="font">The font of the text.</param>
     /// <param name="text">The text.</param>
-    /// <param name="options">The options of the shaping.</param>
+    /// <param name="context">The shaping context of the text.</param>
     /// <param name="direction">The direction of every character, which is not <see cref="TextDirection.Auto"/>.</param>
     /// <param name="style">The run whose text attributes and decorations the glyphs take, or <see langword="null"/> for none.</param>
     /// <returns>The glyphs of the text in logical order, with their advances and offsets in font units.</returns>
-    public static GlyphPositioningCollection Shape(Font font, ReadOnlySpan<char> text, TextOptions options, TextDirection direction, TextRun? style = null)
+    public static GlyphPositioningCollection Shape(Font font, ReadOnlySpan<char> text, ShapingContext context, TextDirection direction, TextRun? style = null)
     {
-        GlyphSubstitutionCollection substitutions = new(options);
-        GlyphPositioningCollection positionings = new(options);
+        GlyphSubstitutionCollection substitutions = new(context);
+        GlyphPositioningCollection positionings = new(context);
         TextRun[] textRuns =
         [
             new()
@@ -222,7 +222,7 @@ internal static class FontRunShaper
     /// </summary>
     private static void SubstituteVerticalForms(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
     {
-        LayoutMode layoutMode = collection.TextOptions.LayoutMode;
+        LayoutMode layoutMode = collection.Context.LayoutMode;
         if (!(layoutMode.IsVertical() || layoutMode.IsVerticalMixed()) || HasVertFeature(fontMetrics))
         {
             return;

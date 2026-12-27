@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography.Tests;
@@ -25,8 +26,8 @@ internal static class CharacterFallback
     public static List<GlyphMetrics> Shape(string text, Font font, Font fallback)
     {
         TextOptions options = new(font) { FallbackFontFamilies = [fallback.Family] };
-        GlyphSubstitutionCollection substitutions = new(options);
-        GlyphPositioningCollection positionings = new(options);
+        GlyphSubstitutionCollection substitutions = new(new ShapingContext(options));
+        GlyphPositioningCollection positionings = new(new ShapingContext(options));
         TextRun[] textRuns = [new() { Start = 0, End = text.GetGraphemeCount(), Font = font }];
         int codePoints = CodePoint.GetCodePointCount(text);
         BidiRun[] bidiRuns = [new(BidiCharacterType.LeftToRight, 0, 0, codePoints)];

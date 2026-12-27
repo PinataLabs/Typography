@@ -384,12 +384,12 @@ public abstract class FontMetrics
 
     /// <summary>
     /// Gets a value indicating whether the GPOS language system that the font uses for the script and the language
-    /// lists a <c>mark</c> feature, and the options did not turn it off.
+    /// lists a <c>mark</c> feature, and the caller did not turn it off.
     /// </summary>
     /// <param name="script">The script of the text.</param>
-    /// <param name="options">The options of the text, which give its language and the features that are off.</param>
+    /// <param name="context">The shaping context of the text, which gives its language and the features that are off.</param>
     /// <returns><see langword="true"/> if the font attaches marks for the script.</returns>
-    internal abstract bool HasMarkPositioning(ScriptClass script, TextOptions options);
+    internal abstract bool HasMarkPositioning(ScriptClass script, ShapingContext context);
 
     /// <summary>
     /// Gets the bounds of a glyph that has a COLR version 1 paint graph. They are the clip box of the glyph when it has one,

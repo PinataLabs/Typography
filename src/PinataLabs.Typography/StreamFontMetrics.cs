@@ -470,9 +470,9 @@ internal partial class StreamFontMetrics : FontMetrics
     }
 
     /// <inheritdoc/>
-    internal override bool HasMarkPositioning(ScriptClass script, TextOptions options)
+    internal override bool HasMarkPositioning(ScriptClass script, ShapingContext context)
         => this.positioning is GPosTable gpos
-        && gpos.HasFeature(script, GPosTable.MarkTag, options.Language, ShaperFactory.Create(script, this.substitution.GetScriptTag(script), options).DisabledFeatureTags);
+        && gpos.HasFeature(script, GPosTable.MarkTag, context.Language, ShaperFactory.Create(script, this.substitution.GetScriptTag(script), context).DisabledFeatureTags);
 
     /// <inheritdoc/>
     internal override void ApplySubstitution(GlyphSubstitutionCollection collection)
