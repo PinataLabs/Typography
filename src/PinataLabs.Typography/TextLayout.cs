@@ -130,8 +130,6 @@ internal static class TextLayout
 
         LayoutMode layoutMode = options.LayoutMode;
         ShapingContext context = new(options);
-        GlyphSubstitutionCollection substitutions = new(context);
-        GlyphPositioningCollection positionings = new(context);
 
         // Analyse the text for bidi directional runs.
         // A fixed text direction sets the paragraph embedding level only (UAX #9 HL1),
@@ -167,85 +165,10 @@ internal static class TextLayout
 
         BidiRun[] bidiRuns = BidiRun.CoalesceLevels(bidi.ResolvedLevels).ToArray();
 
-        // Incrementally build out collection of glyphs.
         IReadOnlyList<TextRun> textRuns = BuildTextRuns(text, options);
         TextRun.SetShapingContexts(textRuns, options, context);
 
-        // First do multiple font runs using the individual text runs.
-        bool complete = true;
-        int textRunIndex = 0;
-        int codePointIndex = 0;
-        int bidiRunIndex = 0;
-        int runCharStart = 0;
-        foreach (TextRun textRun in textRuns)
-        {
-            // The runs follow each other, so each starts where the one before it ends.
-            ReadOnlySpan<char> runText = textRun.Slice(text);
-            if (!FontRunShaper.Shape(
-                runText,
-                text[..runCharStart],
-                text[(runCharStart + runText.Length)..],
-                textRun.Start,
-                textRuns,
-                ref textRunIndex,
-                ref codePointIndex,
-                ref bidiRunIndex,
-                null,
-                textRun.Font!,
-                bidiRuns,
-                substitutions,
-                positionings))
-            {
-                complete = false;
-            }
-
-            runCharStart += runText.Length;
-        }
-
-        if (!complete)
-        {
-            // Finally try our fallback fonts. Each shapes the whole text.
-            FontRunShaper.ShapeFallbacks(text, textRuns, fallbackFonts, bidiRuns, substitutions, positionings);
-        }
-
-        // Update the positions of the glyphs in the completed collection.
-        // Each set of metrics is associated with single font and will only be updated
-        // by that font so it's safe to use a single collection.
-        // A font positions all of its glyphs in one pass, so the text runs and fallbacks that share it take one turn.
-        HashSet<FontMetrics> positioned = [];
-        foreach (TextRun textRun in textRuns)
-        {
-            if (positioned.Add(textRun.Font!.FontMetrics))
-            {
-                textRun.Font.FontMetrics.UpdatePositions(positionings);
-            }
-        }
-
-        // The glyphs come from more than one font only when text runs of two fonts or a fallback font drew them.
-        bool hasManyFonts = positioned.Count > 1 || !complete;
-        foreach (Font font in fallbackFonts)
-        {
-            if (positioned.Add(font.FontMetrics))
-            {
-                font.FontMetrics.UpdatePositions(positionings);
-            }
-        }
-
-        positionings.HideDefaultIgnorables();
-
-        // A cluster whose base and marks come from two fonts takes the places of its marks once both fonts have
-        // positioned their own glyphs.
-        if (hasManyFonts)
-        {
-            FallbackMarkPositioner.PlaceMarksAcrossFonts(positionings);
-        }
-
-        ArabicShaper.ApplyStretch(positionings);
-        foreach (TextRun textRun in textRuns)
-        {
-            textRun.ShapingContext!.ReleasePlans();
-        }
-
+        GlyphPositioningCollection positionings = TextRunsShaper.Shape(text, textRuns, fallbackFonts, bidiRuns, context);
         SoftHyphens? softHyphens = SoftHyphens.Create(text, options, textRuns, textRuns.Select(run => run.Font!).Concat(fallbackFonts), bidiLevels.Levels, positionings);
         return BreakLines(text, options, bidiLevels, positionings, layoutMode, softHyphens);
     }

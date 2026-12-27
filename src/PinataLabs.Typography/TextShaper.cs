@@ -53,7 +53,7 @@ public static class TextShaper
         ScriptClass? script = options.Script is ScriptClass.Common or ScriptClass.Inherited or ScriptClass.Unknown ? null : options.Script;
         TextDirection direction = options.Direction == TextDirection.Auto ? GetAutoDirection(text, script) : options.Direction;
         ShapingContext context = new(ResolvedFeatures.Of([], options.Features, KerningMode.Standard), options.Language, script);
-        GlyphPositioningCollection positionings = FontRunShaper.Shape(font, text, context, direction);
+        GlyphPositioningCollection positionings = TextRunsShaper.Shape(font, text, context, direction);
 
         ShapedGlyph[] glyphs = new ShapedGlyph[positionings.Count];
         for (int i = 0; i < glyphs.Length; i++)
