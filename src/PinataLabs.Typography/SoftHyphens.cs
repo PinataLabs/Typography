@@ -412,11 +412,8 @@ internal sealed class SoftHyphens
             return null;
         }
 
-        // A color glyph is drawn plain, as one glyph. A script that the options name holds for the hyphen as for its word.
-        TextOptions runOptions = run.ShapingOptions ?? this.options;
-        TextOptions shaping = runOptions.ForShaping(runOptions.Features, runOptions.Language, runOptions.ResolvedFeatures);
-        shaping.Script = runOptions.Script ?? script;
-        shaping.ColorFontSupport = ColorFontSupport.None;
+        // A color glyph is drawn plain, as one glyph.
+        ShapingContext context = run.ShapingContext!.ForPlainText(script);
 
         foreach (char hyphen in HyphenCharacters)
         {
@@ -425,7 +422,7 @@ internal sealed class SoftHyphens
                 continue;
             }
 
-            GlyphPositioningCollection positionings = FontRunShaper.Shape(font, [hyphen], shaping, direction, run);
+            GlyphPositioningCollection positionings = TextRunsShaper.Shape(font, [hyphen], context, direction, run);
             if (positionings.Count == 0)
             {
                 return null;

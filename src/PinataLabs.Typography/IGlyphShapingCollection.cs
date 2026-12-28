@@ -17,9 +17,10 @@ internal interface IGlyphShapingCollection
     int Count { get; }
 
     /// <summary>
-    /// Gets the text options used by this collection.
+    /// Gets the shaping context of the glyphs whose text run has none of its own. The contexts of the text runs of one text
+    /// have the layout mode, the fallback fonts and the color font support of this one.
     /// </summary>
-    TextOptions TextOptions { get; }
+    ShapingContext Context { get; }
 
     /// <summary>
     /// Gets the index of the first glyph of the run that the GSUB or GPOS table shapes, which

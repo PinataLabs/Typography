@@ -57,8 +57,8 @@ internal sealed class KhmerShaper : DefaultShaper
         { 0x17C5, [0x17C1, 0x17C5] }
     };
 
-    public KhmerShaper(ScriptClass script, TextOptions textOptions)
-        : base(script, MarkZeroingMode.None, textOptions, ManualJoinerFeatures, FeatureOverrides)
+    public KhmerShaper(ScriptClass script, ShapingContext context)
+        : base(script, MarkZeroingMode.None, context, ManualJoinerFeatures, FeatureOverrides)
     {
     }
 

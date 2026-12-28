@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using PinataLabs.Typography.Unicode;
 
@@ -89,13 +90,13 @@ internal class DefaultShaper : BaseShaper
 
     private readonly IReadOnlyDictionary<Tag, bool> featureOverrides;
 
-    internal DefaultShaper(ScriptClass script, TextOptions textOptions)
-        : this(script, MarkZeroingMode.PostGpos, textOptions)
+    internal DefaultShaper(ScriptClass script, ShapingContext context)
+        : this(script, MarkZeroingMode.PostGpos, context)
     {
     }
 
-    protected DefaultShaper(ScriptClass script, MarkZeroingMode markZeroingMode, TextOptions textOptions)
-        : this(script, markZeroingMode, textOptions, CommonManualJoiners)
+    protected DefaultShaper(ScriptClass script, MarkZeroingMode markZeroingMode, ShapingContext context)
+        : this(script, markZeroingMode, context, CommonManualJoiners)
     {
     }
 
@@ -104,7 +105,7 @@ internal class DefaultShaper : BaseShaper
     /// </summary>
     /// <param name="script">The script of the text.</param>
     /// <param name="markZeroingMode">When the advances of marks are zeroed.</param>
-    /// <param name="textOptions">The text options.</param>
+    /// <param name="context">The shaping context of the text.</param>
     /// <param name="manualJoiners">
     /// The joiners that the lookups of each feature do not skip, by the tag of the feature. A feature that it does not
     /// list skips them wherever HarfBuzz does by default. Make it with <see cref="WithCommonManualJoiners"/>.
@@ -117,13 +118,13 @@ internal class DefaultShaper : BaseShaper
     protected DefaultShaper(
         ScriptClass script,
         MarkZeroingMode markZeroingMode,
-        TextOptions textOptions,
+        ShapingContext context,
         IReadOnlyDictionary<Tag, ManualJoiners> manualJoiners,
         IReadOnlyDictionary<Tag, bool>? featureOverrides = null)
     {
         this.ScriptClass = script;
         this.MarkZeroingMode = markZeroingMode;
-        ResolvedFeatures features = textOptions.ResolvedFeatures;
+        ResolvedFeatures features = context.Features;
         this.kerningMode = features.KerningMode;
         this.featureTags = features.Enabled;
         this.manualJoiners = manualJoiners;
@@ -187,7 +188,7 @@ internal class DefaultShaper : BaseShaper
 
         // Add horizontal or vertical features. The choice is made per glyph so that, in vertical mixed
         // layouts, rotated glyphs keep their horizontal features while upright glyphs get `vert`.
-        LayoutMode layoutMode = collection.TextOptions.LayoutMode;
+        LayoutMode layoutMode = collection.Context.LayoutMode;
         for (int i = index; i < index + count; i++)
         {
             if (!collection[i].IsInUprightRun)
@@ -272,7 +273,7 @@ internal class DefaultShaper : BaseShaper
             return;
         }
 
-        bool hasFallbackFonts = substitutionCollection.TextOptions.FallbackFontFamilies?.Count > 0;
+        bool hasFallbackFonts = substitutionCollection.Context.HasFallbackFonts;
         Span<ushort> ids = stackalloc ushort[16];
         for (int i = index + count - 1; i >= index; i--)
         {
@@ -354,6 +355,7 @@ internal class DefaultShaper : BaseShaper
             return;
         }
 
+        Debug.Assert(!this.IsPlanned, "A planned shaper only assigns features. A new one would change the plan of the runs before.");
         if (this.openStage is null || preAction is not null)
         {
             this.openStage = new ShapingStage(preAction);
@@ -469,7 +471,7 @@ internal class DefaultShaper : BaseShaper
                 last++;
             }
 
-            if (first == i || last == i + 1 || !this.HasFractionFeatures(substitutionCollection.GetFontMetrics(slash), collection.TextOptions.Language))
+            if (first == i || last == i + 1 || !this.HasFractionFeatures(substitutionCollection.GetFontMetrics(slash), ShapingRunEnumerator.GetContext(collection, i).Language))
             {
                 continue;
             }

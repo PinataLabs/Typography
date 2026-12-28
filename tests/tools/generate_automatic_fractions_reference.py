@@ -18,7 +18,13 @@ slash its .frac glyph. Each text is a letter of the script, so that the run goes
 slash. The Latin row goes to the default shaper.
 
 Each row holds the name of the shaper, the text and the glyph IDs that HarfBuzz gives. AutomaticFractionsTests reads the
-reference. The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
+reference.
+
+It also builds AutomaticFractionsLanguage.ttf and writes AutomaticFractionsLanguage.harfbuzz.json (issue #357). The
+language system `TRK ` of latn has frac, numr and dnom, and the default one has numr alone, so the language of the buffer
+decides whether a fraction forms. Each row holds a language system tag, the text and the glyph IDs.
+
+The output is deterministic for one HarfBuzz version. Each reference records the version that wrote it.
 """
 
 import os
@@ -29,6 +35,8 @@ from harfbuzz_reference import FONTS, build_font, load_font, write_reference
 
 FONT = "AutomaticFractions.ttf"
 REFERENCE = os.path.join(FONTS, "AutomaticFractions.harfbuzz.json")
+LANGUAGE_FONT = "AutomaticFractionsLanguage.ttf"
+LANGUAGE_REFERENCE = os.path.join(FONTS, "AutomaticFractionsLanguage.harfbuzz.json")
 
 FRACTION_SLASH = 0x2044
 DIGITS = list(range(0x30, 0x3A))
@@ -42,6 +50,9 @@ SHAPERS = [
     ("Default", "latn", 0x0061),
 ]
 
+# The BCP 47 tag that HarfBuzz takes for each language system tag of the rows. The font has no language system `AZE `.
+LANGUAGES = {"TRK ": "tr", "AZE ": "az"}
+
 
 def features():
     fea = "languagesystem DFLT dflt;\n" + "".join("languagesystem %s dflt;\n" % tag for _, tag, _ in SHAPERS)
@@ -53,10 +64,23 @@ def features():
     return fea
 
 
-def shape(font, text):
+def language_features():
+    numr = "".join("  sub u%04X by u%04X.numr;\n" % (d, d) for d in DIGITS)
+    dnom = "".join("  sub u%04X by u%04X.dnom;\n" % (d, d) for d in DIGITS)
+    frac = "  sub u%04X by u%04X.frac;\n" % (FRACTION_SLASH, FRACTION_SLASH)
+    fea = "languagesystem latn dflt;\nlanguagesystem latn TRK;\n"
+    fea += "feature numr {\n%s} numr;\n" % numr
+    for feature, rules in (("dnom", dnom), ("frac", frac)):
+        fea += "feature %s {\n  script latn;\n  language TRK exclude_dflt;\n%s} %s;\n" % (feature, rules, feature)
+    return fea
+
+
+def shape(font, text, language=None):
     buffer = hb.Buffer()
     buffer.add_str(text)
     buffer.guess_segment_properties()
+    if language is not None:
+        buffer.language = LANGUAGES[language]
     hb.shape(font, buffer)
     return [info.codepoint for info in buffer.glyph_infos]
 
@@ -71,6 +95,10 @@ def main():
         text = chr(letter) + "12" + chr(FRACTION_SLASH) + "34"
         rows.append([shaper, text, shape(font, text)])
     write_reference(REFERENCE, rows, font=FONT)
+
+    font = load_font(build_font(LANGUAGE_FONT, sorted([*DIGITS, FRACTION_SLASH, 0x61]), language_features(), extra_glyphs=glyphs))
+    text = "a12" + chr(FRACTION_SLASH) + "34"
+    write_reference(LANGUAGE_REFERENCE, [[tag, text, shape(font, text, tag)] for tag in LANGUAGES], font=LANGUAGE_FONT)
 
 
 if __name__ == "__main__":

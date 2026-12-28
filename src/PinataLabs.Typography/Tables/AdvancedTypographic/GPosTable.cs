@@ -159,17 +159,17 @@ internal class GPosTable : Table
                 collection.ReverseGlyphs(index, count);
             }
 
-            // As in HarfBuzz, the script of the GSUB table chooses the shaper for both tables.
-            Tag substitutionScript = fontMetrics.GetGSubTable().GetScriptTag(current);
-            TextOptions options = runs.Options;
-            BaseShaper shaper = ShaperFactory.Create(current, substitutionScript, options, collection[index].IsInUprightRun);
+            ShapingContext context = runs.Context;
+
+            // As in HarfBuzz, both tables share the shaper, which the script of the GSUB table chooses.
+            BaseShaper shaper = context.GetPlan(fontMetrics, current, collection[index]);
 
             if (shaper.MarkZeroingMode == MarkZeroingMode.PreGPos)
             {
                 ZeroMarkAdvances(fontMetrics, collection, index, count);
             }
 
-            // Plan positioning features for each glyph.
+            // Assign the planned features to each glyph.
             shaper.Plan(collection, index, count);
 
             // Positioning has no stage boundaries. The shapers pause only between substitutions, and
@@ -181,11 +181,11 @@ internal class GPosTable : Table
                 features.AddRange(stage.Features);
             }
 
-            bool withRequiredFeature = options.ResolvedFeatures.KerningMode != KerningMode.None
-                || !this.RequiredFeatureIsKerning(current, options.Language);
+            bool withRequiredFeature = context.Features.KerningMode != KerningMode.None
+                || !this.RequiredFeatureIsKerning(current, context.Language);
 
             IReadOnlyList<PlannedFeature> enabledFeatures = LookupFeatures.WithoutDisabled(features, shaper.DisabledFeatureTags);
-            if (LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, enabledFeatures, current, options.Language, withRequiredFeature, positioning: true, out List<(ushort Index, LookupFeatures Features)>? lookups))
+            if (LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, enabledFeatures, current, context.Language, withRequiredFeature, positioning: true, out List<(ushort Index, LookupFeatures Features)>? lookups))
             {
                 // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
                 collection.SetRun(index, count);

@@ -435,12 +435,12 @@ public class VerticalGlyphFormTests
     {
         Font font = FakeFont.CreateFont(text);
         TextOptions options = new(font) { LayoutMode = mode, FeatureTags = featureTags };
-        GlyphSubstitutionCollection collection = new(options);
+        GlyphSubstitutionCollection collection = new(new ShapingContext(options));
         collection.AddGlyph(1, CodePoint.DecodeFromUtf16At(text, 0), TextDirection.LeftToRight, new TextRun { Start = 0, End = 1, Font = font }, 0, 0, 0);
         collection[0].HasVerticalForm = hasVerticalForm;
         collection.ResolveRunOrientations();
 
-        new DefaultShaper(ScriptClass.Common, options).Plan(collection, 0, 1);
+        new DefaultShaper(ScriptClass.Common, new ShapingContext(options)).Plan(collection, 0, 1);
 
         return collection[0].Features.Select(f => f.Tag.ToString()).ToList();
     }

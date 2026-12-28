@@ -69,9 +69,9 @@ internal sealed class UniversalShaper : DefaultShaper
     /// </summary>
     /// <param name="script">The script of the text.</param>
     /// <param name="joinsLetters">Whether the letters of the script join as Arabic letters do.</param>
-    /// <param name="textOptions">The text options.</param>
-    public UniversalShaper(ScriptClass script, bool joinsLetters, TextOptions textOptions)
-       : base(script, MarkZeroingMode.PreGPos, textOptions, ManualJoinerFeatures)
+    /// <param name="context">The shaping context of the text.</param>
+    public UniversalShaper(ScriptClass script, bool joinsLetters, ShapingContext context)
+       : base(script, MarkZeroingMode.PreGPos, context, ManualJoinerFeatures)
         => this.joinsLetters = joinsLetters;
 
     /// <inheritdoc/>

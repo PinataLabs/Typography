@@ -52,14 +52,14 @@ internal sealed class IndicShaper : DefaultShaper
 
     private const int DottedCircle = 0x25cc;
 
-    private readonly TextOptions textOptions;
+    private readonly ShapingContext context;
     private ShapingConfiguration indicConfiguration;
     private readonly bool isOldSpec;
 
-    public IndicShaper(ScriptClass script, Tag unicodeScriptTag, TextOptions textOptions)
-        : base(script, MarkZeroingMode.None, textOptions, ManualJoinerFeatures, FeatureOverrides)
+    public IndicShaper(ScriptClass script, Tag unicodeScriptTag, ShapingContext context)
+        : base(script, MarkZeroingMode.None, context, ManualJoinerFeatures, FeatureOverrides)
     {
-        this.textOptions = textOptions;
+        this.context = context;
 
         if (IndicConfigurations.ContainsKey(script))
         {
@@ -191,7 +191,7 @@ internal sealed class IndicShaper : DefaultShaper
 
         // Create a reusable temporary substitution collection and buffer to allow checking whether
         // certain combinations will be substituted.
-        GlyphSubstitutionCollection tempCollection = new(this.textOptions) { FontMetrics = substitutionCollection.FontMetrics };
+        GlyphSubstitutionCollection tempCollection = new(this.context) { FontMetrics = substitutionCollection.FontMetrics };
         Span<GlyphShapingData> tempBuffer = new GlyphShapingData[3];
 
         ShapingConfiguration indicConfiguration = this.indicConfiguration;
@@ -862,7 +862,7 @@ internal sealed class IndicShaper : DefaultShaper
     // As in HarfBuzz, the font has a feature for the run when the language system of its language lists it and the caller
     // left it on.
     private bool HasFeature(GSubTable gSubTable, in Tag featureTag, GlyphSubstitutionCollection collection)
-        => gSubTable.TryGetFeatureLookups(in featureTag, this.ScriptClass, this.textOptions.Language, this.DisabledFeatureTags, out _);
+        => gSubTable.TryGetFeatureLookups(in featureTag, this.ScriptClass, this.context.Language, this.DisabledFeatureTags, out _);
 
     private bool WouldSubstitute(GlyphSubstitutionCollection collection, in Tag featureTag, ReadOnlySpan<GlyphShapingData> buffer)
     {

@@ -47,13 +47,27 @@ namespace PinataLabs.Typography.Unicode;
 public sealed class BidiParagraph
 {
     private readonly string text;
-    private readonly BidiCharacterType[] types;
+
+    // The index of the first code unit of each code point of the text, then the length of the text.
+    private readonly int[] codePointStarts;
+
+    // The bidi type and the level before rule L1 of each code point of the text.
+    private readonly ReadOnlyArraySlice<BidiCharacterType> types;
     private readonly sbyte[] resolvedLevels;
     private readonly byte[] levels;
 
-    private BidiParagraph(string text, BidiCharacterType[] types, sbyte[] resolvedLevels, byte[] levels, int start, int length, byte paragraphLevel)
+    private BidiParagraph(
+        string text,
+        int[] codePointStarts,
+        ReadOnlyArraySlice<BidiCharacterType> types,
+        sbyte[] resolvedLevels,
+        byte[] levels,
+        int start,
+        int length,
+        byte paragraphLevel)
     {
         this.text = text;
+        this.codePointStarts = codePointStarts;
         this.types = types;
         this.resolvedLevels = resolvedLevels;
         this.levels = levels;
@@ -107,7 +121,7 @@ public sealed class BidiParagraph
             throw new ArgumentOutOfRangeException(nameof(index));
         }
 
-        return BidiAlgorithm.IsRemovedByX9(this.types[this.Start + index]);
+        return BidiAlgorithm.IsRemovedByX9(this.types[this.GetCodePointIndex(this.Start + index)]);
     }
 
     /// <summary>
@@ -187,9 +201,8 @@ public sealed class BidiParagraph
         bidi.Process(data, resetWhitespace: false);
 
         string copy = text.ToString();
-        var types = new BidiCharacterType[text.Length];
-        var resolvedLevels = new sbyte[text.Length];
-        var paragraphLevels = new sbyte[text.Length];
+        sbyte[] resolvedLevels = bidi.ResolvedLevels.Span.ToArray();
+        int[] codePointStarts = new int[resolvedLevels.Length + 1];
         var levels = new byte[text.Length];
         var paragraphs = new BidiParagraph[bidi.Paragraphs.Count];
         int codePointIndex = 0;
@@ -198,34 +211,24 @@ public sealed class BidiParagraph
         for (int p = 0; p < paragraphs.Length; p++)
         {
             BidiAlgorithm.Paragraph paragraph = bidi.Paragraphs[p];
+
+            // Levels has rule L1 applied to the paragraph as one line.
+            sbyte[] paragraphLevels = resolvedLevels.AsSpan(paragraph.Start, paragraph.Length).ToArray();
+            BidiAlgorithm.ResetWhitespaceLevels(data.Types.Slice(paragraph.Start, paragraph.Length), paragraphLevels, paragraph.Level);
+
             int start = unit;
             for (; codePointIndex < paragraph.End && enumerator.MoveNext(); codePointIndex++)
             {
+                codePointStarts[codePointIndex] = unit;
                 int width = enumerator.Current.Utf16SequenceLength;
-                for (int i = 0; i < width; i++)
-                {
-                    types[unit + i] = data.Types[codePointIndex];
-                    resolvedLevels[unit + i] = bidi.ResolvedLevels[codePointIndex];
-                }
-
+                levels.AsSpan(unit, width).Fill((byte)paragraphLevels[codePointIndex - paragraph.Start]);
                 unit += width;
             }
 
-            // Levels has rule L1 applied to the paragraph as one line.
-            Array.Copy(resolvedLevels, start, paragraphLevels, start, unit - start);
-            BidiAlgorithm.ResetWhitespaceLevels(
-                new ReadOnlyArraySlice<BidiCharacterType>(types, start, unit - start),
-                new ArraySlice<sbyte>(paragraphLevels, start, unit - start),
-                paragraph.Level);
-
-            for (int i = start; i < unit; i++)
-            {
-                levels[i] = (byte)paragraphLevels[i];
-            }
-
-            paragraphs[p] = new BidiParagraph(copy, types, resolvedLevels, levels, start, unit - start, (byte)paragraph.Level);
+            paragraphs[p] = new BidiParagraph(copy, codePointStarts, data.Types, resolvedLevels, levels, start, unit - start, (byte)paragraph.Level);
         }
 
+        codePointStarts[^1] = text.Length;
         return paragraphs;
     }
 
@@ -259,16 +262,28 @@ public sealed class BidiParagraph
             return [];
         }
 
-        var lineLevels = new sbyte[lineLength];
-        Array.Copy(this.resolvedLevels, lineStart, lineLevels, 0, lineLength);
-        BidiAlgorithm.ResetWhitespaceLevels(
-            new ReadOnlyArraySlice<BidiCharacterType>(this.types, lineStart, lineLength),
-            lineLevels,
-            (sbyte)this.ParagraphLevel);
+        int first = this.GetCodePointIndex(lineStart);
+        int last = this.GetCodePointIndex(lineStart + lineLength);
+        List<BidiLevelRun> runs = [];
+        foreach (LineOrdering.Run run in LineOrdering.GetVisualRuns(this.types, this.resolvedLevels, first, last - first, (sbyte)this.ParagraphLevel))
+        {
+            this.AddKeptRuns(runs, run, first, last);
+        }
 
-        List<BidiLevelRun> runs = this.GetLogicalRuns(lineStart, lineLevels);
-        OrderVisually(runs);
         return [.. runs];
+    }
+
+    // Gives the index of the code point that holds a code unit, or the number of code points for the end of the text.
+    private int GetCodePointIndex(int index)
+    {
+        // Text with no surrogate pair has one code point for each code unit.
+        if (this.codePointStarts.Length == this.text.Length + 1)
+        {
+            return index;
+        }
+
+        int codePoint = Array.BinarySearch(this.codePointStarts, index);
+        return codePoint >= 0 ? codePoint : ~codePoint - 1;
     }
 
     private bool SplitsSurrogatePair(int index)
@@ -277,140 +292,70 @@ public sealed class BidiParagraph
         && char.IsHighSurrogate(this.text[index - 1])
         && char.IsLowSurrogate(this.text[index]);
 
-    private List<BidiLevelRun> GetLogicalRuns(int lineStart, sbyte[] lineLevels)
+    // Adds the parts of a visual run that a removed character other than a joiner does not take out, in visual order,
+    // once the joiners at each end of the run are in the run that they go with.
+    private void AddKeptRuns(List<BidiLevelRun> runs, LineOrdering.Run run, int lineStart, int lineEnd)
     {
-        var runs = new List<BidiLevelRun>();
-
-        // The open run is [runStart, runEnd), and runEnd includes the joiners after its last character.
-        int runStart = -1;
-        int runEnd = 0;
-        sbyte runLevel = 0;
-
-        // The joiners after the last character that is not removed, or since the last removed character that is not
-        // a joiner when no run is open.
-        int joinersStart = -1;
-        int joinersEnd = 0;
-        sbyte joinersLevel = 0;
-
-        for (int i = 0; i < lineLevels.Length; i++)
+        int first = runs.Count;
+        int end = this.MoveBoundaryOverJoiners(run.End, lineStart, lineEnd);
+        int start = this.MoveBoundaryOverJoiners(run.Start, lineStart, lineEnd);
+        for (int i = start; i < end; i++)
         {
-            int index = lineStart + i;
-            if (BidiAlgorithm.IsRemovedByX9(this.types[index]))
+            int partStart = i;
+            while (i < end && this.IsKept(i))
             {
-                if (IsJoiningControl(this.text[index]))
-                {
-                    if (joinersStart < 0)
-                    {
-                        joinersStart = index;
-                        joinersLevel = lineLevels[i];
-                    }
-
-                    joinersEnd = index + 1;
-                    if (runStart >= 0)
-                    {
-                        runEnd = joinersEnd;
-                    }
-                }
-                else
-                {
-                    EndRunsAtRemovedCharacter();
-                }
-
-                continue;
+                i++;
             }
 
-            if (runStart >= 0 && lineLevels[i] == runLevel)
+            if (i > partStart)
             {
-                runEnd = index + 1;
-                joinersStart = -1;
-                continue;
+                int unit = this.codePointStarts[partStart];
+                runs.Add(new BidiLevelRun(unit, this.codePointStarts[i] - unit, (byte)run.Level));
             }
-
-            int newStart = index;
-            if (runStart >= 0)
-            {
-                // The level changes here. The joiners before this character go with it when it joins to them.
-                if (joinersStart >= 0 && this.JoinsToPrevious(index))
-                {
-                    runEnd = joinersStart;
-                    newStart = joinersStart;
-                }
-
-                runs.Add(new BidiLevelRun(runStart, runEnd - runStart, (byte)runLevel));
-            }
-            else if (joinersStart >= 0)
-            {
-                newStart = joinersStart;
-            }
-
-            joinersStart = -1;
-            runStart = newStart;
-            runEnd = index + 1;
-            runLevel = lineLevels[i];
         }
 
-        EndRunsAtRemovedCharacter();
-        return runs;
-
-        void EndRunsAtRemovedCharacter()
+        if (run.IsRightToLeft)
         {
-            if (runStart >= 0)
-            {
-                runs.Add(new BidiLevelRun(runStart, runEnd - runStart, (byte)runLevel));
-                runStart = -1;
-            }
-            else if (joinersStart >= 0)
-            {
-                runs.Add(new BidiLevelRun(joinersStart, joinersEnd - joinersStart, (byte)joinersLevel));
-            }
-
-            joinersStart = -1;
+            runs.Reverse(first, runs.Count - first);
         }
     }
 
-    private bool JoinsToPrevious(int index)
+    // Moves the boundary between two runs to the start or to the end of the joiners around it. They go with the
+    // character before them, except when there is none, or when the character after them joins to it.
+    private int MoveBoundaryOverJoiners(int boundary, int lineStart, int lineEnd)
     {
-        CodePoint codePoint = CodePoint.DecodeFromUtf16At(this.text, index, out _);
+        if (boundary == lineStart || boundary == lineEnd)
+        {
+            return boundary;
+        }
+
+        int end = boundary;
+        while (end < lineEnd && this.IsJoiningControl(end))
+        {
+            end++;
+        }
+
+        int start = boundary;
+        while (start > lineStart && this.IsJoiningControl(start - 1))
+        {
+            start--;
+        }
+
+        bool followsCharacter = start > lineStart && !BidiAlgorithm.IsRemovedByX9(this.types[start - 1]);
+        bool precedesCharacter = end < lineEnd && !BidiAlgorithm.IsRemovedByX9(this.types[end]);
+        return followsCharacter && !(precedesCharacter && this.JoinsToPrevious(end)) ? end : start;
+    }
+
+    private bool IsKept(int codePointIndex)
+        => !BidiAlgorithm.IsRemovedByX9(this.types[codePointIndex]) || this.IsJoiningControl(codePointIndex);
+
+    private bool JoinsToPrevious(int codePointIndex)
+    {
+        CodePoint codePoint = CodePoint.DecodeFromUtf16At(this.text, this.codePointStarts[codePointIndex], out _);
         return CodePoint.GetArabicJoiningClass(codePoint).JoiningType
             is ArabicJoiningType.RightJoining or ArabicJoiningType.DualJoining or ArabicJoiningType.JoinCausing;
     }
 
-    private static bool IsJoiningControl(char c) => c is '\u200C' or '\u200D';
-
-    /// <summary>
-    /// Reorders the runs of a line into visual order. Implements rule L2.
-    /// </summary>
-    private static void OrderVisually(List<BidiLevelRun> runs)
-    {
-        int highest = 0;
-        int lowestOdd = int.MaxValue;
-        foreach (BidiLevelRun run in runs)
-        {
-            highest = Math.Max(highest, run.Level);
-            if (run.IsRightToLeft)
-            {
-                lowestOdd = Math.Min(lowestOdd, run.Level);
-            }
-        }
-
-        for (int level = highest; level >= lowestOdd; level--)
-        {
-            for (int i = 0; i < runs.Count; i++)
-            {
-                if (runs[i].Level < level)
-                {
-                    continue;
-                }
-
-                int end = i;
-                while (end + 1 < runs.Count && runs[end + 1].Level >= level)
-                {
-                    end++;
-                }
-
-                runs.Reverse(i, end - i + 1);
-                i = end;
-            }
-        }
-    }
+    private bool IsJoiningControl(int codePointIndex)
+        => this.text[this.codePointStarts[codePointIndex]] is '\u200C' or '\u200D';
 }

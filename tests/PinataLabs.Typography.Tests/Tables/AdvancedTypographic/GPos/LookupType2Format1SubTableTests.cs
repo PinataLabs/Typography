@@ -18,11 +18,11 @@ public class LookupType2Format1SubTableTests
         TextOptions options = new(font);
         TextRun run = new() { Start = 0, End = 2 };
 
-        GlyphSubstitutionCollection substitutions = new(options);
+        GlyphSubstitutionCollection substitutions = new(new ShapingContext(options));
         substitutions.AddGlyph(1, new CodePoint('A'), TextDirection.LeftToRight, run, 0, 0, 0);
         substitutions.AddGlyph(2, new CodePoint('B'), TextDirection.LeftToRight, run, 1, 1, 1);
 
-        GlyphPositioningCollection positionings = new(options);
+        GlyphPositioningCollection positionings = new(new ShapingContext(options));
         positionings.TryAdd(font, substitutions);
 
         LookupType2SubTable.LookupType2Format1SubTable subTable = new(new FixedCoverageTable(5), [], default, default);

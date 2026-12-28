@@ -48,7 +48,7 @@ Shaping is spread over several places that each rebuild the same inputs. This AD
 
 ### 4. Line ordering
 
-- The module takes the levels before L1, the code-point range of the line and the paragraph level. It applies L1 to a copy and returns the runs of the line in visual order, each with its code-point range and level. L2 is the reversal that `BidiParagraph` uses now; `LinearReOrder` is deleted.
+- The module takes the levels before L1, the code-point range of the line and the paragraph level. It applies L1 to a copy and returns the runs of the line in visual order, each with its code-point range and level. L2 is the reversal that `BidiParagraph` uses now; `LinearReOrder` is deleted. A caller can also run the two rules apart. `TextLine` does, because it changes the levels of some glyphs between them, and a code point without a glyph must not split a run.
 - `BidiParagraph` maps UTF-16 code units to code points. `TextLine` maps glyphs and keeps the rules that only glyphs have: a ligature takes the level of its first code point, a hyphen that replaces a soft hyphen takes the level before it, an upright glyph in vertical mixed text moves up one level, caret levels are stored, and a left-to-right paragraph skips ordering.
 - The joiner rule stays in each adapter, as it is today, until the issue that decides it is closed.
 - The first commit runs the `BidiCharacterTest.txt` ordering cases through layout. Cases that fail become issues and known exceptions.

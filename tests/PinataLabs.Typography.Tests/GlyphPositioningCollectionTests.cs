@@ -20,9 +20,9 @@ public class GlyphPositioningCollectionTests
     {
         Font font = FakeFont.CreateFont("A");
         TextOptions options = new(font);
-        GlyphSubstitutionCollection substitutions = new(options);
+        GlyphSubstitutionCollection substitutions = new(new ShapingContext(options));
         substitutions.AddGlyph(1, new CodePoint('A'), TextDirection.LeftToRight, new TextRun { Start = 0, End = 1 }, 0, 0, 0);
-        GlyphPositioningCollection collection = new(options);
+        GlyphPositioningCollection collection = new(new ShapingContext(options));
         collection.TryAdd(font, substitutions);
 
         GlyphShapingData data = collection[0];
@@ -44,7 +44,7 @@ public class GlyphPositioningCollectionTests
     {
         Font font = new FontCollection().Add(TestFonts.FontRunContextFile).CreateFont(12);
         TextOptions options = new(font);
-        GlyphSubstitutionCollection substitutions = new(options);
+        GlyphSubstitutionCollection substitutions = new(new ShapingContext(options));
         TextRun textRun = new() { Start = 0, End = 1, Font = font };
         CodePoint[] codePoints = [new('a'), new(0x034F)];
         for (int i = 0; i < codePoints.Length; i++)
@@ -53,7 +53,7 @@ public class GlyphPositioningCollectionTests
             substitutions.AddGlyph(glyphId, codePoints[i], TextDirection.LeftToRight, textRun, i, i, i);
         }
 
-        bool isComplete = new GlyphPositioningCollection(options).TryAdd(font, substitutions);
+        bool isComplete = new GlyphPositioningCollection(new ShapingContext(options)).TryAdd(font, substitutions);
 
         await Assert.That(isComplete).IsTrue();
     }
@@ -65,7 +65,7 @@ public class GlyphPositioningCollectionTests
     {
         Font font = new FontCollection().Add(TestFonts.FontRunContextFile).CreateFont(12);
         TextOptions options = new(font);
-        GlyphPositioningCollection collection = new(options);
+        GlyphPositioningCollection collection = new(new ShapingContext(options));
 
         bool isFirstComplete = collection.TryAdd(font, Substitutions(font, options, 'x', 0));
         bool isSecondComplete = collection.TryAdd(font, Substitutions(font, options, 'a', 1));
@@ -76,7 +76,7 @@ public class GlyphPositioningCollectionTests
 
     private static GlyphSubstitutionCollection Substitutions(Font font, TextOptions options, char character, int offset)
     {
-        GlyphSubstitutionCollection substitutions = new(options);
+        GlyphSubstitutionCollection substitutions = new(new ShapingContext(options));
         font.FontMetrics.TryGetGlyphId(new CodePoint(character), out ushort glyphId);
         TextRun textRun = new() { Start = offset, End = offset + 1, Font = font };
         substitutions.AddGlyph(glyphId, new CodePoint(character), TextDirection.LeftToRight, textRun, offset, offset, offset);
@@ -120,15 +120,13 @@ public class GlyphPositioningCollectionTests
     private static List<int> GetVerticalMixedRunLengths(string text, Font font, Font fallback, out int count)
     {
         TextOptions options = new(font) { LayoutMode = LayoutMode.VerticalMixedLeftRight };
-        GlyphSubstitutionCollection substitutions = new(options);
-        GlyphPositioningCollection positionings = new(options);
+        GlyphSubstitutionCollection substitutions = new(new ShapingContext(options));
+        GlyphPositioningCollection positionings = new(new ShapingContext(options));
         TextRun[] textRuns = [new() { Start = 0, End = text.GetGraphemeCount(), Font = font }];
         BidiRun[] bidiRuns = [new(BidiCharacterType.LeftToRight, 0, 0, CodePoint.GetCodePointCount(text))];
-        int textRunIndex = 0;
-        int codePointIndex = 0;
-        int bidiRunIndex = 0;
-        FontRunShaper.Shape(text, [], [], 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, null, font, bidiRuns, substitutions, positionings);
-        FontRunShaper.ShapeFallbacks(text, textRuns, [fallback], bidiRuns, substitutions, positionings);
+        TextRunsShaper.Cursor cursor = default;
+        TextRunsShaper.ShapeWithFont(text, text.Length, textRuns, ref cursor, null, font, bidiRuns, substitutions, positionings);
+        TextRunsShaper.ShapeFallbacks(text, textRuns, [fallback], bidiRuns, substitutions, positionings);
 
         List<int> runLengths = [];
         ShapingRunEnumerator runs = new(positionings);

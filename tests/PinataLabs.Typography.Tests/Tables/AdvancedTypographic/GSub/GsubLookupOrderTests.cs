@@ -72,7 +72,7 @@ public class GsubLookupOrderTests
         FontMetrics fontMetrics = font.FontMetrics;
         Tag liga = Tag.Parse("liga");
         Tag ss01 = Tag.Parse("ss01");
-        GlyphSubstitutionCollection collection = new(new TextOptions(font)) { FontMetrics = fontMetrics };
+        GlyphSubstitutionCollection collection = new(new ShapingContext(new TextOptions(font))) { FontMetrics = fontMetrics };
         TextRun run = new() { Start = 0, End = text.Length, Font = font };
         for (int i = 0; i < text.Length; i++)
         {
@@ -113,11 +113,11 @@ public class GsubLookupOrderTests
         const string text = "\u0628";
         Font font = FakeFont.CreateFont(text);
         TextOptions options = new(font) { LayoutMode = LayoutMode.VerticalRightLeft };
-        GlyphSubstitutionCollection collection = new(options);
+        GlyphSubstitutionCollection collection = new(new ShapingContext(options));
         collection.AddGlyph(1, CodePoint.DecodeFromUtf16At(text, 0), TextDirection.RightToLeft, new TextRun { Start = 0, End = 1, Font = font }, 0, 0, 0);
         collection.ResolveRunOrientations();
 
-        new ArabicShaper(ScriptClass.Arabic, options).Plan(collection, 0, 1);
+        new ArabicShaper(ScriptClass.Arabic, new ShapingContext(options)).Plan(collection, 0, 1);
 
         List<string> tags = collection[0].Features.Select(f => f.Tag.ToString()).ToList();
         await Assert.That(tags).Contains("vert");

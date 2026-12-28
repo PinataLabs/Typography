@@ -31,6 +31,11 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Automatic fractions follow the language of the text run. A `TextRun` whose `Language` differs from `TextOptions.Language`
+  formed a fraction, or not, by the features that the font has for the language of the options (#357).
+
 ## [1.1.1] - 2026-12-14
 
 ### Changed

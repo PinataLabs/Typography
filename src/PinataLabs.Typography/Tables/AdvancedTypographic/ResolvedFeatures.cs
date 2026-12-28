@@ -41,22 +41,36 @@ internal sealed class ResolvedFeatures : IEquatable<ResolvedFeatures>
     public KerningMode KerningMode { get; }
 
     /// <summary>
-    /// Resolves the features of the options. <see cref="TextOptions.ResolvedFeatures"/> keeps them for options that shape
-    /// text, so a shaper takes them from there.
+    /// Resolves the features of the options. <see cref="ShapingContext"/> keeps them for the shapers.
     /// </summary>
     /// <param name="options">The options.</param>
     /// <param name="runFeatures">The features of a text run, after those of the options, or <see langword="null"/>.</param>
     /// <returns>The features.</returns>
     public static ResolvedFeatures Of(TextOptions options, IReadOnlyList<ShapingFeature>? runFeatures = null)
+        => Of(options.FeatureTags, options.Features, options.KerningMode, runFeatures);
+
+    /// <summary>
+    /// Resolves the features of a text.
+    /// </summary>
+    /// <param name="featureTags">The features that are on, as <see cref="TextOptions.FeatureTags"/>.</param>
+    /// <param name="features">The features that are on or off, as <see cref="TextOptions.Features"/>.</param>
+    /// <param name="kerningMode">The kerning mode when no feature sets it.</param>
+    /// <param name="runFeatures">The features of a text run, after those of the text, or <see langword="null"/>.</param>
+    /// <returns>The features.</returns>
+    public static ResolvedFeatures Of(
+        IReadOnlyList<Tag> featureTags,
+        IReadOnlyList<ShapingFeature> features,
+        KerningMode kerningMode,
+        IReadOnlyList<ShapingFeature>? runFeatures = null)
     {
         List<Tag> tags = [];
         Dictionary<Tag, bool> settings = [];
-        foreach (Tag tag in options.FeatureTags)
+        foreach (Tag tag in featureTags)
         {
             Set(tag, true);
         }
 
-        Add(options.Features);
+        Add(features);
         if (runFeatures is not null)
         {
             Add(runFeatures);
@@ -70,8 +84,7 @@ internal sealed class ResolvedFeatures : IEquatable<ResolvedFeatures>
         }
 
         // Only an entry of Features overrides KerningMode. As in 1.0.1, kern in FeatureTags does not turn kerning on.
-        bool? kern = LastKern(runFeatures) ?? LastKern(options.Features);
-        KerningMode kerningMode = options.KerningMode;
+        bool? kern = LastKern(runFeatures) ?? LastKern(features);
         if (kern == false)
         {
             kerningMode = KerningMode.None;
