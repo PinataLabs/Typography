@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
@@ -203,6 +204,28 @@ public class CaretPositionTests
         await Assert.That(before.Start.X).IsEqualTo(TextMeasurer.MeasureAdvance("a", new TextOptions(Emoji)).Width).Within(Tolerance);
         await Assert.That(before.LineIndex).IsEqualTo(0);
         await Assert.That(before.Start.Y).IsEqualTo(line.Start.Y).Within(Tolerance);
+    }
+
+    // A joiner has no advance, and is in the grapheme of the character before it. It can be drawn in the run of the
+    // letter after it, away from its grapheme, and the caret of its grapheme still does not go over another letter.
+    [Test]
+    [Arguments("a \u200D\u0628\u0628")]
+    [Arguments("a\u200D\u0628\u0628")]
+    [Arguments("a \u0628\u0628\u200D")]
+    [Arguments("a \u0628\u0628\u200D\tb")]
+    [Arguments("\u0628\u0628\u200Da")]
+    public async Task AJoinerBetweenTwoLevels_AddsNoWidthToItsGrapheme(string value)
+    {
+        Font font = new FontCollection().Add(TestFonts.ArabicFontFile).CreateFont(24);
+        foreach (TextDirection direction in new[] { TextDirection.LeftToRight, TextDirection.RightToLeft })
+        {
+            LaidOutText text = TextMeasurer.Layout(value, new TextOptions(font) { TextDirection = direction });
+            float widths = Enumerable.Range(0, value.Length)
+                .Where(i => value[i] != '\u200D')
+                .Sum(i => Math.Abs(text.GetCaretPosition(i, trailing: true).Start.X - text.GetCaretPosition(i, trailing: false).Start.X));
+
+            await Assert.That(widths).IsEqualTo(text.Lines[0].Extent).Within(Tolerance);
+        }
     }
 
     [Test]

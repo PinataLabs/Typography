@@ -35,6 +35,14 @@ Unicode conformance suites to that version.
 
 - Automatic fractions follow the language of the text run. A `TextRun` whose `Language` differs from `TextOptions.Language`
   formed a fraction, or not, by the features that the font has for the language of the options (#357).
+- Layout puts a ZWNJ or ZWJ where `BidiParagraph.GetVisualRuns` puts it. Between two bidi levels, a joiner now goes with
+  the letter after it when that letter joins backward, and with the character before it otherwise. Layout kept it at the
+  level of the character before it, or at the paragraph level at the end of a line or before a tab (#358).
+- The caret and the selection of a letter with a ZWNJ or ZWJ after it cover that letter only. Where the bidi level changed
+  after the joiner, as in `a بب` + ZWJ in a left-to-right paragraph, those of the last letter covered the whole word
+  (#358).
+- A ZWJ between two bidi levels joins the Arabic letter after it, as in HarfBuzz 15.0.0. After a space, a bracket or a
+  ZWNJ, as in `(` + ZWJ + `س` in a left-to-right paragraph, the letter took its isolated form (#358).
 
 ## [1.1.1] - 2026-12-14
 

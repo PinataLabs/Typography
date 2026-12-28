@@ -151,7 +151,8 @@ internal static class TextLayout
             paragraphs = [.. paragraphs.Select(paragraph => paragraph with { Level = 0 })];
         }
 
-        BidiLevels bidiLevels = new(bidiData.Types, bidi.ResolvedLevels.Span.ToArray(), paragraphs);
+        CodePoint[]? codePoints = text.IndexOfAny('\u200C', '\u200D') < 0 ? null : [.. text.EnumerateCodePoints()];
+        BidiLevels bidiLevels = new(bidiData.Types, bidi.ResolvedLevels.Span.ToArray(), paragraphs, codePoints);
 
         // Shaping takes the directional runs of the levels with rule L1 applied to each paragraph as one line.
         // Shaping splits a font run by direction too, and comes before the lines, so where a line ends does not change it.
@@ -161,6 +162,7 @@ internal static class TextLayout
                 bidiData.Types.Slice(paragraph.Start, paragraph.Length),
                 bidi.ResolvedLevels.Slice(paragraph.Start, paragraph.Length),
                 paragraph.Level);
+            bidiLevels.MoveJoiners(bidi.ResolvedLevels.Slice(paragraph.Start, paragraph.Length).Span, paragraph.Start);
         }
 
         BidiRun[] bidiRuns = BidiRun.CoalesceLevels(bidi.ResolvedLevels).ToArray();
@@ -1225,12 +1227,26 @@ internal static class TextLayout
     /// <param name="Types">The bidi type of each codepoint.</param>
     /// <param name="Levels">The level of each codepoint, before rule L1.</param>
     /// <param name="Paragraphs">The paragraphs of the text, each with its embedding level (UAX #9 P1 to P3).</param>
-    internal readonly record struct BidiLevels(ReadOnlyArraySlice<BidiCharacterType> Types, sbyte[] Levels, BidiAlgorithm.Paragraph[] Paragraphs)
+    /// <param name="CodePoints">The codepoints, or <see langword="null"/> when none of them is a ZWNJ or a ZWJ.</param>
+    internal readonly record struct BidiLevels(ReadOnlyArraySlice<BidiCharacterType> Types, sbyte[] Levels, BidiAlgorithm.Paragraph[] Paragraphs, CodePoint[]? CodePoints)
     {
         /// <summary>
         /// Gets a value indicating whether the level of every paragraph and every codepoint is 0.
         /// </summary>
         public bool IsLeftToRight { get; } = Array.TrueForAll(Paragraphs, paragraph => paragraph.Level == 0) && Array.TrueForAll(Levels, level => level == 0);
+
+        /// <summary>
+        /// Gives each joiner of a line the level of the character it goes with, as <see cref="LineOrdering.MoveJoiners"/> does.
+        /// </summary>
+        /// <param name="lineLevels">The level of each codepoint of the line, after rule L1.</param>
+        /// <param name="lineStart">The index of the first codepoint of the line.</param>
+        public void MoveJoiners(Span<sbyte> lineLevels, int lineStart)
+        {
+            if (this.CodePoints is not null)
+            {
+                LineOrdering.MoveJoiners(this.Types.Slice(lineStart, lineLevels.Length), lineLevels, this.CodePoints.AsSpan(lineStart, lineLevels.Length));
+            }
+        }
     }
 
     internal sealed class TextBox
@@ -1640,7 +1656,8 @@ internal static class TextLayout
 
         /// <summary>
         /// Orders the glyphs of the line visually, as <see cref="LineOrdering"/> does. Rule L1 gives the levels of the
-        /// codepoints of the line. Each glyph takes the level of its first codepoint, and rule L2 orders the glyphs.
+        /// codepoints of the line, and a joiner takes that of the character it goes with. Each glyph takes the level of its
+        /// first codepoint, and rule L2 orders the glyphs.
         /// </summary>
         /// <param name="bidiLevels">The bidi types and levels of the text, before rule L1 for this line.</param>
         /// <param name="paragraphLevel">The embedding level of the paragraph that holds the line.</param>
@@ -1655,19 +1672,23 @@ internal static class TextLayout
             int lineLength = this.data[^1].Offset + 1 - lineStart;
             ReadOnlyArraySlice<BidiCharacterType> lineTypes = bidiLevels.Types.Slice(lineStart, lineLength);
             sbyte[] lineLevels = LineOrdering.GetLineLevels(bidiLevels.Types, bidiLevels.Levels, lineStart, lineLength, paragraphLevel);
+            bidiLevels.MoveJoiners(lineLevels, lineStart);
 
             // A character that rule X9 removes at the start of the line has no character before it on the line, and
             // keeps the level of the one before it in the paragraph, which ends the line before. It takes the level of
-            // the character after it, so it is drawn in that run, as BidiParagraph.GetVisualRuns draws a joiner there.
+            // the character after it, so it is drawn in that run. A joiner has the level of its run already.
             int first = 0;
             while (first < lineLength && BidiAlgorithm.IsRemovedByX9(lineTypes[first]))
             {
                 first++;
             }
 
-            if (first < lineLength)
+            for (int i = 0; i < first && first < lineLength; i++)
             {
-                lineLevels.AsSpan(0, first).Fill(lineLevels[first]);
+                if (bidiLevels.CodePoints is null || !LineOrdering.IsJoiner(bidiLevels.CodePoints[lineStart + i]))
+                {
+                    lineLevels[i] = lineLevels[first];
+                }
             }
 
             // Rule L1 gives the soft hyphen at the end of the line the paragraph level. The hyphen that replaces it ends

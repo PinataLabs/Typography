@@ -1902,6 +1902,69 @@ public class TextLayoutTests
         await Assert.That(Visual([lines[1]])).IsEqualTo(expected);
     }
 
+    // A joiner goes with the character before it, or with the character after it when that one joins backward. Layout and
+    // BidiParagraph.GetVisualRuns give every character of a run the same place and level, for each text of up to four of
+    // these characters. No run of GetVisualRuns holds another character that rule X9 removes, so this leaves those out.
+    [Test]
+    [Arguments(TextDirection.LeftToRight)]
+    [Arguments(TextDirection.RightToLeft)]
+    public async Task Joiners_AreDrawnAsGetVisualRunsDrawsThem(TextDirection direction)
+    {
+        string[] alphabet = ["a", "1", " ", "\t", "\u05D0", "\u0628", "\u200C", "\u200D", "\u202B", "\u202C", Shy];
+        TextOptions options = new(CreateFont(string.Concat(alphabet))) { TextDirection = direction, Hyphens = Hyphens.None };
+        BidiParagraphDirection paragraphDirection = direction == TextDirection.RightToLeft
+            ? BidiParagraphDirection.RightToLeft
+            : BidiParagraphDirection.LeftToRight;
+
+        List<string> failures = [];
+        IEnumerable<string> texts = [string.Empty];
+        for (int length = 1; length <= 4; length++)
+        {
+            texts = [.. texts.SelectMany(text => alphabet.Select(x => text + x))];
+            foreach (string text in texts.Where(x => x.Contains('\u200C') || x.Contains('\u200D')))
+            {
+                string expected = string.Join(' ', BidiParagraph.Resolve(text, paragraphDirection)
+                    .GetVisualRuns(0, text.Length)
+                    .SelectMany(run => Enumerable.Range(0, run.Length)
+                        .Select(i => $"{(run.IsRightToLeft ? run.Start + run.Length - 1 - i : run.Start + i)}@{run.Level}")));
+
+                TextLayout.TextLine line = TextLayout.ProcessText(text, options).TextLines.Single();
+                string actual = string.Join(' ', Enumerable.Range(0, line.Count)
+                    .Where(i => text[line[i].Offset] is not ('\u202B' or '\u202C' or '\u00AD'))
+                    .Select(i => $"{line[i].Offset}@{line[i].BidiLevel}"));
+
+                if (actual != expected)
+                {
+                    failures.Add($"{string.Join(' ', text.Select(x => $"{(int)x:X4}"))}: expected {expected} but was {actual}");
+                }
+            }
+        }
+
+        await Assert.That(failures.Take(10)).IsEmpty();
+    }
+
+    // HarfBuzz 15.0.0 gives the seen its final form (glyph 216) after a ZWJ and its isolated form (215) after a ZWNJ,
+    // whatever is before the joiner and whichever run the joiner is in.
+    [Test]
+    [Arguments("(\u200D\u0633", true)]
+    [Arguments(" \u200D\u0633", true)]
+    [Arguments("i\u200D\u0633", true)]
+    [Arguments("i\u200C\u200D\u0633", true)]
+    [Arguments("\u200C\u200D\u0633", true)]
+    [Arguments("(\u200C\u0633", false)]
+    [Arguments("i\u200D\u200C\u0633", false)]
+    public async Task JoinerBetweenTwoLevels_ShapesTheLetterAfterIt(string text, bool joins)
+    {
+        Font font = new FontCollection().Add(TestFonts.ArabicFontFile).CreateFont(24);
+        foreach (TextDirection direction in new[] { TextDirection.LeftToRight, TextDirection.RightToLeft })
+        {
+            ushort seen = TextLayout.GenerateLayout(text.AsSpan(), new TextOptions(font) { TextDirection = direction })
+                .Single(g => g.CodePoint == new CodePoint(0x0633)).Glyph.GlyphMetrics.GlyphId;
+
+            await Assert.That(seen).IsEqualTo((ushort)(joins ? 216 : 215));
+        }
+    }
+
     // The font ligates the space and the line feed after it, so the line feed has no glyph. The line wraps at the space,
     // which does not start the next line, so no glyph is on that line at the mandatory break after the line feed. The
     // break ends no line, and the b starts the second line.

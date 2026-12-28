@@ -313,7 +313,7 @@ internal sealed class ArabicShaper : DefaultShaper
         int looked = 0;
         for (int i = start; i >= 0 && i < collection.Count && looked < contextLength; i += step, looked++)
         {
-            joiningType = CodePoint.GetArabicJoiningClass(collection[i].CodePoint).JoiningType;
+            joiningType = CodePoint.GetArabicJoiningClass(collection[GetIndexInTextOrder(collection, start, i, step)].CodePoint).JoiningType;
             if (joiningType != ArabicJoiningType.Transparent)
             {
                 return true;
@@ -331,6 +331,40 @@ internal sealed class ArabicShaper : DefaultShaper
 
         joiningType = default;
         return false;
+    }
+
+    /// <summary>
+    /// Gets the index of the glyph that the text has at a place outside the run. A run that is shaped in reverse is put
+    /// back in the order of its clusters, but the glyphs of each cluster stay in reverse, and the context is in text order.
+    /// </summary>
+    /// <param name="collection">The glyph shaping collection.</param>
+    /// <param name="start">The zero-based index of the glyph next to the run.</param>
+    /// <param name="index">The zero-based index of the place.</param>
+    /// <param name="step">-1 when the place is before the run, and 1 when it is after it.</param>
+    /// <returns>The index of the glyph.</returns>
+    private static int GetIndexInTextOrder(IGlyphShapingCollection collection, int start, int index, int step)
+    {
+        GlyphShapingData data = collection[index];
+        if (!data.IsShapedInReverse)
+        {
+            return index;
+        }
+
+        int near = index;
+        while (near != start && IsInCluster(near - step))
+        {
+            near -= step;
+        }
+
+        int far = index;
+        while (far + step >= 0 && far + step < collection.Count && IsInCluster(far + step))
+        {
+            far += step;
+        }
+
+        return near + far - index;
+
+        bool IsInCluster(int i) => collection[i].IsShapedInReverse && collection[i].Cluster == data.Cluster;
     }
 
     private static int GetShapingClassIndex(ArabicJoiningType joiningType) => joiningType switch
