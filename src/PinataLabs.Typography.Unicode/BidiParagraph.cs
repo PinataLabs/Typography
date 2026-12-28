@@ -27,9 +27,9 @@ namespace PinataLabs.Typography.Unicode;
 /// <para>
 /// Rule X9 removes explicit embedding and override controls and every character of class BN from the ordering. Each
 /// still has a level, which is that of the code unit before it after rule L1, or the paragraph level at the start of
-/// the paragraph. <c>TextLayout</c> of PinataLabs.Typography applies rule L1 to each line as <see cref="GetVisualRuns"/>
-/// does, and draws a removed character at the start of a line in the run of the character after it, where
-/// <see cref="GetVisualRuns"/> puts a joiner.
+/// the paragraph. <c>TextLayout</c> of PinataLabs.Typography applies rule L1 to each line and places the joiners as
+/// <see cref="GetVisualRuns"/> does, and draws any other removed character at the start of a line in the run of the
+/// first character of the line that is not removed.
 /// </para>
 /// <para>
 /// U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER are kept in a run, because they decide how the letters
@@ -265,9 +265,21 @@ public sealed class BidiParagraph
         int first = this.GetCodePointIndex(lineStart);
         int last = this.GetCodePointIndex(lineStart + lineLength);
         List<BidiLevelRun> runs = [];
-        foreach (LineOrdering.Run run in LineOrdering.GetVisualRuns(this.types, this.resolvedLevels, first, last - first, (sbyte)this.ParagraphLevel))
+        sbyte[] lineLevels = LineOrdering.GetLineLevels(this.types, this.resolvedLevels, first, last - first, (sbyte)this.ParagraphLevel);
+        if (this.text.AsSpan(lineStart, lineLength).IndexOfAny('\u200C', '\u200D') >= 0)
         {
-            this.AddKeptRuns(runs, run, first, last);
+            CodePoint[] codePoints = new CodePoint[last - first];
+            for (int i = 0; i < codePoints.Length; i++)
+            {
+                codePoints[i] = CodePoint.DecodeFromUtf16At(this.text, this.codePointStarts[first + i], out _);
+            }
+
+            LineOrdering.MoveJoiners(this.types.Slice(first, last - first), lineLevels, codePoints);
+        }
+
+        foreach (LineOrdering.Run run in LineOrdering.GetVisualRuns(lineLevels, first))
+        {
+            this.AddKeptRuns(runs, run);
         }
 
         return [.. runs];
@@ -292,17 +304,14 @@ public sealed class BidiParagraph
         && char.IsHighSurrogate(this.text[index - 1])
         && char.IsLowSurrogate(this.text[index]);
 
-    // Adds the parts of a visual run that a removed character other than a joiner does not take out, in visual order,
-    // once the joiners at each end of the run are in the run that they go with.
-    private void AddKeptRuns(List<BidiLevelRun> runs, LineOrdering.Run run, int lineStart, int lineEnd)
+    // Adds the parts of a visual run that a removed character other than a joiner does not take out, in visual order.
+    private void AddKeptRuns(List<BidiLevelRun> runs, LineOrdering.Run run)
     {
         int first = runs.Count;
-        int end = this.MoveBoundaryOverJoiners(run.End, lineStart, lineEnd);
-        int start = this.MoveBoundaryOverJoiners(run.Start, lineStart, lineEnd);
-        for (int i = start; i < end; i++)
+        for (int i = run.Start; i < run.End; i++)
         {
             int partStart = i;
-            while (i < end && this.IsKept(i))
+            while (i < run.End && this.IsKept(i))
             {
                 i++;
             }
@@ -320,41 +329,8 @@ public sealed class BidiParagraph
         }
     }
 
-    // Moves the boundary between two runs to the start or to the end of the joiners around it. They go with the
-    // character before them, except when there is none, or when the character after them joins to it.
-    private int MoveBoundaryOverJoiners(int boundary, int lineStart, int lineEnd)
-    {
-        if (boundary == lineStart || boundary == lineEnd)
-        {
-            return boundary;
-        }
-
-        int end = boundary;
-        while (end < lineEnd && this.IsJoiningControl(end))
-        {
-            end++;
-        }
-
-        int start = boundary;
-        while (start > lineStart && this.IsJoiningControl(start - 1))
-        {
-            start--;
-        }
-
-        bool followsCharacter = start > lineStart && !BidiAlgorithm.IsRemovedByX9(this.types[start - 1]);
-        bool precedesCharacter = end < lineEnd && !BidiAlgorithm.IsRemovedByX9(this.types[end]);
-        return followsCharacter && !(precedesCharacter && this.JoinsToPrevious(end)) ? end : start;
-    }
-
     private bool IsKept(int codePointIndex)
         => !BidiAlgorithm.IsRemovedByX9(this.types[codePointIndex]) || this.IsJoiningControl(codePointIndex);
-
-    private bool JoinsToPrevious(int codePointIndex)
-    {
-        CodePoint codePoint = CodePoint.DecodeFromUtf16At(this.text, this.codePointStarts[codePointIndex], out _);
-        return CodePoint.GetArabicJoiningClass(codePoint).JoiningType
-            is ArabicJoiningType.RightJoining or ArabicJoiningType.DualJoining or ArabicJoiningType.JoinCausing;
-    }
 
     private bool IsJoiningControl(int codePointIndex)
         => this.text[this.codePointStarts[codePointIndex]] is '\u200C' or '\u200D';

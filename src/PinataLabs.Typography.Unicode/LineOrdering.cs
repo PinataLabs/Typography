@@ -14,18 +14,6 @@ namespace PinataLabs.Typography.Unicode;
 internal static class LineOrdering
 {
     /// <summary>
-    /// Gets the runs of a line in visual order, leftmost first. They cover the line, and two neighbours differ in level.
-    /// </summary>
-    /// <param name="types">The bidi type of each code point of the text.</param>
-    /// <param name="levels">The level of each code point of the text, before rule L1. This does not change them.</param>
-    /// <param name="start">The index of the first code point of the line.</param>
-    /// <param name="length">The number of code points in the line.</param>
-    /// <param name="paragraphLevel">The embedding level of the paragraph that holds the line.</param>
-    /// <returns>The runs, whose indexes are those of the text.</returns>
-    public static List<Run> GetVisualRuns(ReadOnlyArraySlice<BidiCharacterType> types, ReadOnlySpan<sbyte> levels, int start, int length, sbyte paragraphLevel)
-        => GetVisualRuns(GetLineLevels(types, levels, start, length, paragraphLevel), start);
-
-    /// <summary>
     /// Gets the levels of the code points of a line, with rule L1 applied. A character that rule X9 removes has the level
     /// that <see cref="BidiAlgorithm.ResetWhitespaceLevels"/> gives it.
     /// </summary>
@@ -43,8 +31,55 @@ internal static class LineOrdering
     }
 
     /// <summary>
-    /// Gets the runs of the items of a line in visual order, leftmost first. The items are code points, or the glyphs of a
-    /// caller that gives glyphs levels of their own.
+    /// Gives each U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER of a line the level of the character it goes
+    /// with. That is the character before it, unless there is none, rule X9 removes it, or the character after the joiner
+    /// joins to the one before it (the Arabic joining type R, D or C). Then it is the character after it. Rule X9 removes
+    /// a joiner, so UAX #9 leaves its place to the implementation.
+    /// </summary>
+    /// <param name="types">The bidi type of each code point of the line.</param>
+    /// <param name="lineLevels">The level of each code point of the line, after rule L1. This changes those of the joiners.</param>
+    /// <param name="codePoints">The code points of the line.</param>
+    public static void MoveJoiners(ReadOnlyArraySlice<BidiCharacterType> types, Span<sbyte> lineLevels, ReadOnlySpan<CodePoint> codePoints)
+    {
+        for (int start = 0; start < codePoints.Length; start++)
+        {
+            if (!IsJoiner(codePoints[start]))
+            {
+                continue;
+            }
+
+            int end = start + 1;
+            while (end < codePoints.Length && IsJoiner(codePoints[end]))
+            {
+                end++;
+            }
+
+            bool followsCharacter = start > 0 && !BidiAlgorithm.IsRemovedByX9(types[start - 1]);
+            bool joinsNext = end < codePoints.Length && !BidiAlgorithm.IsRemovedByX9(types[end]) && JoinsToPrevious(codePoints[end]);
+            if (followsCharacter && !joinsNext)
+            {
+                lineLevels[start..end].Fill(lineLevels[start - 1]);
+            }
+            else if (end < codePoints.Length)
+            {
+                lineLevels[start..end].Fill(lineLevels[end]);
+            }
+
+            start = end;
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether a code point is U+200C ZERO WIDTH NON-JOINER or U+200D ZERO WIDTH JOINER.
+    /// </summary>
+    /// <param name="codePoint">The code point.</param>
+    /// <returns><see langword="true"/> if the code point is a joiner.</returns>
+    public static bool IsJoiner(CodePoint codePoint)
+        => CodePoint.IsZeroWidthNonJoiner(codePoint) || CodePoint.IsZeroWidthJoiner(codePoint);
+
+    /// <summary>
+    /// Gets the runs of the items of a line in visual order, leftmost first. They cover the line, and two neighbours
+    /// differ in level. The items are code points, or the glyphs of a caller that gives glyphs levels of their own.
     /// </summary>
     /// <param name="lineLevels">The level of each item, after rule L1.</param>
     /// <param name="start">The index of the first item.</param>
@@ -65,6 +100,10 @@ internal static class LineOrdering
         OrderVisually(runs);
         return runs;
     }
+
+    private static bool JoinsToPrevious(CodePoint codePoint)
+        => CodePoint.GetArabicJoiningClass(codePoint).JoiningType
+            is ArabicJoiningType.RightJoining or ArabicJoiningType.DualJoining or ArabicJoiningType.JoinCausing;
 
     // Rule L2: from the highest level to the lowest odd level, reverse each sequence of runs at that level or higher.
     private static void OrderVisually(List<Run> runs)

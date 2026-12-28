@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography;
 
@@ -74,10 +75,20 @@ internal sealed class GraphemeEdges
 
         // The hyphen that a break adds has the grapheme index of the last letter before it, and is no part of that letter.
         // The hyphen of a soft hyphen in the text has the index of the soft hyphen, which has no other glyph, and is part of it.
+        // A joiner that goes with the letter after it is drawn in the run of that letter, away from its own grapheme.
         bool[] hasText = new bool[graphemeCount];
+        int?[] baseLevels = new int?[graphemeCount];
         for (int i = 0; i < glyphs.Count; i++)
         {
-            hasText[glyphs[i].GraphemeIndex] |= !IsHyphenGlyph(glyphs[i]);
+            int g = glyphs[i].GraphemeIndex;
+            if (!IsHyphenGlyph(glyphs[i]))
+            {
+                hasText[g] = true;
+                if (!LineOrdering.IsJoiner(glyphs[i].CodePoint))
+                {
+                    baseLevels[g] ??= glyphs[i].BidiLevel;
+                }
+            }
         }
 
         // The extent along the line of the glyphs that a grapheme starts, which is where the grapheme is, and the level
@@ -99,6 +110,11 @@ internal sealed class GraphemeEdges
                 hyphens[g] = hyphens.TryGetValue(g, out (float Low, float High) known)
                     ? (Math.Min(known.Low, start), Math.Max(known.High, end))
                     : (start, end);
+                continue;
+            }
+
+            if (LineOrdering.IsJoiner(glyph.CodePoint) && baseLevels[g] is int baseLevel && baseLevel != glyph.BidiLevel)
+            {
                 continue;
             }
 
