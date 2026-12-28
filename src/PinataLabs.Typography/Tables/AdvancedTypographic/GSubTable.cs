@@ -153,11 +153,11 @@ internal class GSubTable : Table
         ShapingRunEnumerator runs = new(collection);
         while (runs.MoveNext() && runs.Start < maxCount)
         {
-            // Each run has a shaper of its script, so that the shapers of different scripts do not interfere.
+            // The runs of each script have a shaper of their own, so that the shapers of different scripts do not interfere.
             ScriptClass script = runs.Script;
             int index = runs.Start;
-            TextOptions options = runs.Options;
-            BaseShaper shaper = ShaperFactory.Create(script, this.GetScriptTag(script), options, collection[index].IsInUprightRun);
+            ShapingContext context = runs.Context;
+            BaseShaper shaper = context.GetPlan(fontMetrics, script, collection[index]);
 
             // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
             collection.SetRun(index, runs.Count);
@@ -177,7 +177,7 @@ internal class GSubTable : Table
             shaper.Plan(collection, index, runs.Count);
 
             IReadOnlyList<ShapingStage> stages = shaper.GetShapingStages();
-            int requiredFeatureStage = LookupFeatures.GetRequiredFeatureStage(this.ScriptList, this.FeatureList, script, options.Language, stages);
+            int requiredFeatureStage = LookupFeatures.GetRequiredFeatureStage(this.ScriptList, this.FeatureList, script, context.Language, stages);
             SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
             for (int s = 0; s < stages.Count; s++)
             {
@@ -260,7 +260,7 @@ internal class GSubTable : Table
     /// </summary>
     private void ResolveVerticalForms(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
     {
-        if (!collection.TextOptions.LayoutMode.IsVerticalMixed())
+        if (!collection.Context.LayoutMode.IsVerticalMixed())
         {
             return;
         }
@@ -271,9 +271,9 @@ internal class GSubTable : Table
         while (runs.MoveNext())
         {
             ScriptClass script = runs.Script;
-            TextOptions options = runs.Options;
-            IReadOnlyList<Tag> disabledFeatures = ShaperFactory.Create(script, this.GetScriptTag(script), options).DisabledFeatureTags;
-            this.ResolveVerticalForms(fontMetrics, collection, runs.Start, runs.End, script, options.Language, disabledFeatures);
+            ShapingContext context = runs.Context;
+            IReadOnlyList<Tag> disabledFeatures = context.GetPlan(fontMetrics, script, collection[runs.Start]).DisabledFeatureTags;
+            this.ResolveVerticalForms(fontMetrics, collection, runs.Start, runs.End, script, context.Language, disabledFeatures);
         }
     }
 
@@ -302,7 +302,7 @@ internal class GSubTable : Table
             }
 
             // Probe the vert lookups with the glyph on its own.
-            GlyphSubstitutionCollection probe = new(collection.TextOptions) { FontMetrics = fontMetrics };
+            GlyphSubstitutionCollection probe = new(collection.Context) { FontMetrics = fontMetrics };
             probe.AddGlyph(data.GlyphId, data.CodePoint, data.Direction, data.TextRun, 0, data.Cluster, data.Grapheme);
             probe.AddShapingFeature(0, new TagEntry(vert, true));
 
@@ -332,7 +332,7 @@ internal class GSubTable : Table
         int maxCount)
     {
         features = LookupFeatures.WithoutDisabled(features, disabledFeatures);
-        Tag? language = ShapingRunEnumerator.GetOptions(collection, index).Language;
+        Tag? language = ShapingRunEnumerator.GetContext(collection, index).Language;
         if (!LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, features, current, language, withRequiredFeature, positioning: false, out List<(ushort Index, LookupFeatures Features)>? lookups))
         {
             return;

@@ -243,7 +243,7 @@ public class ScriptRunContextTests
     private static IEnumerable<(int Start, int Length, ScriptClass Script)> ShaperScriptRuns(Font font, string text, int offset, string kind)
     {
         TextOptions options = new(font) { Language = Languages.TryGetValue(kind, out Tag language) ? language : null };
-        GlyphSubstitutionCollection collection = new(options);
+        GlyphSubstitutionCollection collection = new(new ShapingContext(options));
         TextRun textRun = new() { Start = 0, End = text.Length, Font = font };
         for (int i = 0; i < text.Length; i++)
         {

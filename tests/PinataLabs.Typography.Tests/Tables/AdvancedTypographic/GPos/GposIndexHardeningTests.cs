@@ -179,13 +179,13 @@ public class GposIndexHardeningTests
         TextOptions options = new(font);
         TextRun run = new() { Start = 0, End = text.Length };
 
-        GlyphSubstitutionCollection substitutions = new(options);
+        GlyphSubstitutionCollection substitutions = new(new ShapingContext(options));
         for (int i = 0; i < text.Length; i++)
         {
             substitutions.AddGlyph((ushort)(i + 1), new CodePoint(text[i]), TextDirection.LeftToRight, run, i, i, i);
         }
 
-        GlyphPositioningCollection positionings = new(options);
+        GlyphPositioningCollection positionings = new(new ShapingContext(options));
         positionings.TryAdd(font, substitutions);
         return (font, positionings);
     }

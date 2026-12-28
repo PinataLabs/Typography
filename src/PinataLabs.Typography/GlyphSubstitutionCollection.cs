@@ -49,8 +49,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphSubstitutionCollection"/> class.
     /// </summary>
-    /// <param name="textOptions">The text options.</param>
-    public GlyphSubstitutionCollection(TextOptions textOptions) => this.TextOptions = textOptions;
+    /// <param name="context">The shaping context of the glyphs whose text run has none of its own.</param>
+    public GlyphSubstitutionCollection(ShapingContext context) => this.Context = context;
 
     /// <summary>
     /// Gets the number of glyphs ids contained in the collection.
@@ -59,7 +59,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     public int Count => this.glyphs.Count;
 
     /// <inheritdoc />
-    public TextOptions TextOptions { get; }
+    public ShapingContext Context { get; }
 
     /// <inheritdoc />
     public int RunStart => this.runStart;
@@ -371,7 +371,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// </summary>
     internal void ResolveRunOrientations()
     {
-        LayoutMode layoutMode = this.TextOptions.LayoutMode;
+        LayoutMode layoutMode = this.Context.LayoutMode;
         for (int i = 0; i < this.glyphs.Count; i++)
         {
             GlyphShapingData data = this.glyphs[i].Data;

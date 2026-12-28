@@ -85,9 +85,9 @@ internal sealed class ArabicShaper : DefaultShaper
 
     private readonly Tag? language;
 
-    public ArabicShaper(ScriptClass script, TextOptions textOptions)
-        : base(script, MarkZeroingMode.PostGpos, textOptions, ManualJoinerFeatures)
-        => this.language = textOptions.Language;
+    public ArabicShaper(ScriptClass script, ShapingContext context)
+        : base(script, MarkZeroingMode.PostGpos, context, ManualJoinerFeatures)
+        => this.language = context.Language;
 
     /// <inheritdoc/>
     protected override void PlanFeatures(IGlyphShapingCollection collection, int index, int count)

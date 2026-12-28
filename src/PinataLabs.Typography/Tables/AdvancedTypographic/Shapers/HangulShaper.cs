@@ -41,8 +41,8 @@ internal sealed class HangulShaper : DefaultShaper
     private const byte LVT = 5; // Composed <LVT> syllable
     private const byte M = 6; // Tone mark
 
-    public HangulShaper(ScriptClass script, TextOptions textOptions)
-        : base(script, MarkZeroingMode.None, textOptions)
+    public HangulShaper(ScriptClass script, ShapingContext context)
+        : base(script, MarkZeroingMode.None, context)
     {
     }
 

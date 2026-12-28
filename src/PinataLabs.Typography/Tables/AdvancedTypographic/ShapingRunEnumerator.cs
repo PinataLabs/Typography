@@ -24,8 +24,8 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 /// A glyph of another font ends a run, also a default-ignorable one.
 /// </para>
 /// <para>
-/// The features and the language of a glyph are those of the options of its text run, <see cref="GetOptions"/>. Text runs
-/// whose features and language shape alike share one instance of the options, so a script run ends where the instance
+/// The features and the language of a glyph are those of the context of its text run, <see cref="GetContext"/>. Text runs
+/// whose features and language shape alike share one instance of the context, so a script run ends where the instance
 /// changes. A caller of HarfBuzz shapes text of other features or another language in a buffer of its own, which it
 /// itemizes by script on its own, so the normalizer, GSUB and GPOS all see the same script runs.
 /// </para>
@@ -57,7 +57,7 @@ internal struct ShapingRunEnumerator
     private ShapingRunEnumerator(IGlyphShapingCollection collection, GlyphPositioningCollection? fonts, bool splitsOrientations)
     {
         Debug.Assert(
-            !splitsOrientations || !collection.TextOptions.LayoutMode.IsVerticalMixed() || collection.AreRunOrientationsResolved,
+            !splitsOrientations || !collection.Context.LayoutMode.IsVerticalMixed() || collection.AreRunOrientationsResolved,
             "The runs of vertical mixed text split by orientation, which GlyphSubstitutionCollection.ResolveRunOrientations gives.");
         this.collection = collection;
         this.fonts = fonts;
@@ -87,9 +87,9 @@ internal struct ShapingRunEnumerator
     public ScriptClass Script { get; private set; }
 
     /// <summary>
-    /// Gets the options that shape the run: its features and its language.
+    /// Gets the shaping context of the run.
     /// </summary>
-    public readonly TextOptions Options => GetOptions(this.collection, this.Start);
+    public readonly ShapingContext Context => GetContext(this.collection, this.Start);
 
     /// <summary>
     /// Gets the runs that a font positions: each run also has the glyphs of one font. HarfBuzz shapes the glyphs of each
@@ -158,7 +158,7 @@ internal struct ShapingRunEnumerator
     /// whose first character with a script has Script_Extensions takes the script of the next character with a script
     /// when they contain it. Any other character of another script ends the run, also a combining mark, as in a caller of
     /// HarfBuzz that itemizes text by script. A glyph of a run that the normalizer split keeps the script of that run,
-    /// <see cref="GlyphShapingData.RunScript"/>. A glyph of other options than the first, <see cref="GetOptions"/>, ends
+    /// <see cref="GlyphShapingData.RunScript"/>. A glyph of another context than the first, <see cref="GetContext"/>, ends
     /// the run too.
     /// </summary>
     /// <remarks>
@@ -174,7 +174,7 @@ internal struct ShapingRunEnumerator
     public static int GetScriptRunEnd(IGlyphShapingCollection collection, int start, out ScriptClass script)
     {
         script = GetScript(collection, start);
-        TextOptions options = GetOptions(collection, start);
+        ShapingContext context = GetContext(collection, start);
 
         // The last character of the run that has a script of its own, once the run has one.
         int last = start;
@@ -182,7 +182,7 @@ internal struct ShapingRunEnumerator
         // Whether the character at last is the only one of the run with a script of its own.
         bool isOnly = HasOwnScript(script);
         int end = start + 1;
-        while (end < collection.Count && GetOptions(collection, end) == options)
+        while (end < collection.Count && GetContext(collection, end) == context)
         {
             ScriptClass next = GetScript(collection, end);
             if (!HasOwnScript(script))
@@ -223,14 +223,13 @@ internal struct ShapingRunEnumerator
     }
 
     /// <summary>
-    /// Gets the options that shape a glyph: those of its text run, which have the features and the language of the run,
-    /// or those of the collection.
+    /// Gets the shaping context of a glyph: that of its text run, or that of the collection when the run has none.
     /// </summary>
     /// <param name="collection">The glyphs.</param>
     /// <param name="index">The index of the glyph.</param>
-    /// <returns>The options.</returns>
-    public static TextOptions GetOptions(IGlyphShapingCollection collection, int index)
-        => collection[index].TextRun.ShapingOptions ?? collection.TextOptions;
+    /// <returns>The context.</returns>
+    public static ShapingContext GetContext(IGlyphShapingCollection collection, int index)
+        => collection[index].TextRun.ShapingContext ?? collection.Context;
 
     /// <summary>
     /// Gets a value indicating whether the script is one of its own: not Common, Inherited or Unknown.
@@ -243,8 +242,8 @@ internal struct ShapingRunEnumerator
     // Whether the character at end, of Han or kana, continues the run of Han or kana whose last character is at last.
     private static bool AreInOneJapaneseRun(IGlyphShapingCollection collection, ScriptClass script, int last, ScriptClass next, int end)
     {
-        // The options of the run do not change in it, so neither does its language.
-        Tag? language = GetOptions(collection, end).Language;
+        // The context of the run does not change in it, so neither does its language.
+        Tag? language = GetContext(collection, end).Language;
         if (language is not null)
         {
             return language == JapaneseLanguage || next == script;
@@ -270,10 +269,9 @@ internal struct ShapingRunEnumerator
 
     private static bool IsInParagraphWithKana(IGlyphShapingCollection collection, int index)
     {
-        TextOptions options = collection.TextOptions;
         for (int i = index; i >= 0 && (i == index || !IsParagraphSeparator(collection, i)); i--)
         {
-            if (HanAndKana.IsKana(options.GetScriptClass(collection[i].CodePoint)))
+            if (HanAndKana.IsKana(GetContext(collection, i).GetScriptClass(collection[i].CodePoint)))
             {
                 return true;
             }
@@ -281,7 +279,7 @@ internal struct ShapingRunEnumerator
 
         for (int i = index + 1; i < collection.Count && !IsParagraphSeparator(collection, i - 1); i++)
         {
-            if (HanAndKana.IsKana(options.GetScriptClass(collection[i].CodePoint)))
+            if (HanAndKana.IsKana(GetContext(collection, i).GetScriptClass(collection[i].CodePoint)))
             {
                 return true;
             }
@@ -294,5 +292,5 @@ internal struct ShapingRunEnumerator
         => CodePoint.GetBidiClass(collection[index].CodePoint).CharacterType == BidiCharacterType.ParagraphSeparator;
 
     private static ScriptClass GetScript(IGlyphShapingCollection collection, int index)
-        => collection[index].RunScript ?? collection.TextOptions.GetScriptClass(collection[index].CodePoint);
+        => collection[index].RunScript ?? GetContext(collection, index).GetScriptClass(collection[index].CodePoint);
 }

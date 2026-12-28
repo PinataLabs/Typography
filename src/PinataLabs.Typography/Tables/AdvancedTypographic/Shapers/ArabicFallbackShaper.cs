@@ -34,7 +34,7 @@ internal static class ArabicFallbackShaper
         }
 
         GSubTable gsub = fontMetrics.GetGSubTable();
-        if (!NeedsFallback(gsub, ShapingRunEnumerator.GetOptions(substitution, index).Language, disabledFeatures))
+        if (!NeedsFallback(gsub, ShapingRunEnumerator.GetContext(substitution, index).Language, disabledFeatures))
         {
             return;
         }

@@ -36,23 +36,23 @@ internal static class ShaperFactory
     /// </summary>
     /// <param name="script">The script of the text.</param>
     /// <param name="substitutionScript">The tag that <see cref="GSubTable.GetScriptTag"/> gives for the script.</param>
-    /// <param name="textOptions">The text options.</param>
+    /// <param name="context">The shaping context of the text.</param>
     /// <param name="isUpright">
     /// Whether the text is a run of upright glyphs of a vertical line. As in HarfBuzz, the default shaper shapes Arabic
     /// and Syriac there, so their letters do not join.
     /// </param>
     /// <returns>A shaper for the text.</returns>
-    public static BaseShaper Create(ScriptClass script, Tag substitutionScript, TextOptions textOptions, bool isUpright = false)
+    public static BaseShaper Create(ScriptClass script, Tag substitutionScript, ShapingContext context, bool isUpright = false)
         => GetShaperKind(script, substitutionScript) switch
         {
-            ShaperKind.Arabic when !isUpright => new ArabicShaper(script, textOptions),
-            ShaperKind.Hangul => new HangulShaper(script, textOptions),
-            ShaperKind.Indic => new IndicShaper(script, substitutionScript, textOptions),
-            ShaperKind.Khmer => new KhmerShaper(script, textOptions),
-            ShaperKind.Myanmar => new MyanmarShaper(script, textOptions),
-            ShaperKind.Universal => new UniversalShaper(script, false, textOptions),
-            ShaperKind.UniversalJoining => new UniversalShaper(script, true, textOptions),
-            _ => new DefaultShaper(script, textOptions),
+            ShaperKind.Arabic when !isUpright => new ArabicShaper(script, context),
+            ShaperKind.Hangul => new HangulShaper(script, context),
+            ShaperKind.Indic => new IndicShaper(script, substitutionScript, context),
+            ShaperKind.Khmer => new KhmerShaper(script, context),
+            ShaperKind.Myanmar => new MyanmarShaper(script, context),
+            ShaperKind.Universal => new UniversalShaper(script, false, context),
+            ShaperKind.UniversalJoining => new UniversalShaper(script, true, context),
+            _ => new DefaultShaper(script, context),
         };
 
     /// <summary>

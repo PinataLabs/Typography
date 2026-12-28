@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography.Tests;
@@ -25,17 +26,15 @@ internal static class CharacterFallback
     public static List<GlyphMetrics> Shape(string text, Font font, Font fallback)
     {
         TextOptions options = new(font) { FallbackFontFamilies = [fallback.Family] };
-        GlyphSubstitutionCollection substitutions = new(options);
-        GlyphPositioningCollection positionings = new(options);
+        GlyphSubstitutionCollection substitutions = new(new ShapingContext(options));
+        GlyphPositioningCollection positionings = new(new ShapingContext(options));
         TextRun[] textRuns = [new() { Start = 0, End = text.GetGraphemeCount(), Font = font }];
         int codePoints = CodePoint.GetCodePointCount(text);
         BidiRun[] bidiRuns = [new(BidiCharacterType.LeftToRight, 0, 0, codePoints)];
         foreach (FallbackUnit? unit in (ReadOnlySpan<FallbackUnit?>)[null, FallbackUnit.Character])
         {
-            int textRunIndex = 0;
-            int codePointIndex = 0;
-            int bidiRunIndex = 0;
-            FontRunShaper.Shape(text, [], [], 0, textRuns, ref textRunIndex, ref codePointIndex, ref bidiRunIndex, unit, unit is null ? font : fallback, bidiRuns, substitutions, positionings);
+            TextRunsShaper.Cursor cursor = default;
+            TextRunsShaper.ShapeWithFont(text, text.Length, textRuns, ref cursor, unit, unit is null ? font : fallback, bidiRuns, substitutions, positionings);
         }
 
         List<GlyphMetrics> glyphs = [];

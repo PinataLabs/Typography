@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
-using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography;
 
@@ -20,7 +19,6 @@ public class TextOptions
     private Font? font;
     private IReadOnlyList<ShapingFeature> features = [];
     private IReadOnlyDictionary<Tag, HyphenationPatterns> hyphenationPatterns = new Dictionary<Tag, HyphenationPatterns>();
-    private ResolvedFeatures? resolvedFeatures;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TextOptions"/> class.
@@ -57,7 +55,6 @@ public class TextOptions
         this.ColorPalette = options.ColorPalette;
         this.FeatureTags = new List<Tag>(options.FeatureTags ?? []);
         this.TextRuns = new List<TextRun>(options.TextRuns ?? []);
-        this.Script = options.Script;
         this.Features = new List<ShapingFeature>(options.Features);
         this.Language = options.Language;
     }
@@ -306,44 +303,4 @@ public class TextOptions
     /// </para>
     /// </remarks>
     public IReadOnlyList<TextRun> TextRuns { get; set; } = [];
-
-    /// <summary>
-    /// Gets or sets the script of the text, for a caller that shapes one run and knows it. The shapers and the lookups
-    /// then take every character as of this script, as HarfBuzz does with the script of its buffer. When it is
-    /// <see langword="null"/>, each character has the script that Unicode gives it, and the characters of no script of
-    /// their own join the script next to them.
-    /// </summary>
-    internal ScriptClass? Script { get; set; }
-
-    /// <summary>
-    /// Gets the features that the shaping turns on and off, and the kerning mode that follows from them. The options of
-    /// <see cref="ForShaping"/> keep them, and other options resolve them on each call.
-    /// </summary>
-    internal ResolvedFeatures ResolvedFeatures => this.resolvedFeatures ?? ResolvedFeatures.Of(this);
-
-    /// <summary>
-    /// Gets a copy of these options that shapes text with other features and language, and keeps the features resolved.
-    /// The copy shares the lists of these options, such as <see cref="TextRuns"/>, and nothing changes them while it
-    /// shapes.
-    /// </summary>
-    /// <param name="features">The features of the copy.</param>
-    /// <param name="language">The language of the copy.</param>
-    /// <param name="resolvedFeatures">The features of the copy, resolved.</param>
-    /// <returns>The copy.</returns>
-    internal TextOptions ForShaping(IReadOnlyList<ShapingFeature> features, Tag? language, ResolvedFeatures resolvedFeatures)
-    {
-        TextOptions copy = (TextOptions)this.MemberwiseClone();
-        copy.features = features;
-        copy.Language = language;
-        copy.resolvedFeatures = resolvedFeatures;
-        return copy;
-    }
-
-    /// <summary>
-    /// Gets the script of a character for the shapers: the script of the text when it has one, and otherwise the
-    /// script that Unicode gives the character.
-    /// </summary>
-    /// <param name="codePoint">The character.</param>
-    /// <returns>The script.</returns>
-    internal ScriptClass GetScriptClass(CodePoint codePoint) => this.Script ?? CodePoint.GetScriptClass(codePoint);
 }
