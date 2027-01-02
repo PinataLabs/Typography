@@ -53,6 +53,15 @@ public ref struct SpanGraphemeEnumerator
             return false;
         }
 
+        // No ASCII character extends the character before it, and a printable one is no part of a longer cluster before
+        // another ASCII character (rules GB5 and GB999), so most of a Latin text needs no property.
+        if (this.source[0] is >= ' ' and <= '~' && (this.source.Length == 1 || this.source[1] <= '\u007F'))
+        {
+            this.Current = this.source.Slice(0, 1);
+            this.source = this.source.Slice(1);
+            return true;
+        }
+
         // Algorithm given at https://www.unicode.org/reports/tr29/#Grapheme_Cluster_Boundary_Rules.
         var processor = new Processor(this.source);
 

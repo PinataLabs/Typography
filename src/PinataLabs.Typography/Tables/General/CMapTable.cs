@@ -24,6 +24,8 @@ internal sealed class CMapTable : Table
 
     private const int NotRead = int.MaxValue;
 
+    private const int GlyphCacheSize = 256;
+
     private const int HeaderSize = 4;
     private const int EncodingRecordSize = 8;
 
@@ -32,6 +34,10 @@ internal sealed class CMapTable : Table
     private readonly bool macRoman;
     private readonly Format14SubTable? variationSequences;
     private CodePoint[]? codepoints;
+
+    // The glyphs that were looked up last, as HarfBuzz caches them: the low 8 bits of the code point give the place, and
+    // the entry holds its other bits above the 16 bits of the glyph. Threads can race for an entry, which is one integer.
+    private int[]? glyphCache;
 
     public CMapTable(IEnumerable<CMapSubTable> tables, IReadOnlyList<EncodingRecord>? encodingRecords = null, ushort fontPage = 0)
     {
@@ -149,6 +155,29 @@ internal sealed class CMapTable : Table
 
     // Glyph 0 is .notdef, the glyph of a character that the font does not map.
     public bool TryGetGlyphId(CodePoint codePoint, out ushort glyphId)
+    {
+        int[] cache = this.glyphCache ??= new int[GlyphCacheSize];
+        int place = codePoint.Value & (GlyphCacheSize - 1);
+        int page = codePoint.Value >> 8;
+
+        // No cached glyph is 0, so neither is the entry of a cached character.
+        int entry = cache[place];
+        if (entry != 0 && entry >> 16 == page)
+        {
+            glyphId = (ushort)entry;
+            return true;
+        }
+
+        if (!this.TryFindGlyphId(codePoint, out glyphId))
+        {
+            return false;
+        }
+
+        cache[place] = (page << 16) | glyphId;
+        return true;
+    }
+
+    private bool TryFindGlyphId(CodePoint codePoint, out ushort glyphId)
     {
         glyphId = 0;
         if (this.subtable is null)

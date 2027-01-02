@@ -78,28 +78,45 @@ public static class TextShaper
     // brackets, has the direction that HarfBuzz gives a buffer of its script, and runs from left to right without a script.
     private static TextDirection GetAutoDirection(ReadOnlySpan<char> text, ScriptClass? script)
     {
-        BidiAlgorithm bidi = BidiAlgorithm.Instance.Value!;
+        SpanCodePointEnumerator codePoints = new(text);
+        while (codePoints.MoveNext())
+        {
+            switch (CodePoint.GetBidiClass(codePoints.Current).CharacterType)
+            {
+                case BidiCharacterType.LeftToRight:
+                    return TextDirection.LeftToRight;
+
+                case BidiCharacterType.RightToLeft:
+                case BidiCharacterType.ArabicLetter:
+                    return TextDirection.RightToLeft;
+
+                case BidiCharacterType.LeftToRightIsolate:
+                case BidiCharacterType.RightToLeftIsolate:
+                case BidiCharacterType.FirstStrongIsolate:
+                    return GetAutoDirectionPastIsolates(text, script);
+            }
+        }
+
+        return GetNeutralDirection(script);
+    }
+
+    // The characters of an isolate do not decide, so the isolates must be paired first.
+    private static TextDirection GetAutoDirectionPastIsolates(ReadOnlySpan<char> text, ScriptClass? script)
+    {
         BidiData bidiData = new();
         bidiData.Init(text, (sbyte)TextDirection.Auto);
-        bidi.Process(
-            bidiData.Types,
-            bidiData.PairedBracketTypes,
-            bidiData.PairedBracketValues,
-            bidiData.ParagraphEmbeddingLevel,
-            bidiData.HasBrackets,
-            bidiData.HasEmbeddings,
-            bidiData.HasIsolates,
-            [bidiData.Length]);
-
-        if ((bidi.Paragraphs[0].Level & 1) != 0)
+        if (BidiAlgorithm.Instance.Value!.ResolveTextEmbeddingLevel(bidiData.Types) != 0)
         {
             return TextDirection.RightToLeft;
         }
 
-        return script is ScriptClass named && AdvancedTypographicUtils.GetHorizontalDirection(named) == TextDirection.RightToLeft && !HasStrongCharacter(bidiData.Types)
+        return HasStrongCharacter(bidiData.Types) ? TextDirection.LeftToRight : GetNeutralDirection(script);
+    }
+
+    private static TextDirection GetNeutralDirection(ScriptClass? script)
+        => script is ScriptClass named && AdvancedTypographicUtils.GetHorizontalDirection(named) == TextDirection.RightToLeft
             ? TextDirection.RightToLeft
             : TextDirection.LeftToRight;
-    }
 
     private static bool HasStrongCharacter(ReadOnlyArraySlice<BidiCharacterType> types)
     {

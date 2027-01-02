@@ -330,6 +330,12 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     // of a pair a character is, so call this once for each character that is added.
     private bool ContinuesCluster(CodePoint codePoint)
     {
+        if (codePoint.IsAscii)
+        {
+            this.regionalIndicators = 0;
+            return false;
+        }
+
         GraphemeClusterClass graphemeClass = CodePoint.GetGraphemeClusterClass(codePoint);
         bool isRegionalIndicator = graphemeClass == GraphemeClusterClass.RegionalIndicator;
         this.regionalIndicators = isRegionalIndicator ? this.regionalIndicators + 1 : 0;
