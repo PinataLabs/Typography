@@ -23,7 +23,7 @@ internal sealed class ShapingStage : IReadOnlyList<PlannedFeature>
     /// <summary>
     /// Initializes a new instance of the <see cref="ShapingStage"/> class.
     /// </summary>
-    /// <param name="plannedFeatures">The features of all the stages of the shaper. Those added from now on are of this stage.</param>
+    /// <param name="plannedFeatures">The features of all the stages of the shaper. This stage has those added from now until the next stage starts.</param>
     /// <param name="preAction">The operation to run before the lookups, or <see langword="null"/> for none.</param>
     public ShapingStage(List<PlannedFeature> plannedFeatures, Action<IGlyphShapingCollection, int, int>? preAction)
     {

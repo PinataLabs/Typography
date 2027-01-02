@@ -45,6 +45,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     // The state of the generator that rand draws from, as a HarfBuzz buffer starts it.
     private uint randomState = 1;
 
+    private GlyphFeatureAssigner? featureAssigner;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphSubstitutionCollection"/> class.
     /// </summary>
@@ -63,7 +65,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <summary>
     /// Gets the assigner of the features of the glyphs.
     /// </summary>
-    public GlyphFeatureAssigner FeatureAssigner { get; } = new();
+    public GlyphFeatureAssigner FeatureAssigner => this.featureAssigner ??= new();
 
     /// <inheritdoc />
     public int RunStart => this.runStart;
