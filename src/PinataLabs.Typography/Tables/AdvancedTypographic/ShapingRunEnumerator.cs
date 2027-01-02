@@ -101,8 +101,7 @@ internal struct ShapingRunEnumerator
     public static ShapingRunEnumerator ByFont(GlyphPositioningCollection collection) => new(collection, collection, true);
 
     /// <summary>
-    /// Gets the runs of <see cref="ByFont"/>, for the passes that position them. Positioning neither adds nor removes
-    /// glyphs and leaves each glyph in its run, so the runs stay the same from pass to pass.
+    /// Gets the runs of <see cref="ByFont"/>.
     /// </summary>
     /// <param name="collection">The glyphs to split.</param>
     /// <returns>The runs.</returns>

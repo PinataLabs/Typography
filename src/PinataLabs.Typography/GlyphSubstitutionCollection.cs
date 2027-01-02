@@ -18,8 +18,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 {
     private readonly List<GlyphShapingData> glyphs = [];
 
-    // The offset within the input codepoint collection of each place in the glyphs. A glyph that a shaper moves takes the
-    // offset of its new place.
+    // The offset of each place, not of each glyph. A glyph that a shaper moves takes the offset of its new place.
     private readonly List<int> offsets = [];
 
     private const int ZeroWidthNonJoiner = 0x200C;

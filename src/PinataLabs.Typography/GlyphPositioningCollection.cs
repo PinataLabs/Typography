@@ -806,7 +806,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         return true;
     }
 
-    // Gives a glyph the metrics that its font shares and the advance that they have.
     private void SetMetrics(FontMetrics fontMetrics, GlyphShapingData data, int offset, float pointSize, GlyphMetrics[] metrics)
     {
         data.LayoutOffset = offset;
@@ -827,7 +826,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         data.Bounds = GetAdvanceBounds(data, data.IsInUprightRun);
     }
 
-    // Makes metrics with the position, the character and the text run of the glyph, for the layout to draw.
     private static GlyphMetrics[] CloneMetrics(GlyphShapingData data)
     {
         GlyphMetrics[] clones = new GlyphMetrics[data.Metrics.Length];

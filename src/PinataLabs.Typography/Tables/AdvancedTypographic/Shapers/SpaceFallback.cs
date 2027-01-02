@@ -87,8 +87,7 @@ internal static class SpaceFallback
         };
 
     /// <summary>
-    /// Gets a value indicating whether a glyph of U+0020 stands for a space of another width. A ligature that formed from
-    /// the space keeps the advance that the font gives it.
+    /// Gets a value indicating whether a glyph of U+0020 stands for a space of another width.
     /// </summary>
     /// <param name="data">The glyph.</param>
     /// <returns><see langword="true"/> if the glyph takes the advance of that space.</returns>

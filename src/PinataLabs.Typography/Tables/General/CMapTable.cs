@@ -35,8 +35,8 @@ internal sealed class CMapTable : Table
     private readonly Format14SubTable? variationSequences;
     private CodePoint[]? codepoints;
 
-    // The glyphs that were looked up last, as HarfBuzz caches them: the low 8 bits of the code point give the place, and
-    // the entry holds its other bits above the 16 bits of the glyph. Threads can race for an entry, which is one integer.
+    // The glyphs looked up last, placed by the low 8 bits of the code point. An entry holds the other bits above the glyph
+    // in one integer, so threads can race for it without a lock.
     private int[]? glyphCache;
 
     public CMapTable(IEnumerable<CMapSubTable> tables, IReadOnlyList<EncodingRecord>? encodingRecords = null, ushort fontPage = 0)
@@ -160,7 +160,6 @@ internal sealed class CMapTable : Table
         int place = codePoint.Value & (GlyphCacheSize - 1);
         int page = codePoint.Value >> 8;
 
-        // No cached glyph is 0, so neither is the entry of a cached character.
         int entry = cache[place];
         if (entry != 0 && entry >> 16 == page)
         {

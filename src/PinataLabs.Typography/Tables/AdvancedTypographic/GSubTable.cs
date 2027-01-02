@@ -387,7 +387,6 @@ internal class GSubTable : Table
                     int collectionCount = collection.Count;
                     updated |= lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, i, count - (i - index), out next);
 
-                    // Account for substitutions changing the length of the collection.
                     count += collection.Count - collectionCount;
                 }
             }
@@ -495,7 +494,7 @@ internal class GSubTable : Table
         => this.ScriptList?.ChooseScript(script)?.ScriptTag ?? default;
 
     /// <summary>
-    /// Tells whether a lookup can apply at a glyph. None of the checks changes a glyph, so the cheapest comes first.
+    /// Tells whether a lookup can apply at a glyph.
     /// </summary>
     private ref struct GlyphFilter(LookupTable lookup, LookupFeatures features, SkippingGlyphIterator iterator)
     {
@@ -503,7 +502,6 @@ internal class GSubTable : Table
         private readonly LookupFeatures features = features;
         private readonly SkippingGlyphIterator iterator = iterator;
 
-        // Most glyphs of a run share their features, so the answer for the last ones usually serves.
         private GlyphFeatures? checkedFeatures;
         private bool isEnabled;
 

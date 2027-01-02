@@ -12,13 +12,10 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 
 /// <summary>
 /// The lookups that a GSUB or GPOS table selects for each set of features, script and language that a text has asked for.
-/// Selecting them takes longer than applying them to a short word, and they depend on nothing but the table and the key.
-/// Threads that shape with one font share it.
 /// </summary>
 internal sealed class LookupCache
 {
-    // A caller can turn on any features, so the number of sets has no bound of its own. Once the cache is full, the
-    // lookups of a new set are selected each time.
+    // A caller can turn on any features, so the number of sets has no bound of its own.
     private const int MaxCount = 128;
 
     private readonly ConcurrentDictionary<Key, List<(ushort Index, LookupFeatures Features)>> lookups = new(1, 31);
@@ -58,7 +55,6 @@ internal sealed class LookupCache
             value ??= [];
             if (this.lookups.Count < MaxCount)
             {
-                // The caller can change its list, so the key takes a copy.
                 this.lookups.TryAdd(new([.. features], script, language, withRequiredFeature), value);
             }
         }

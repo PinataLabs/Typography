@@ -8,8 +8,7 @@ using System.Diagnostics;
 namespace PinataLabs.Typography;
 
 /// <summary>
-/// Represents the shaped bounds of a glyph. <see cref="GlyphShapingData.Bounds"/> gives a reference to them, so that a
-/// change reaches the glyph.
+/// Represents the shaped bounds of a glyph.
 /// </summary>
 [DebuggerDisplay("{DebuggerDisplay,nq}")]
 internal struct GlyphShapingBounds

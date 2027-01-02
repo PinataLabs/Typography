@@ -189,7 +189,6 @@ internal class GPosTable : Table
                 collection.ShapingFailed = SubstitutionFailed(fontMetrics, collection, index, count);
                 SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
 
-                // Positioning keeps the glyph ids, so one digest of the run serves every lookup.
                 GlyphSetDigest runDigest = default;
                 for (int i = index; i < end; i++)
                 {
@@ -217,7 +216,6 @@ internal class GPosTable : Table
                             continue;
                         }
 
-                        // Most glyphs of a run share their features.
                         if (data.Features != checkedFeatures)
                         {
                             checkedFeatures = data.Features;

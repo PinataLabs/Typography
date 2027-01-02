@@ -235,7 +235,6 @@ public class TextShaperTests
         await Assert.That(on).Count().IsEqualTo(1);
     }
 
-    // A font keeps the lookups of the features that texts asked for, up to a limit.
     [Test]
     public async Task FeaturesOfOneTextDoNotReachTheNextInTheSameFont()
     {
@@ -251,7 +250,6 @@ public class TextShaperTests
         }
     }
 
-    // A font keeps the glyphs of the characters it looked up last, by the low 8 bits of the character.
     [Test]
     public async Task CharactersWithTheSameLowBitsKeepTheirOwnGlyphs()
     {

@@ -18,7 +18,6 @@ namespace PinataLabs.Typography;
 [DebuggerDisplay("{DebuggerDisplay,nq}")]
 internal sealed class GlyphShapingData
 {
-    // A text has one of these for each character, so the fields are as small as their values allow.
     private CodePoint codePoint;
     private short runScript = -1;
     private sbyte substitutedGlyphClass = -1;
@@ -395,8 +394,7 @@ internal sealed class GlyphShapingData
 
     /// <summary>
     /// Gets or sets the offset, within the input codepoint collection, of the character that the layout draws the glyph at,
-    /// once the glyph has its metrics. A reordering gives the glyphs of a run the offsets of the run in order, so this can
-    /// be another character than that of <see cref="SourceOffset"/>.
+    /// once the glyph has its metrics.
     /// </summary>
     public int LayoutOffset { get; set; }
 
@@ -407,7 +405,7 @@ internal sealed class GlyphShapingData
 
     /// <summary>
     /// Gets or sets the metrics that the font shares: those of the glyph, or those of its color layers, which have the
-    /// advances and the offset of the glyph. New metrics give the glyph their advances and offset.
+    /// advances and the offset of the glyph.
     /// </summary>
     public GlyphMetrics[] Metrics
     {

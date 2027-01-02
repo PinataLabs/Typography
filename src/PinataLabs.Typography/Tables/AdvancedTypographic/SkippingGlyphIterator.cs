@@ -25,7 +25,6 @@ internal struct SkippingGlyphIterator
     // The syllable of the syllabic shaper that a glyph must be in to match, or 0 to match a glyph of any.
     private int syllable;
 
-    // The features of which a glyph must have one on to match, or null to match a glyph of any.
     private LookupFeatures? features;
 
     public SkippingGlyphIterator(
@@ -220,7 +219,6 @@ internal struct SkippingGlyphIterator
     /// <returns><see langword="true"/> if the lookup flags skip the glyph.</returns>
     public readonly bool ShouldIgnore(GlyphShapingData data)
     {
-        // Most lookups skip no glyph, and the class of a glyph takes a search.
         if (!this.ignoreMarks && !this.ignoreBaseGlyphs && !this.ignoreLigatures && !this.useMarkFilteringSet && this.markAttachmentType == 0)
         {
             return false;

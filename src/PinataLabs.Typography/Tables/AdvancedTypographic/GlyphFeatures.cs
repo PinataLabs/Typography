@@ -8,9 +8,8 @@ using System.Collections.Generic;
 namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 
 /// <summary>
-/// The features of a glyph, in the order in which the shaper assigned them. A list does not change, so the glyphs that a
-/// shaper gives the same features share one. A feature can be in the list twice, as when a caller turns on a joining form
-/// that the Arabic shaper also assigns, so a change to a feature changes its first entry only.
+/// The features of a glyph, in the order in which the shaper assigned them. Glyphs share a list, which does not change.
+/// A feature can be in the list twice, and a change to it changes its first entry only.
 /// </summary>
 internal sealed class GlyphFeatures : IReadOnlyList<TagEntry>
 {

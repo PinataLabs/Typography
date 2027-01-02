@@ -9,8 +9,7 @@ using PinataLabs.Typography.Unicode;
 namespace PinataLabs.Typography.Benchmarks;
 
 /// <summary>
-/// The cost of shaping a run without layout. The cost of each character should not grow from a line to a paragraph, and a
-/// word shows the fixed cost of a call.
+/// The cost of shaping a run without layout.
 /// </summary>
 [MediumRunJob]
 [MemoryDiagnoser]

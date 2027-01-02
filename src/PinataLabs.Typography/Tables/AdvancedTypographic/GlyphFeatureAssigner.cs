@@ -7,13 +7,11 @@ using System.Collections.Generic;
 namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 
 /// <summary>
-/// Changes the features of the glyphs of one collection. Glyphs that share a <see cref="GlyphFeatures"/> and get the same
-/// change share the changed one.
+/// Changes the features of the glyphs of one collection.
 /// </summary>
 internal struct GlyphFeatureAssigner
 {
-    // A run makes few different changes, so a search in order is faster than a hash. The newest take the place of the
-    // oldest, so that the search stays short whatever the text.
+    // The search is in order, so the bound keeps a text with many different changes from taking quadratic time.
     private const int MaxChanges = 32;
 
     private (GlyphFeatures From, TagEntry Change, bool Adds, GlyphFeatures To)[]? changes;
@@ -28,7 +26,6 @@ internal struct GlyphFeatureAssigner
     /// <param name="features">The features to add.</param>
     public void Add(IGlyphShapingCollection collection, int index, int count, ReadOnlySpan<TagEntry> features)
     {
-        // The glyphs of a run nearly always have the same features up to here.
         GlyphFeatures? from = null;
         GlyphFeatures to = GlyphFeatures.None;
         for (int i = index; i < index + count; i++)

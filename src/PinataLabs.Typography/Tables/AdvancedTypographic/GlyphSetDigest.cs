@@ -5,13 +5,8 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 
 /// <summary>
 /// A small summary of a set of glyph ids that tells quickly when a glyph is not in the set, or when two sets share no
-/// glyph. It can take a glyph for one of the set that is not, but never the other way round, so a lookup that it rules
-/// out does not apply. HarfBuzz keeps a digest of each lookup and of the buffer for the same purpose.
+/// glyph. It can take a glyph for one of the set that is not, but never the other way round.
 /// </summary>
-/// <remarks>
-/// Each mask has a bit for 64 groups of glyph ids. The masks group the ids by other bits of the id, so an id that shares a
-/// group with the set in one mask is likely to be ruled out by another.
-/// </remarks>
 internal struct GlyphSetDigest
 {
     private const int MiddleShift = 4;
@@ -33,7 +28,7 @@ internal struct GlyphSetDigest
     }
 
     /// <summary>
-    /// Adds the glyphs of a range to the set. A range whose last glyph is before its first has none.
+    /// Adds the glyphs of a range to the set.
     /// </summary>
     /// <param name="first">The first glyph id.</param>
     /// <param name="last">The last glyph id.</param>

@@ -388,7 +388,6 @@ internal sealed class ArabicShaper : DefaultShaper
     /// <param name="collection">The positioned glyphs of the text, with the default-ignorable characters hidden.</param>
     internal static void ApplyStretch(GlyphPositioningCollection collection)
     {
-        // Few texts have a glyph to stretch.
         if (!HasStretchTile(collection, 0, collection.Count))
         {
             return;
