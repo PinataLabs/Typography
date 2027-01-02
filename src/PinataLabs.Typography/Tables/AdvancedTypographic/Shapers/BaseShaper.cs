@@ -48,6 +48,9 @@ internal abstract class BaseShaper
 
         RecalculateCount(collection, ref collectionCount, ref count);
 
+        // Planning changes neither the glyphs nor their features, so the glyphs take the planned features in one step.
+        this.AssignPlannedFeatures(collection);
+
         // HarfBuzz sets up the masks of the automatic fractions before those of the shaper, for every shaper.
         this.AssignAutomaticFractions(collection, index, count);
         this.AssignFeatures(collection, index, count);
@@ -97,6 +100,18 @@ internal abstract class BaseShaper
     protected abstract void AssignAutomaticFractions(IGlyphShapingCollection collection, int index, int count);
 
     public abstract IReadOnlyList<ShapingStage> GetShapingStages();
+
+    /// <summary>
+    /// Gets the features of every shaping stage, in the order of the stages.
+    /// </summary>
+    /// <returns>The features.</returns>
+    public abstract IReadOnlyList<PlannedFeature> GetPlannedFeatures();
+
+    /// <summary>
+    /// Assigns to the glyphs the features that the planning methods gave them.
+    /// </summary>
+    /// <param name="collection">The glyph shaping collection.</param>
+    protected abstract void AssignPlannedFeatures(IGlyphShapingCollection collection);
 
     private static void RecalculateCount(IGlyphShapingCollection collection, ref int oldCount, ref int count)
     {
