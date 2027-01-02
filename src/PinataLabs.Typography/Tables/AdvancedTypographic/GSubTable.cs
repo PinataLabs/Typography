@@ -345,6 +345,7 @@ internal class GSubTable : Table
             }
 
             iterator.Reset(index, lookupTable.LookupFlags);
+            GlyphFilter filter = new(lookupTable, lookupFeatures, iterator);
             bool updated = false;
             if (lookupTable.IsReverse)
             {
@@ -352,7 +353,7 @@ internal class GSubTable : Table
                 // can be the lookahead of the glyph before it. It substitutes one glyph for one.
                 for (int i = index + count - 1; i >= index; i--)
                 {
-                    if (!CanApply(lookupTable, lookupFeatures, iterator, collection[i]))
+                    if (!filter.CanApply(collection[i]))
                     {
                         continue;
                     }
@@ -371,7 +372,7 @@ internal class GSubTable : Table
                 for (int i = index; i < index + count; i = next)
                 {
                     next = i + 1;
-                    if (!CanApply(lookupTable, lookupFeatures, iterator, collection[i]))
+                    if (!filter.CanApply(collection[i]))
                     {
                         continue;
                     }
@@ -395,10 +396,6 @@ internal class GSubTable : Table
             }
         }
     }
-
-    // None of the checks changes a glyph, so the cheapest comes first.
-    private static bool CanApply(LookupTable lookup, in LookupFeatures features, in SkippingGlyphIterator iterator, GlyphShapingData data)
-        => lookup.Digest.MayContain(data.GlyphId) && features.AnyEnabledOn(data.Features) && !iterator.ShouldIgnore(data);
 
     private static GlyphSetDigest GetDigest(GlyphSubstitutionCollection collection, int index, int count)
     {
@@ -464,4 +461,34 @@ internal class GSubTable : Table
     /// </returns>
     public Tag GetScriptTag(ScriptClass script)
         => this.ScriptList?.ChooseScript(script)?.ScriptTag ?? default;
+
+    /// <summary>
+    /// Tells whether a lookup can apply at a glyph. None of the checks changes a glyph, so the cheapest comes first.
+    /// </summary>
+    private ref struct GlyphFilter(LookupTable lookup, LookupFeatures features, SkippingGlyphIterator iterator)
+    {
+        private readonly LookupTable lookup = lookup;
+        private readonly LookupFeatures features = features;
+        private readonly SkippingGlyphIterator iterator = iterator;
+
+        // Most glyphs of a run share their features, so the answer for the last ones usually serves.
+        private GlyphFeatures? checkedFeatures;
+        private bool isEnabled;
+
+        public bool CanApply(GlyphShapingData data)
+        {
+            if (!this.lookup.Digest.MayContain(data.GlyphId))
+            {
+                return false;
+            }
+
+            if (data.Features != this.checkedFeatures)
+            {
+                this.checkedFeatures = data.Features;
+                this.isEnabled = this.features.AnyEnabledOn(data.Features);
+            }
+
+            return this.isEnabled && !this.iterator.ShouldIgnore(data);
+        }
+    }
 }

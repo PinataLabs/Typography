@@ -46,6 +46,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     // The state of the generator that rand draws from, as a HarfBuzz buffer starts it.
     private uint randomState = 1;
 
+    private GlyphFeatureAssigner featureAssigner;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphSubstitutionCollection"/> class.
     /// </summary>
@@ -191,40 +193,20 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     }
 
     /// <inheritdoc />
+    public void AddShapingFeatures(int index, int count, ReadOnlySpan<TagEntry> features)
+        => GlyphFeatureAssigner.Add(this, index, count, features);
+
+    /// <inheritdoc />
     public void AddShapingFeature(int index, TagEntry feature)
-        => this.glyphs[index].Data.Features.Add(feature);
+        => this.featureAssigner.Add(this.glyphs[index].Data, feature);
 
     /// <inheritdoc />
     public void EnableShapingFeature(int index, Tag feature)
-    {
-        List<TagEntry> features = this.glyphs[index].Data.Features;
-        for (int i = 0; i < features.Count; i++)
-        {
-            TagEntry tagEntry = features[i];
-            if (tagEntry.Tag == feature)
-            {
-                tagEntry.Enabled = true;
-                features[i] = tagEntry;
-                break;
-            }
-        }
-    }
+        => this.featureAssigner.Set(this.glyphs[index].Data, feature, true);
 
     /// <inheritdoc />
     public void DisableShapingFeature(int index, Tag feature)
-    {
-        List<TagEntry> features = this.glyphs[index].Data.Features;
-        for (int i = 0; i < features.Count; i++)
-        {
-            TagEntry tagEntry = features[i];
-            if (tagEntry.Tag == feature)
-            {
-                tagEntry.Enabled = false;
-                features[i] = tagEntry;
-                break;
-            }
-        }
-    }
+        => this.featureAssigner.Set(this.glyphs[index].Data, feature, false);
 
     /// <summary>
     /// Adds a clone of the glyph shaping data to the collection at the specified offset.

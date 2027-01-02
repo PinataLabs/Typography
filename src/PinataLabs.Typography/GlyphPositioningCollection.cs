@@ -30,6 +30,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     private int runStart;
     private int glyphsAfterRun;
     private readonly Dictionary<LookupSubTable, MarkBaseSearch> markBaseSearches = [];
+    private GlyphFeatureAssigner featureAssigner;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphPositioningCollection"/> class.
@@ -142,40 +143,20 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public Vector2 GetUnitSize(int index) => new Vector2(this.glyphs[index].PointSize) / this.GetMetrics(index).ScaleFactor;
 
     /// <inheritdoc />
+    public void AddShapingFeatures(int index, int count, ReadOnlySpan<TagEntry> features)
+        => GlyphFeatureAssigner.Add(this, index, count, features);
+
+    /// <inheritdoc />
     public void AddShapingFeature(int index, TagEntry feature)
-        => this.glyphs[index].Data.Features.Add(feature);
+        => this.featureAssigner.Add(this.glyphs[index].Data, feature);
 
     /// <inheritdoc />
     public void EnableShapingFeature(int index, Tag feature)
-    {
-        List<TagEntry> features = this.glyphs[index].Data.Features;
-        for (int i = 0; i < features.Count; i++)
-        {
-            TagEntry tagEntry = features[i];
-            if (tagEntry.Tag == feature)
-            {
-                tagEntry.Enabled = true;
-                features[i] = tagEntry;
-                break;
-            }
-        }
-    }
+        => this.featureAssigner.Set(this.glyphs[index].Data, feature, true);
 
     /// <inheritdoc />
     public void DisableShapingFeature(int index, Tag feature)
-    {
-        List<TagEntry> features = this.glyphs[index].Data.Features;
-        for (int i = 0; i < features.Count; i++)
-        {
-            TagEntry tagEntry = features[i];
-            if (tagEntry.Tag == feature)
-            {
-                tagEntry.Enabled = false;
-                features[i] = tagEntry;
-                break;
-            }
-        }
-    }
+        => this.featureAssigner.Set(this.glyphs[index].Data, feature, false);
 
     /// <summary>
     /// Gets the index of the first glyph at each offset, for <see cref="TryGetGlyphMetricsAtOffset"/>. The index is valid

@@ -959,7 +959,7 @@ internal sealed class IndicShaper : DefaultShaper
                         for (int i = basePosition + 1; i < end; i++)
                         {
                             GlyphShapingData current = substitutionCollection[i];
-                            if (current.Features.FindIndex(x => x.Tag == PrefTag && x.Enabled) >= 0)
+                            if (current.Features.IsEnabled(PrefTag))
                             {
                                 if (!(current.IsSubstituted && current.IsLigated && !current.IsMultiplied))
                                 {
@@ -1292,7 +1292,7 @@ internal sealed class IndicShaper : DefaultShaper
                 for (int i = basePosition + 1; i < end; i++)
                 {
                     GlyphShapingData current = substitutionCollection[i];
-                    if (current.Features.FindIndex(x => x.Tag == PrefTag && x.Enabled) >= 0)
+                    if (current.Features.IsEnabled(PrefTag))
                     {
                         // 1. Only reorder a glyph produced by substitution during application
                         //    of the <pref> feature. (Note that a font may shape a Ra consonant with

@@ -3,7 +3,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
@@ -94,7 +93,7 @@ internal class GlyphShapingData
 
         if (!clearFeatures)
         {
-            this.Features = [with(data.Features)];
+            this.Features = data.Features;
         }
 
         this.Bounds = data.Bounds;
@@ -240,9 +239,9 @@ internal class GlyphShapingData
     public bool JoinsNext { get; set; }
 
     /// <summary>
-    /// Gets or sets the collection of features.
+    /// Gets or sets the features of the glyph, which other glyphs can share.
     /// </summary>
-    public List<TagEntry> Features { get; set; } = [];
+    public GlyphFeatures Features { get; set; } = GlyphFeatures.None;
 
     /// <summary>
     /// Gets or sets the shaping bounds.

@@ -25,6 +25,9 @@ internal struct SkippingGlyphIterator
     // The syllable of the syllabic shaper that a glyph must be in to match, or 0 to match a glyph of any.
     private int syllable;
 
+    // The features of which a glyph must have one on to match, or null to match a glyph of any.
+    private LookupFeatures? features;
+
     public SkippingGlyphIterator(
         FontMetrics fontMetrics,
         IGlyphShapingCollection collection,
@@ -128,7 +131,9 @@ internal struct SkippingGlyphIterator
 
             // As in HarfBuzz, a glyph of another syllable does not match, and the lookup flags still skip it.
             GlyphShapingData data = this.Collection[this.Index];
-            if ((this.syllable == 0 || SyllableOf(data) == this.syllable) && matches(component, data))
+            if ((this.syllable == 0 || SyllableOf(data) == this.syllable)
+                && matches(component, data)
+                && (this.features is not LookupFeatures required || required.AnyEnabledOn(data.Features)))
             {
                 return true;
             }
@@ -146,6 +151,12 @@ internal struct SkippingGlyphIterator
     /// </summary>
     /// <param name="perSyllable">Whether the lookup matches per syllable.</param>
     public void MatchSyllable(bool perSyllable) => this.syllable = perSyllable ? SyllableOf(this.Collection[this.Index]) : 0;
+
+    /// <summary>
+    /// Keeps the glyphs that the iterator matches to those that have a feature of the lookup on.
+    /// </summary>
+    /// <param name="lookupFeatures">The features of the lookup.</param>
+    public void MatchFeatures(LookupFeatures lookupFeatures) => this.features = lookupFeatures;
 
     /// <summary>
     /// Gets a value indicating whether a lookup may skip a glyph as a default-ignorable glyph.
