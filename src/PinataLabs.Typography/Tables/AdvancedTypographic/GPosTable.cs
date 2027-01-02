@@ -30,6 +30,7 @@ internal class GPosTable : Table
     private const int MaxCursiveNesting = 64;
 
     private readonly FeatureVariationsTable? featureVariations;
+    private readonly LookupCache lookups;
 
     public GPosTable(ScriptList? scriptList, FeatureListTable featureList, LookupListTable lookupList, FeatureVariationsTable? featureVariations = null)
     {
@@ -37,6 +38,7 @@ internal class GPosTable : Table
         this.FeatureList = featureList;
         this.LookupList = lookupList;
         this.featureVariations = featureVariations;
+        this.lookups = new(scriptList, featureList, lookupList.LookupTables.Length, positioning: true);
     }
 
     public ScriptList? ScriptList { get; }
@@ -185,7 +187,7 @@ internal class GPosTable : Table
                 || !this.RequiredFeatureIsKerning(current, context.Language);
 
             IReadOnlyList<PlannedFeature> enabledFeatures = LookupFeatures.WithoutDisabled(features, shaper.DisabledFeatureTags);
-            if (LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, enabledFeatures, current, context.Language, withRequiredFeature, positioning: true, out List<(ushort Index, LookupFeatures Features)>? lookups))
+            if (this.lookups.TryGetLookups(enabledFeatures, current, context.Language, withRequiredFeature, out List<(ushort Index, LookupFeatures Features)>? lookups))
             {
                 // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
                 collection.SetRun(index, count);

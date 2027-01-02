@@ -22,6 +22,7 @@ internal class GSubTable : Table
     internal const string TableName = "GSUB";
 
     private readonly FeatureVariationsTable? featureVariations;
+    private readonly LookupCache lookups;
 
     public GSubTable(ScriptList? scriptList, FeatureListTable featureList, LookupListTable lookupList, FeatureVariationsTable? featureVariations = null)
     {
@@ -29,6 +30,7 @@ internal class GSubTable : Table
         this.FeatureList = featureList;
         this.LookupList = lookupList;
         this.featureVariations = featureVariations;
+        this.lookups = new(scriptList, featureList, lookupList.LookupTables.Length, positioning: false);
     }
 
     public ScriptList? ScriptList { get; }
@@ -329,7 +331,7 @@ internal class GSubTable : Table
     {
         features = LookupFeatures.WithoutDisabled(features, disabledFeatures);
         Tag? language = ShapingRunEnumerator.GetContext(collection, index).Language;
-        if (!LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, features, current, language, withRequiredFeature, positioning: false, out List<(ushort Index, LookupFeatures Features)>? lookups))
+        if (!this.lookups.TryGetLookups(features, current, language, withRequiredFeature, out List<(ushort Index, LookupFeatures Features)>? lookups))
         {
             return;
         }
@@ -448,7 +450,37 @@ internal class GSubTable : Table
             features[i] = new(stageFeatures[i]);
         }
 
-        return LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, LookupFeatures.WithoutDisabled(features, disabled), script, language, false, positioning: false, out value);
+        return this.lookups.TryGetLookups(LookupFeatures.WithoutDisabled(features, disabled), script, language, false, out value);
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether a lookup of a feature may start at one of the glyphs, as its coverage tells.
+    /// </summary>
+    /// <param name="feature">The feature.</param>
+    /// <param name="script">The script of the text.</param>
+    /// <param name="language">The tag of the language system of the text, or <see langword="null"/> when no language is requested.</param>
+    /// <param name="disabled">The tags of the features that the caller turned off, which have no lookups.</param>
+    /// <param name="glyphs">The glyphs.</param>
+    /// <returns><see langword="false"/> when the feature changes none of the glyphs.</returns>
+    internal bool MayApplyFeature(PlannedFeature feature, ScriptClass script, Tag? language, IReadOnlyList<Tag> disabled, ReadOnlySpan<GlyphShapingData> glyphs)
+    {
+        if (!this.lookups.TryGetLookups(LookupFeatures.WithoutDisabled([feature], disabled), script, language, false, out List<(ushort Index, LookupFeatures Features)>? lookups))
+        {
+            return false;
+        }
+
+        foreach ((ushort lookupIndex, _) in lookups)
+        {
+            foreach (GlyphShapingData glyph in glyphs)
+            {
+                if (this.LookupList.LookupTables[lookupIndex].Digest.MayContain(glyph.GlyphId))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

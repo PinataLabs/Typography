@@ -866,15 +866,20 @@ internal sealed class IndicShaper : DefaultShaper
 
     private bool WouldSubstitute(GlyphSubstitutionCollection collection, in Tag featureTag, ReadOnlySpan<GlyphShapingData> buffer)
     {
+        PlannedFeature feature = this.Plan(featureTag);
+        FontMetrics fontMetrics = collection.GetFontMetrics(buffer[0]);
+        GSubTable gSubTable = fontMetrics.GetGSubTable();
+        if (!gSubTable.MayApplyFeature(feature, this.ScriptClass, this.context.Language, this.DisabledFeatureTags, buffer))
+        {
+            return false;
+        }
+
         collection.Clear();
         for (int i = 0; i < buffer.Length; i++)
         {
             collection.AddGlyph(buffer[i], i);
             collection.EnableShapingFeature(i, featureTag);
         }
-
-        GlyphShapingData data = buffer[0];
-        FontMetrics fontMetrics = collection.GetFontMetrics(data);
 
         const int index = 0;
         int initialCount = collection.Count;
@@ -883,10 +888,10 @@ internal sealed class IndicShaper : DefaultShaper
         // Set max constraints to prevent OutOfMemoryException or infinite loops from attacks.
         int maxCount = AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(collection.Count);
 
-        fontMetrics.GetGSubTable().ApplyFeatures(
+        gSubTable.ApplyFeatures(
             fontMetrics,
             collection,
-            [this.Plan(featureTag)],
+            [feature],
             this.DisabledFeatureTags,
             false,
             this.ScriptClass,

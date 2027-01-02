@@ -194,7 +194,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 
     /// <inheritdoc />
     public void AddShapingFeatures(int index, int count, ReadOnlySpan<TagEntry> features)
-        => GlyphFeatureAssigner.Add(this, index, count, features);
+        => this.featureAssigner.Add(this, index, count, features);
 
     /// <inheritdoc />
     public void AddShapingFeature(int index, TagEntry feature)
