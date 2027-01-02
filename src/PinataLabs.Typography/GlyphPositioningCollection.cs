@@ -28,8 +28,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     // The glyphs before and after the run that the table positions. GPOS neither adds nor removes glyphs.
     private int runStart;
     private int glyphsAfterRun;
-    private readonly Dictionary<LookupSubTable, MarkBaseSearch> markBaseSearches = [];
-    private GlyphFeatureAssigner featureAssigner;
+    private Dictionary<LookupSubTable, MarkBaseSearch>? markBaseSearches;
+    private GlyphFeatureAssigner? featureAssigner;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphPositioningCollection"/> class.
@@ -42,6 +42,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
     /// <inheritdoc />
     public ShapingContext Context { get; }
+
+    private GlyphFeatureAssigner FeatureAssigner => this.featureAssigner ??= new();
 
     /// <inheritdoc />
     public int RunStart => this.runStart;
@@ -84,7 +86,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     {
         this.runStart = start;
         this.glyphsAfterRun = this.glyphs.Count - start - count;
-        this.markBaseSearches.Clear();
+        this.markBaseSearches?.Clear();
         this.NestingLevel = 0;
         this.OperationsLeft = AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount(count);
         this.ShapingFailed = false;
@@ -117,6 +119,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <returns>The searches, which start over in each run.</returns>
     public MarkBaseSearch GetMarkBaseSearch(LookupSubTable subTable)
     {
+        this.markBaseSearches ??= [];
         if (!this.markBaseSearches.TryGetValue(subTable, out MarkBaseSearch? search))
         {
             search = new() { Until = int.MaxValue };
@@ -165,19 +168,19 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
     /// <inheritdoc />
     public void AddShapingFeatures(int index, int count, ReadOnlySpan<TagEntry> features)
-        => this.featureAssigner.Add(this, index, count, features);
+        => this.FeatureAssigner.Add(this, index, count, features);
 
     /// <inheritdoc />
     public void AddShapingFeature(int index, TagEntry feature)
-        => this.featureAssigner.Add(this.glyphs[index], feature);
+        => this.FeatureAssigner.Add(this.glyphs[index], feature);
 
     /// <inheritdoc />
     public void EnableShapingFeature(int index, Tag feature)
-        => this.featureAssigner.Set(this.glyphs[index], feature, true);
+        => this.FeatureAssigner.Set(this.glyphs[index], feature, true);
 
     /// <inheritdoc />
     public void DisableShapingFeature(int index, Tag feature)
-        => this.featureAssigner.Set(this.glyphs[index], feature, false);
+        => this.FeatureAssigner.Set(this.glyphs[index], feature, false);
 
     /// <summary>
     /// Gets the index of the first glyph at each offset, for <see cref="TryGetGlyphMetricsAtOffset"/>. The index is valid
@@ -850,6 +853,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <returns><see langword="true"/> if no glyph that this call adds needs a fallback font; otherwise <see langword="false"/>.</returns>
     public bool TryAdd(Font font, GlyphSubstitutionCollection collection)
     {
+        // The glyphs get the features that they had for GSUB again, so they can share the lists.
+        this.featureAssigner = collection.FeatureAssigner;
         int start = this.glyphs.Count;
         int count = start + collection.Count;
         if (this.glyphs.Capacity < count)

@@ -103,7 +103,16 @@ internal class DefaultShaper : BaseShaper
 
     private readonly List<ShapingStage> shapingStages = [];
 
-    private readonly HashSet<Tag> plannedFeatures = [];
+    private readonly List<PlannedFeature> plannedFeatures = new(32);
+
+    // The features that the glyphs of a range take together, so that they do not get a list for each feature.
+    private TagEntry[] rangeFeatures = new TagEntry[32];
+
+    private int rangeFeatureCount;
+
+    private int rangeStart;
+
+    private int rangeCount;
 
     private ShapingStage? openStage;
 
@@ -304,36 +313,29 @@ internal class DefaultShaper : BaseShaper
         // A count of zero plans the feature in the open stage for a run that has only upright glyphs.
         this.AddFeature(collection, index, 0, feature);
 
-        for (int i = index; i < index + count; i++)
+        int next;
+        for (int i = index; i < index + count; i = next)
         {
-            if (!collection[i].IsInUprightRun)
+            bool upright = collection[i].IsInUprightRun;
+            next = i + 1;
+            while (next < index + count && collection[next].IsInUprightRun == upright)
             {
-                this.AddFeature(collection, i, 1, feature);
+                next++;
+            }
+
+            if (!upright)
+            {
+                this.AddFeature(collection, i, next - i, feature);
             }
         }
     }
 
-    /// <summary>
-    /// Plans features in the open stage and assigns them to the glyphs of a range.
-    /// </summary>
-    /// <param name="collection">The glyph shaping collection.</param>
-    /// <param name="index">The zero-based index of the first glyph.</param>
-    /// <param name="count">The number of glyphs.</param>
-    /// <param name="features">The features to assign, in order.</param>
     private void AddFeatures(IGlyphShapingCollection collection, int index, int count, ReadOnlySpan<Tag> features)
     {
-        Span<TagEntry> entries = stackalloc TagEntry[features.Length];
-        int added = 0;
         foreach (Tag feature in features)
         {
-            if (!this.IsKerningOff(feature))
-            {
-                entries[added++] = new(feature, true);
-                this.PlanFeature(feature, null, null);
-            }
+            this.AddFeature(collection, index, count, feature);
         }
-
-        collection.AddShapingFeatures(index, count, entries[..added]);
     }
 
     protected void AddFeature(
@@ -350,7 +352,22 @@ internal class DefaultShaper : BaseShaper
             return;
         }
 
-        collection.AddShapingFeatures(index, count, [new TagEntry(feature, enabled)]);
+        if (count > 0)
+        {
+            if (index != this.rangeStart || count != this.rangeCount)
+            {
+                this.AssignPlannedFeatures(collection);
+                (this.rangeStart, this.rangeCount) = (index, count);
+            }
+
+            if (this.rangeFeatureCount == this.rangeFeatures.Length)
+            {
+                Array.Resize(ref this.rangeFeatures, 2 * this.rangeFeatureCount);
+            }
+
+            this.rangeFeatures[this.rangeFeatureCount++] = new(feature, enabled);
+        }
+
         this.PlanFeature(feature, preAction, postAction);
     }
 
@@ -362,15 +379,15 @@ internal class DefaultShaper : BaseShaper
         Action<IGlyphShapingCollection, int, int>? postAction)
     {
         // A feature stays in the stage that first planned it.
-        if (!this.plannedFeatures.Add(feature))
+        Debug.Assert(!this.IsPlanned || this.HasPlanned(feature), "A planned shaper only assigns features. A new one would change the plan of the runs before.");
+        if (this.IsPlanned || this.HasPlanned(feature))
         {
             return;
         }
 
-        Debug.Assert(!this.IsPlanned, "A planned shaper only assigns features. A new one would change the plan of the runs before.");
         if (this.openStage is null || preAction is not null)
         {
-            this.openStage = new ShapingStage(preAction);
+            this.openStage = new ShapingStage(this.plannedFeatures, preAction);
             this.shapingStages.Add(this.openStage);
         }
 
@@ -381,6 +398,19 @@ internal class DefaultShaper : BaseShaper
             this.openStage.SetPostAction(postAction);
             this.openStage = null;
         }
+    }
+
+    private bool HasPlanned(Tag feature)
+    {
+        foreach (PlannedFeature planned in this.plannedFeatures)
+        {
+            if (planned.Tag == feature)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -428,6 +458,16 @@ internal class DefaultShaper : BaseShaper
     }
 
     public override IReadOnlyList<ShapingStage> GetShapingStages() => this.shapingStages;
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<PlannedFeature> GetPlannedFeatures() => this.plannedFeatures;
+
+    /// <inheritdoc/>
+    protected sealed override void AssignPlannedFeatures(IGlyphShapingCollection collection)
+    {
+        collection.AddShapingFeatures(this.rangeStart, this.rangeCount, this.rangeFeatures.AsSpan(0, this.rangeFeatureCount));
+        (this.rangeStart, this.rangeCount, this.rangeFeatureCount) = (0, 0, 0);
+    }
 
     // HarfBuzz overrides the features after it adds those of the caller, so the overrides win.
     private static List<Tag> GetDisabledFeatureTags(IReadOnlyList<Tag> disabledByCaller, IReadOnlyDictionary<Tag, bool> featureOverrides)
@@ -493,10 +533,10 @@ internal class DefaultShaper : BaseShaper
             Tag after = forward ? DnomTag : NumrTag;
             for (int j = first; j < last; j++)
             {
-                this.AddFeature(collection, j, 1, FracTag);
+                collection.AddShapingFeature(j, new(FracTag, true));
                 if (j != i)
                 {
-                    this.AddFeature(collection, j, 1, j < i ? before : after);
+                    collection.AddShapingFeature(j, new(j < i ? before : after, true));
                 }
             }
 

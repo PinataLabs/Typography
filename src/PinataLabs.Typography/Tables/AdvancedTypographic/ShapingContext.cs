@@ -17,7 +17,7 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 internal sealed class ShapingContext
 {
     // One call shapes the text of a context, on one thread.
-    private Dictionary<PlanKey, BaseShaper>? plans;
+    private List<(PlanKey Key, BaseShaper Plan)>? plans;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ShapingContext"/> class for text with the settings of the options.
@@ -123,13 +123,17 @@ internal sealed class ShapingContext
     public BaseShaper GetPlan(FontMetrics fontMetrics, ScriptClass script, GlyphShapingData first)
     {
         PlanKey key = new(fontMetrics, script, first.Direction, first.IsInUprightRun);
-        this.plans ??= [];
-        if (!this.plans.TryGetValue(key, out BaseShaper? plan))
+        this.plans ??= new(1);
+        foreach ((PlanKey Key, BaseShaper Plan) known in this.plans)
         {
-            plan = ShaperFactory.Create(script, fontMetrics.GetGSubTable().GetScriptTag(script), this, first.IsInUprightRun);
-            this.plans.Add(key, plan);
+            if (known.Key == key)
+            {
+                return known.Plan;
+            }
         }
 
+        BaseShaper plan = ShaperFactory.Create(script, fontMetrics.GetGSubTable().GetScriptTag(script), this, first.IsInUprightRun);
+        this.plans.Add((key, plan));
         return plan;
     }
 

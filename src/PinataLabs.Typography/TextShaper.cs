@@ -15,6 +15,8 @@ namespace PinataLabs.Typography;
 /// </summary>
 public static class TextShaper
 {
+    private static readonly ShapingOptions DefaultOptions = new();
+
     /// <summary>
     /// Shapes a run of text.
     /// </summary>
@@ -40,7 +42,7 @@ public static class TextShaper
     public static ShapedGlyph[] Shape(Font font, ReadOnlySpan<char> text, ShapingOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(font);
-        options ??= new();
+        options ??= DefaultOptions;
         if (options.Direction is not (TextDirection.LeftToRight or TextDirection.RightToLeft or TextDirection.Auto))
         {
             throw new ArgumentOutOfRangeException(nameof(options), options.Direction, "The direction is not left to right, right to left or automatic.");

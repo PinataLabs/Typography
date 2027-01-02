@@ -3,6 +3,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System.Collections.Generic;
+using System.Diagnostics;
 using PinataLabs.Typography.Unicode;
 
 namespace PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
@@ -35,18 +36,13 @@ internal abstract class BaseShaper
     public void Plan(IGlyphShapingCollection collection, int index, int count)
     {
         int collectionCount = collection.Count;
-
         this.PlanPreprocessingFeatures(collection, index, count);
-
-        RecalculateCount(collection, ref collectionCount, ref count);
-
         this.PlanFeatures(collection, index, count);
-
-        RecalculateCount(collection, ref collectionCount, ref count);
-
         this.PlanPostprocessingFeatures(collection, index, count);
 
-        RecalculateCount(collection, ref collectionCount, ref count);
+        // The glyphs take the planned features in one step, so planning must not change the glyphs.
+        Debug.Assert(collection.Count == collectionCount, "A planning method changed the number of glyphs.");
+        this.AssignPlannedFeatures(collection);
 
         // HarfBuzz sets up the masks of the automatic fractions before those of the shaper, for every shaper.
         this.AssignAutomaticFractions(collection, index, count);
@@ -98,11 +94,15 @@ internal abstract class BaseShaper
 
     public abstract IReadOnlyList<ShapingStage> GetShapingStages();
 
-    private static void RecalculateCount(IGlyphShapingCollection collection, ref int oldCount, ref int count)
-    {
-        // If the collection has changed size we need to recalculate the count.
-        int delta = collection.Count - oldCount;
-        count += delta;
-        oldCount += delta;
-    }
+    /// <summary>
+    /// Gets the features of every shaping stage, in the order of the stages.
+    /// </summary>
+    /// <returns>The features.</returns>
+    public abstract IReadOnlyList<PlannedFeature> GetPlannedFeatures();
+
+    /// <summary>
+    /// Assigns to the glyphs the features that the planning methods gave them.
+    /// </summary>
+    /// <param name="collection">The glyph shaping collection.</param>
+    protected abstract void AssignPlannedFeatures(IGlyphShapingCollection collection);
 }
