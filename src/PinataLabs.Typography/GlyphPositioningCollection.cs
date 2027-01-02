@@ -128,19 +128,33 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
-    /// Gets the metrics of the glyph at the index, in the font that draws it, to read its box, its advances and its offset.
-    /// Until positioning changes them they are the metrics that the font shares, which have no text run.
+    /// Gets the metrics that the font gives the glyph at the index. All the texts in the font share them, so they have
+    /// neither the text run of the glyph nor the advances and the offset that positioning gives it.
     /// </summary>
     /// <param name="index">The zero-based index of the element.</param>
     /// <returns>The metrics.</returns>
     public GlyphMetrics GetMetrics(int index) => this.glyphs[index].Metrics[0];
 
     /// <summary>
-    /// Gets the metrics of the glyph at the index, with its character and its text run.
+    /// Makes the metrics of the positioned glyph at the index, with its character and its text run.
     /// </summary>
     /// <param name="index">The zero-based index of the element.</param>
-    /// <returns>The metrics, which belong to this layout alone.</returns>
-    public GlyphMetrics GetOwnMetrics(int index) => this.glyphs[index].GetOwnMetrics()[0];
+    /// <returns>The metrics, which belong to the caller.</returns>
+    public GlyphMetrics CloneMetrics(int index) => this.glyphs[index].CloneMetrics()[0];
+
+    /// <summary>
+    /// Gets the advance of the positioned glyph at the index along a horizontal line.
+    /// </summary>
+    /// <param name="index">The zero-based index of the element.</param>
+    /// <returns>The advance, in font units.</returns>
+    public int GetAdvanceWidth(int index) => this.glyphs[index].AdvanceWidth;
+
+    /// <summary>
+    /// Gets the offset of the positioned glyph at the index from the place that the advances give it.
+    /// </summary>
+    /// <param name="index">The zero-based index of the element.</param>
+    /// <returns>The offset, in font units.</returns>
+    public Vector2 GetOffset(int index) => this.glyphs[index].DrawOffset;
 
     /// <summary>
     /// Gets the size of a unit of the font that draws the glyph at the index, in inches: the layout scales font units by the
@@ -222,7 +236,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 }
 
                 pointSize = glyph.PointSize;
-                match.AddRange(glyph.GetOwnMetrics());
+                match.AddRange(glyph.CloneMetrics());
                 matchClusters.AddRange(Enumerable.Repeat(glyph.Data.Cluster, glyph.Metrics.Length));
             }
         }
@@ -570,24 +584,14 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             if (glyph.Data.IsInUprightRun != upright)
             {
                 glyph.Data.IsInUprightRun = upright;
-                glyph.Data.Bounds = GetAdvanceBounds(glyph.Metrics, upright);
+                glyph.Data.Bounds = GetAdvanceBounds(glyph, upright);
             }
         }
     }
 
     // The bounds of a glyph that is not positioned yet hold its advance along the line only, which positioning changes.
-    private static GlyphShapingBounds GetAdvanceBounds(GlyphMetrics[] metrics, bool upright)
-    {
-        int width = 0;
-        int height = 0;
-        foreach (GlyphMetrics m in metrics)
-        {
-            width = Math.Max(width, m.AdvanceWidth);
-            height = Math.Max(height, m.AdvanceHeight);
-        }
-
-        return upright ? new(0, 0, 0, height) : new(0, 0, width, 0);
-    }
+    private static GlyphShapingBounds GetAdvanceBounds(GlyphPositioningData glyph, bool upright)
+        => upright ? new(0, 0, 0, glyph.AdvanceHeight) : new(0, 0, glyph.AdvanceWidth, 0);
 
     private static bool IsMissing(GlyphPositioningData glyph) => glyph.Metrics[0].GlyphType == GlyphType.Fallback;
 
@@ -809,10 +813,17 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         GlyphPositioningData glyph = new(offset, data, pointSize, metrics);
         if (SpaceFallback.HasAdvance(data))
         {
-            SpaceFallback.SetAdvance(glyph.GetOwnMetrics(), data, fontMetrics, this.Context, data.IsInUprightRun);
+            if (data.IsInUprightRun)
+            {
+                glyph.AdvanceHeight = SpaceFallback.GetAdvance(data, fontMetrics, this.Context, true, glyph.AdvanceHeight);
+            }
+            else
+            {
+                glyph.AdvanceWidth = SpaceFallback.GetAdvance(data, fontMetrics, this.Context, false, glyph.AdvanceWidth);
+            }
         }
 
-        data.Bounds = GetAdvanceBounds(glyph.Metrics, data.IsInUprightRun);
+        data.Bounds = GetAdvanceBounds(glyph, data.IsInUprightRun);
         return glyph;
     }
 
@@ -868,26 +879,24 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             return;
         }
 
-        (int x, int y) = isDirtyXY ? data.Bounds.TakeOffsetChange() : default;
-        foreach (GlyphMetrics m in this.glyphs[index].GetOwnMetrics())
+        GlyphPositioningData glyph = this.glyphs[index];
+        if (isDirtyXY)
         {
-            if (isDirtyXY)
-            {
-                m.ApplyOffset(x, y);
-            }
+            (int x, int y) = data.Bounds.TakeOffsetChange();
+            glyph.DrawOffset += new Vector2(x, y);
+        }
 
-            // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps
-            // the advance of the font, which the bounds do not hold. A mark has the orientation of its base.
-            if (isDirtyWH)
+        // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps the
+        // advance of the font, which the bounds do not hold. A mark has the orientation of its base.
+        if (isDirtyWH)
+        {
+            if (data.IsInUprightRun)
             {
-                if (data.IsInUprightRun)
-                {
-                    m.SetAdvanceHeight(data.Bounds.Height);
-                }
-                else
-                {
-                    m.SetAdvanceWidth(data.Bounds.Width);
-                }
+                glyph.AdvanceHeight = data.Bounds.Height;
+            }
+            else
+            {
+                glyph.AdvanceWidth = data.Bounds.Width;
             }
         }
     }
@@ -900,14 +909,9 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="dx">The delta x-advance.</param>
     public void Advance(FontMetrics fontMetrics, int index, short dx)
     {
-        if (!this.ShouldProcess(fontMetrics, index))
+        if (this.ShouldProcess(fontMetrics, index))
         {
-            return;
-        }
-
-        foreach (GlyphMetrics m in this.glyphs[index].GetOwnMetrics())
-        {
-            m.ApplyAdvance(dx);
+            this.glyphs[index].AdvanceWidth += dx;
         }
     }
 
@@ -920,14 +924,9 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="dy">The delta y-offset.</param>
     public void Offset(FontMetrics fontMetrics, int index, short dx, short dy)
     {
-        if (!this.ShouldProcess(fontMetrics, index))
+        if (this.ShouldProcess(fontMetrics, index))
         {
-            return;
-        }
-
-        foreach (GlyphMetrics m in this.glyphs[index].GetOwnMetrics())
-        {
-            m.ApplyOffset(dx, dy);
+            this.glyphs[index].DrawOffset += new Vector2(dx, dy);
         }
     }
 
@@ -962,9 +961,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             data.GlyphId = space;
             data.Bounds = new(0, 0, 0, 0);
             glyph.Metrics = [fontMetrics.GetGlyphMetrics(data.CodePoint, space, data.TextRun.TextAttributes, data.TextRun.TextDecorations, layoutMode, ColorFontSupport.None, data.HasVerticalForm)[0]];
-            GlyphMetrics metrics = glyph.GetOwnMetrics()[0];
-            metrics.SetAdvanceWidth(0);
-            metrics.SetAdvanceHeight(0);
+            glyph.AdvanceWidth = 0;
+            glyph.AdvanceHeight = 0;
         }
     }
 
@@ -975,11 +973,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public void InsertCopy(int index)
     {
         GlyphPositioningData glyph = this.glyphs[index];
-        GlyphPositioningData copy = new(glyph.Offset, new(glyph.Data), glyph.PointSize, glyph.Metrics);
-
-        // The metrics of the glyph can change later, and those of the copy must not.
-        copy.GetOwnMetrics();
-        this.glyphs.Insert(index + 1, copy);
+        this.glyphs.Insert(index + 1, new(glyph.Offset, new(glyph.Data), glyph.PointSize, glyph.Metrics)
+        {
+            AdvanceWidth = glyph.AdvanceWidth,
+            AdvanceHeight = glyph.AdvanceHeight,
+            DrawOffset = glyph.DrawOffset,
+        });
     }
 
     /// <summary>
@@ -1054,8 +1053,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     [DebuggerDisplay("{DebuggerDisplay,nq}")]
     private sealed class GlyphPositioningData
     {
-        private bool ownsMetrics;
-
         public GlyphPositioningData(int offset, GlyphShapingData data, float pointSize, GlyphMetrics[] metrics)
         {
             this.Offset = offset;
@@ -1071,7 +1068,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         public float PointSize { get; set; }
 
         /// <summary>
-        /// Gets or sets the metrics of the glyph and of the layers after it, all of one font, which may share them.
+        /// Gets or sets the metrics that the font shares: those of the glyph, or those of its color layers, which have the
+        /// advances and the offset of the glyph. A change gives the glyph the position of the new metrics.
         /// </summary>
         public GlyphMetrics[] Metrics
         {
@@ -1079,31 +1077,37 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             set
             {
                 field = value;
-                this.ownsMetrics = false;
+                this.AdvanceWidth = value[0].AdvanceWidth;
+                this.AdvanceHeight = value[0].AdvanceHeight;
+                this.DrawOffset = value[0].Offset;
             }
         }
+
+        public int AdvanceWidth { get; set; }
+
+        public int AdvanceHeight { get; set; }
+
+        public Vector2 DrawOffset { get; set; }
 
         private string DebuggerDisplay => FormattableString.Invariant($"Offset: {this.Offset}, Data: {this.Data.ToDebuggerDisplay()}");
 
         /// <summary>
-        /// Gets the metrics after this glyph has taken a copy of them, which positioning and the layout can change.
+        /// Makes metrics with the position, the character and the text run of this glyph, for the layout to draw.
         /// </summary>
-        /// <returns>The metrics of this glyph alone.</returns>
-        public GlyphMetrics[] GetOwnMetrics()
+        /// <returns>The metrics.</returns>
+        public GlyphMetrics[] CloneMetrics()
         {
-            if (!this.ownsMetrics)
+            GlyphMetrics[] clones = new GlyphMetrics[this.Metrics.Length];
+            for (int i = 0; i < clones.Length; i++)
             {
-                GlyphMetrics[] own = new GlyphMetrics[this.Metrics.Length];
-                for (int i = 0; i < own.Length; i++)
-                {
-                    own[i] = this.Metrics[i].CloneForRendering(this.Data.TextRun, this.Data.CodePoint);
-                }
-
-                this.Metrics = own;
-                this.ownsMetrics = true;
+                GlyphMetrics clone = this.Metrics[i].CloneForRendering(this.Data.TextRun, this.Data.CodePoint);
+                clone.SetAdvanceWidth(this.AdvanceWidth);
+                clone.SetAdvanceHeight(this.AdvanceHeight);
+                clone.Offset = this.DrawOffset;
+                clones[i] = clone;
             }
 
-            return this.Metrics;
+            return clones;
         }
     }
 }

@@ -143,22 +143,18 @@ internal sealed class KerningTable : Table
     /// </summary>
     /// <param name="fontMetrics">The font of the table.</param>
     /// <param name="collection">The glyphs of the text.</param>
+    /// <param name="runs">The runs of the glyphs, each of one font.</param>
     /// <param name="gpos">The GPOS table of the font, if it has one.</param>
-    public void UpdatePositions(FontMetrics fontMetrics, GlyphPositioningCollection collection, GPosTable? gpos)
+    public void UpdatePositions(FontMetrics fontMetrics, GlyphPositioningCollection collection, List<ShapingRun> runs, GPosTable? gpos)
     {
         if (this.Count == 0)
         {
             return;
         }
 
-        ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
-        while (runs.MoveNext())
+        foreach ((int start, int end, ScriptClass script, ShapingContext context) in runs)
         {
-            ScriptClass script = runs.Script;
-            int start = runs.Start;
-            int end = runs.End;
             Tag substitutionScript = fontMetrics.GetGSubTable().GetScriptTag(script);
-            ShapingContext context = runs.Context;
             if (collection.ShouldProcess(fontMetrics, start)
                 && context.Features.KerningMode != KerningMode.None
                 && ShaperFactory.HasFallbackPositioning(script, substitutionScript)

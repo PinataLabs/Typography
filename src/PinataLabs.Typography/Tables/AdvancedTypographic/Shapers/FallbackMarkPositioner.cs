@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using PinataLabs.Typography.Tables.General.Kern;
 using PinataLabs.Typography.Unicode;
@@ -24,18 +25,17 @@ internal static class FallbackMarkPositioner
     /// </summary>
     /// <param name="fontMetrics">The font.</param>
     /// <param name="collection">The glyphs of the text.</param>
+    /// <param name="runs">The runs of the glyphs, each of one font.</param>
     /// <param name="gpos">The GPOS table of the font, if it has one.</param>
     /// <param name="kern">The kern table of the font, if it has one.</param>
-    public static void ZeroMarksBeforeKerning(FontMetrics fontMetrics, GlyphPositioningCollection collection, GPosTable? gpos, KerningTable? kern)
+    public static void ZeroMarksBeforeKerning(FontMetrics fontMetrics, GlyphPositioningCollection collection, List<ShapingRun> runs, GPosTable? gpos, KerningTable? kern)
     {
-        ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
-        while (runs.MoveNext())
+        foreach ((int start, int end, ScriptClass script, ShapingContext context) in runs)
         {
-            ScriptClass script = runs.Script;
-            if (gpos?.PositionsScript(script) != true && runs.Context.GetPlan(fontMetrics, script, collection[runs.Start]).MarkZeroingMode == MarkZeroingMode.PreGPos)
+            if (gpos?.PositionsScript(script) != true && context.GetPlan(fontMetrics, script, collection[start]).MarkZeroingMode == MarkZeroingMode.PreGPos)
             {
-                ZeroMarks(fontMetrics, collection, runs.Start, runs.End, !KernsAcrossTheLine(fontMetrics, script, kern));
-                UpdatePositions(fontMetrics, collection, runs.Start, runs.End);
+                ZeroMarks(fontMetrics, collection, start, end, !KernsAcrossTheLine(fontMetrics, script, kern));
+                UpdatePositions(fontMetrics, collection, start, end);
             }
         }
     }
@@ -45,22 +45,19 @@ internal static class FallbackMarkPositioner
     /// </summary>
     /// <param name="fontMetrics">The font.</param>
     /// <param name="collection">The glyphs of the text.</param>
+    /// <param name="runs">The runs of the glyphs, each of one font.</param>
     /// <param name="gpos">The GPOS table of the font, if it has one.</param>
     /// <param name="kern">The kern table of the font, if it has one.</param>
-    public static void PlaceMarksAfterKerning(FontMetrics fontMetrics, GlyphPositioningCollection collection, GPosTable? gpos, KerningTable? kern)
+    public static void PlaceMarksAfterKerning(FontMetrics fontMetrics, GlyphPositioningCollection collection, List<ShapingRun> runs, GPosTable? gpos, KerningTable? kern)
     {
-        ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
-        while (runs.MoveNext())
+        foreach ((int start, int end, ScriptClass script, ShapingContext context) in runs)
         {
-            ScriptClass script = runs.Script;
-            int start = runs.Start;
-            int end = runs.End;
             if (gpos?.PositionsScript(script) == true)
             {
                 continue;
             }
 
-            bool zeroes = runs.Context.GetPlan(fontMetrics, script, collection[runs.Start]).MarkZeroingMode == MarkZeroingMode.PostGpos;
+            bool zeroes = context.GetPlan(fontMetrics, script, collection[start]).MarkZeroingMode == MarkZeroingMode.PostGpos;
             bool crossStream = KernsAcrossTheLine(fontMetrics, script, kern);
             bool places = ShaperFactory.HasFallbackPositioning(script, fontMetrics.GetGSubTable().GetScriptTag(script)) && !crossStream;
             if (zeroes)
@@ -433,7 +430,7 @@ internal static class FallbackMarkPositioner
     private static int GetAdvance(GlyphPositioningCollection collection, int index)
     {
         GlyphShapingData data = collection[index];
-        return data.Bounds.IsDirtyWH ? data.Bounds.Width : collection.GetMetrics(index).AdvanceWidth;
+        return data.Bounds.IsDirtyWH ? data.Bounds.Width : collection.GetAdvanceWidth(index);
     }
 
     private static int GetFontAdvance(FontMetrics fontMetrics, GlyphPositioningCollection collection, GlyphShapingData data)

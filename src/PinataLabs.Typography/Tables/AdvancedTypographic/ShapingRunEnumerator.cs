@@ -1,6 +1,7 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Collections.Generic;
 using System.Diagnostics;
 using PinataLabs.Typography.Unicode;
 
@@ -100,6 +101,24 @@ internal struct ShapingRunEnumerator
     public static ShapingRunEnumerator ByFont(GlyphPositioningCollection collection) => new(collection, collection, true);
 
     /// <summary>
+    /// Gets the runs of <see cref="ByFont"/>, for the passes that position them. Positioning neither adds nor removes
+    /// glyphs and leaves each glyph in its run, so the runs stay the same from pass to pass.
+    /// </summary>
+    /// <param name="collection">The glyphs to split.</param>
+    /// <returns>The runs.</returns>
+    public static List<ShapingRun> GetFontRuns(GlyphPositioningCollection collection)
+    {
+        List<ShapingRun> list = [];
+        ShapingRunEnumerator runs = ByFont(collection);
+        while (runs.MoveNext())
+        {
+            list.Add(new(runs.Start, runs.End, runs.Script, runs.Context));
+        }
+
+        return list;
+    }
+
+    /// <summary>
     /// Gets the runs of one script and one direction, which do not split by orientation, for the glyphs whose orientation
     /// is not resolved yet.
     /// </summary>
@@ -175,6 +194,7 @@ internal struct ShapingRunEnumerator
     {
         script = GetScript(collection, start);
         ShapingContext context = GetContext(collection, start);
+        TextRun textRun = collection[start].TextRun;
 
         // The last character of the run that has a script of its own, once the run has one.
         int last = start;
@@ -182,9 +202,15 @@ internal struct ShapingRunEnumerator
         // Whether the character at last is the only one of the run with a script of its own.
         bool isOnly = HasOwnScript(script);
         int end = start + 1;
-        while (end < collection.Count && GetContext(collection, end) == context)
+        while (end < collection.Count)
         {
-            ScriptClass next = GetScript(collection, end);
+            GlyphShapingData data = collection[end];
+            if (data.TextRun != textRun && GetContext(collection, end) != context)
+            {
+                break;
+            }
+
+            ScriptClass next = data.RunScript ?? context.GetScriptClass(data.CodePoint);
             if (!HasOwnScript(script))
             {
                 script = next;

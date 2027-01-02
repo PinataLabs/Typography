@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Numerics;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Unicode;
 
@@ -59,8 +60,8 @@ public static class TextShaper
         for (int i = 0; i < glyphs.Length; i++)
         {
             GlyphShapingData data = positionings[i];
-            GlyphMetrics metrics = positionings.GetMetrics(i);
-            glyphs[i] = new(data.GlyphId, data.Cluster, metrics.AdvanceWidth, (int)MathF.Round(metrics.Offset.X), (int)MathF.Round(metrics.Offset.Y));
+            Vector2 offset = positionings.GetOffset(i);
+            glyphs[i] = new(data.GlyphId, data.Cluster, positionings.GetAdvanceWidth(i), (int)MathF.Round(offset.X), (int)MathF.Round(offset.Y));
         }
 
         // The glyphs are in the order of the characters. A run from right to left draws the last character first.

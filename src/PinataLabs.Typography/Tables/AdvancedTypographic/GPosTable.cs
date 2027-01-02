@@ -141,15 +141,12 @@ internal class GPosTable : Table
         return new GPosTable(scriptList, featureList, lookupList);
     }
 
-    public bool TryUpdatePositions(FontMetrics fontMetrics, GlyphPositioningCollection collection)
+    public bool TryUpdatePositions(FontMetrics fontMetrics, GlyphPositioningCollection collection, List<ShapingRun> runs)
     {
         bool updated = false;
-        ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
-        while (runs.MoveNext())
+        foreach ((int index, int end, ScriptClass current, ShapingContext context) in runs)
         {
-            ScriptClass current = runs.Script;
-            int index = runs.Start;
-            int count = runs.Count;
+            int count = end - index;
             if (!collection.ShouldProcess(fontMetrics, index) || !this.PositionsScript(current))
             {
                 continue;
@@ -160,8 +157,6 @@ internal class GPosTable : Table
             {
                 collection.ReverseGlyphs(index, count);
             }
-
-            ShapingContext context = runs.Context;
 
             // As in HarfBuzz, both tables share the shaper, which the script of the GSUB table chooses.
             BaseShaper shaper = context.GetPlan(fontMetrics, current, collection[index]);
@@ -196,7 +191,6 @@ internal class GPosTable : Table
 
                 // Positioning keeps the glyph ids, so one digest of the run serves every lookup.
                 GlyphSetDigest runDigest = default;
-                int end = index + count;
                 for (int i = index; i < end; i++)
                 {
                     runDigest.Add(collection[i].GlyphId);
@@ -367,6 +361,11 @@ internal class GPosTable : Table
 
     private static void FixMarkAttachment(GlyphPositioningCollection collection, int index, int count)
     {
+        if (!HasAttachedMark(collection, index, count))
+        {
+            return;
+        }
+
         // The advances from the start of the run to each glyph, so that a mark adds those up to its base in one step,
         // however many marks share the base. As in HarfBuzz, a default-ignorable glyph has no advance by now.
         using Buffer<int> widthsBuffer = new(count + 1);
@@ -419,6 +418,19 @@ internal class GPosTable : Table
                 }
             }
         }
+    }
+
+    private static bool HasAttachedMark(GlyphPositioningCollection collection, int index, int count)
+    {
+        for (int i = index; i < index + count; i++)
+        {
+            if (collection[i].MarkAttachment != -1)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void ZeroMarkAdvances(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index, int count)

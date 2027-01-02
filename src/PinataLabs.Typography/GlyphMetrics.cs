@@ -321,20 +321,6 @@ public abstract class GlyphMetrics
         where TSink : IGlyphOutlineSink;
 
     /// <summary>
-    /// Apply an offset to the glyph.
-    /// </summary>
-    /// <param name="x">The x-offset.</param>
-    /// <param name="y">The y-offset.</param>
-    internal void ApplyOffset(int x, int y)
-        => this.Offset = Vector2.Transform(this.Offset, Matrix3x2.CreateTranslation(x, y));
-
-    /// <summary>
-    /// Applies an advance to the glyph.
-    /// </summary>
-    /// <param name="x">The x-advance.</param>
-    internal void ApplyAdvance(short x) => this.AdvanceWidth += x;
-
-    /// <summary>
     /// Sets a new advance width.
     /// </summary>
     /// <param name="x">The x-advance.</param>

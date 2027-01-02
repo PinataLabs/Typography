@@ -388,6 +388,12 @@ internal sealed class ArabicShaper : DefaultShaper
     /// <param name="collection">The positioned glyphs of the text, with the default-ignorable characters hidden.</param>
     internal static void ApplyStretch(GlyphPositioningCollection collection)
     {
+        // Few texts have a glyph to stretch.
+        if (!HasStretchTile(collection, 0, collection.Count))
+        {
+            return;
+        }
+
         ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
         while (runs.MoveNext())
         {
@@ -462,7 +468,7 @@ internal sealed class ArabicShaper : DefaultShaper
             long totalWidth = 0;
             for (int c = last; c < end && collection[c].StretchTile == StretchTile.None && IsInWord(collection[c]); c++)
             {
-                totalWidth += collection[c].IsInUprightRun ? 0 : collection.GetMetrics(c).AdvanceWidth;
+                totalWidth += collection[c].IsInUprightRun ? 0 : collection.GetAdvanceWidth(c);
             }
 
             long remaining = totalWidth - fixedWidth;
