@@ -63,8 +63,10 @@ internal static class TextRunsShaper
 
         bool complete = true;
         Cursor cursor = default;
-        foreach (TextRun textRun in textRuns)
+        for (int i = 0; i < textRuns.Count; i++)
         {
+            TextRun textRun = textRuns[i];
+
             // Only a slice needs the graphemes of the text, and a run on its own is the whole text.
             int length = textRuns.Count == 1 ? text.Length : textRun.Slice(text).Length;
             complete &= ShapeWithFont(text, length, textRuns, ref cursor, null, textRun.Font!, bidiRuns, substitutions, positionings);
@@ -77,23 +79,17 @@ internal static class TextRunsShaper
 
         // Each font positions only its own glyphs, all of them in one pass, so the text runs and the fallbacks that share a
         // font take one turn.
-        HashSet<FontMetrics> positioned = [];
-        foreach (TextRun textRun in textRuns)
+        List<FontMetrics> positioned = new(1);
+        for (int i = 0; i < textRuns.Count; i++)
         {
-            if (positioned.Add(textRun.Font!.FontMetrics))
-            {
-                textRun.Font.FontMetrics.UpdatePositions(positionings);
-            }
+            Position(textRuns[i].Font!.FontMetrics);
         }
 
         // The glyphs come from more than one font only when text runs of two fonts or a fallback font drew them.
         bool hasManyFonts = positioned.Count > 1 || (!complete && fallbackFonts.Count > 0);
         foreach (Font font in fallbackFonts)
         {
-            if (positioned.Add(font.FontMetrics))
-            {
-                font.FontMetrics.UpdatePositions(positionings);
-            }
+            Position(font.FontMetrics);
         }
 
         positionings.HideDefaultIgnorables();
@@ -106,12 +102,21 @@ internal static class TextRunsShaper
         }
 
         ArabicShaper.ApplyStretch(positionings);
-        foreach (TextRun textRun in textRuns)
+        for (int i = 0; i < textRuns.Count; i++)
         {
-            textRun.ShapingContext!.ReleasePlans();
+            textRuns[i].ShapingContext!.ReleasePlans();
         }
 
         return positionings;
+
+        void Position(FontMetrics fontMetrics)
+        {
+            if (!positioned.Contains(fontMetrics))
+            {
+                positioned.Add(fontMetrics);
+                fontMetrics.UpdatePositions(positionings);
+            }
+        }
     }
 
     /// <summary>
@@ -145,6 +150,7 @@ internal static class TextRunsShaper
         // For each run we start with a fresh substitution collection to avoid
         // overwriting the glyph ids.
         substitutions.Clear();
+        substitutions.Reserve(length);
         substitutions.SetContext(text[..cursor.Char], text[(cursor.Char + length)..]);
         HashSet<int>? unresolvedGraphemes = fallbackUnit == FallbackUnit.GraphemeCluster ? positionings.GetUnresolvedGraphemes() : null;
         substitutions.UnresolvedOffsets = fallbackUnit switch

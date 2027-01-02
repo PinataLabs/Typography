@@ -16,7 +16,7 @@ internal sealed class ResolvedFeatures : IEquatable<ResolvedFeatures>
 {
     private static readonly Tag Kern = Tag.Parse("kern");
 
-    private ResolvedFeatures(List<Tag> enabled, List<Tag> disabled, KerningMode kerningMode)
+    private ResolvedFeatures(IReadOnlyList<Tag> enabled, IReadOnlyList<Tag> disabled, KerningMode kerningMode)
     {
         this.Enabled = enabled;
         this.Disabled = disabled;
@@ -63,6 +63,11 @@ internal sealed class ResolvedFeatures : IEquatable<ResolvedFeatures>
         KerningMode kerningMode,
         IReadOnlyList<ShapingFeature>? runFeatures = null)
     {
+        if (featureTags.Count == 0 && features.Count == 0 && runFeatures is null or { Count: 0 })
+        {
+            return new([], [], kerningMode);
+        }
+
         List<Tag> tags = [];
         Dictionary<Tag, bool> settings = [];
         foreach (Tag tag in featureTags)

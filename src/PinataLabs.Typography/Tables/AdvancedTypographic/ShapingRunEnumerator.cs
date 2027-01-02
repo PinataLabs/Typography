@@ -107,7 +107,7 @@ internal struct ShapingRunEnumerator
     /// <returns>The runs.</returns>
     public static List<ShapingRun> GetFontRuns(GlyphPositioningCollection collection)
     {
-        List<ShapingRun> list = [];
+        List<ShapingRun> list = new(1);
         ShapingRunEnumerator runs = ByFont(collection);
         while (runs.MoveNext())
         {

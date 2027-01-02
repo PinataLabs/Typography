@@ -526,6 +526,19 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     }
 
     /// <summary>
+    /// Makes room for the glyphs of a text.
+    /// </summary>
+    /// <param name="count">The number of glyphs.</param>
+    public void Reserve(int count)
+    {
+        if (this.glyphs.Capacity < count)
+        {
+            this.glyphs.Capacity = count;
+            this.offsets.Capacity = count;
+        }
+    }
+
+    /// <summary>
     /// Removes all elements from the collection.
     /// </summary>
     public void Clear()

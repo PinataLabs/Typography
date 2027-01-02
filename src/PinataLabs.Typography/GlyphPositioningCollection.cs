@@ -28,7 +28,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     // The glyphs before and after the run that the table positions. GPOS neither adds nor removes glyphs.
     private int runStart;
     private int glyphsAfterRun;
-    private readonly Dictionary<LookupSubTable, MarkBaseSearch> markBaseSearches = [];
+    private Dictionary<LookupSubTable, MarkBaseSearch>? markBaseSearches;
     private GlyphFeatureAssigner featureAssigner;
 
     /// <summary>
@@ -84,7 +84,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     {
         this.runStart = start;
         this.glyphsAfterRun = this.glyphs.Count - start - count;
-        this.markBaseSearches.Clear();
+        this.markBaseSearches?.Clear();
         this.NestingLevel = 0;
         this.OperationsLeft = AdvancedTypographicUtils.GetMaxAllowableShapingOperationsCount(count);
         this.ShapingFailed = false;
@@ -117,6 +117,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <returns>The searches, which start over in each run.</returns>
     public MarkBaseSearch GetMarkBaseSearch(LookupSubTable subTable)
     {
+        this.markBaseSearches ??= [];
         if (!this.markBaseSearches.TryGetValue(subTable, out MarkBaseSearch? search))
         {
             search = new() { Until = int.MaxValue };
