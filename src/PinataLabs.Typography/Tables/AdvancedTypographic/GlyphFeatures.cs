@@ -8,12 +8,16 @@ using System.Collections.Generic;
 namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 
 /// <summary>
-/// The features of a glyph, in the order in which the shaper assigned them. Glyphs share a list, which does not change.
+/// The features of a glyph, in the order in which the shaper assigned them. Glyphs share a list, whose features do not change.
 /// A feature can be in the list twice, and a change to it changes its first entry only.
 /// </summary>
 internal sealed class GlyphFeatures : IReadOnlyList<TagEntry>
 {
     private readonly TagEntry[] entries;
+
+    private Tag[]? checkedTags;
+    private int checkedOffset;
+    private bool checkedResult;
 
     private GlyphFeatures(TagEntry[] entries) => this.entries = entries;
 
@@ -91,11 +95,57 @@ internal sealed class GlyphFeatures : IReadOnlyList<TagEntry>
         return false;
     }
 
+    /// <summary>
+    /// Gets a value indicating whether an entry of any of the features of a lookup is on. The list keeps
+    /// the last answer, so threads must not share a list that has features.
+    /// </summary>
+    /// <param name="tags">The array that holds the tags of the features. It does not change.</param>
+    /// <param name="offset">The place of the first tag, which no other lookup of the array has.</param>
+    /// <param name="count">The number of tags.</param>
+    /// <returns><see langword="true"/> if an entry of one of the features is on.</returns>
+    public bool IsAnyEnabled(Tag[] tags, int offset, int count)
+    {
+        if (this.entries.Length == 0)
+        {
+            return false;
+        }
+
+        if (this.checkedTags != tags || this.checkedOffset != offset)
+        {
+            this.checkedResult = this.FindAnyEnabled(tags.AsSpan(offset, count));
+            this.checkedTags = tags;
+            this.checkedOffset = offset;
+        }
+
+        return this.checkedResult;
+    }
+
     /// <inheritdoc/>
     public IEnumerator<TagEntry> GetEnumerator() => ((IEnumerable<TagEntry>)this.entries).GetEnumerator();
 
     /// <inheritdoc/>
     IEnumerator IEnumerable.GetEnumerator() => this.GetEnumerator();
+
+    private bool FindAnyEnabled(ReadOnlySpan<Tag> tags)
+    {
+        foreach (TagEntry entry in this.entries)
+        {
+            if (!entry.Enabled)
+            {
+                continue;
+            }
+
+            foreach (Tag tag in tags)
+            {
+                if (entry.Tag == tag)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     private int IndexOf(Tag feature)
     {

@@ -113,6 +113,7 @@ internal abstract class CoverageTable
 internal sealed class CoverageFormat1Table : CoverageTable
 {
     private readonly ushort[] glyphArray;
+    private GlyphValueCache cache;
 
     internal CoverageFormat1Table(ushort[] glyphArray)
         => this.glyphArray = glyphArray;
@@ -124,8 +125,18 @@ internal sealed class CoverageFormat1Table : CoverageTable
 
     public override int CoverageIndexOf(ushort glyphId)
     {
-        int n = Array.BinarySearch(this.glyphArray, glyphId);
-        return n < 0 ? -1 : n;
+        if (this.glyphArray.Length < GlyphValueCache.MinRecords)
+        {
+            return this.Find(glyphId);
+        }
+
+        if (!this.cache.TryGet(glyphId, out int value))
+        {
+            value = this.Find(glyphId);
+            this.cache.Set(glyphId, value);
+        }
+
+        return value;
     }
 
     /// <inheritdoc/>
@@ -175,6 +186,12 @@ internal sealed class CoverageFormat1Table : CoverageTable
 
         return new CoverageFormat1Table([.. glyphArray]);
     }
+
+    private int Find(ushort glyphId)
+    {
+        int n = Array.BinarySearch(this.glyphArray, glyphId);
+        return n < 0 ? -1 : n;
+    }
 }
 
 internal sealed class CoverageFormat2Table : CoverageTable
@@ -184,6 +201,8 @@ internal sealed class CoverageFormat2Table : CoverageTable
     // Whether the ranges are in order and do not overlap, as the specification requires. A font can break the rule, and
     // then the first range that has the glyph counts.
     private readonly bool isOrdered;
+
+    private GlyphValueCache cache;
 
     private CoverageFormat2Table(CoverageRangeRecord[] records)
     {
@@ -199,41 +218,18 @@ internal sealed class CoverageFormat2Table : CoverageTable
 
     public override int CoverageIndexOf(ushort glyphId)
     {
-        CoverageRangeRecord[] ranges = this.records;
-        if (!this.isOrdered)
+        if (this.records.Length < GlyphValueCache.MinRecords)
         {
-            foreach (CoverageRangeRecord range in ranges)
-            {
-                if (range.StartGlyphId <= glyphId && glyphId <= range.EndGlyphId)
-                {
-                    return range.Index + glyphId - range.StartGlyphId;
-                }
-            }
-
-            return -1;
+            return this.Find(glyphId);
         }
 
-        int low = 0;
-        int high = ranges.Length - 1;
-        while (low <= high)
+        if (!this.cache.TryGet(glyphId, out int value))
         {
-            int middle = (low + high) >> 1;
-            ref readonly CoverageRangeRecord range = ref ranges[middle];
-            if (glyphId < range.StartGlyphId)
-            {
-                high = middle - 1;
-            }
-            else if (glyphId > range.EndGlyphId)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                return range.Index + glyphId - range.StartGlyphId;
-            }
+            value = this.Find(glyphId);
+            this.cache.Set(glyphId, value);
         }
 
-        return -1;
+        return value;
     }
 
     /// <inheritdoc/>
@@ -305,5 +301,44 @@ internal sealed class CoverageFormat2Table : CoverageTable
         }
 
         return new CoverageFormat2Table([.. records]);
+    }
+
+    private int Find(ushort glyphId)
+    {
+        CoverageRangeRecord[] ranges = this.records;
+        if (!this.isOrdered)
+        {
+            foreach (CoverageRangeRecord range in ranges)
+            {
+                if (range.StartGlyphId <= glyphId && glyphId <= range.EndGlyphId)
+                {
+                    return range.Index + glyphId - range.StartGlyphId;
+                }
+            }
+
+            return -1;
+        }
+
+        int low = 0;
+        int high = ranges.Length - 1;
+        while (low <= high)
+        {
+            int middle = (low + high) >> 1;
+            ref readonly CoverageRangeRecord range = ref ranges[middle];
+            if (glyphId < range.StartGlyphId)
+            {
+                high = middle - 1;
+            }
+            else if (glyphId > range.EndGlyphId)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                return range.Index + glyphId - range.StartGlyphId;
+            }
+        }
+
+        return -1;
     }
 }
