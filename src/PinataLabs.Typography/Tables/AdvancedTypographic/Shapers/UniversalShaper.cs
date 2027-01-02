@@ -300,7 +300,7 @@ internal sealed class UniversalShaper : DefaultShaper
         for (int i = index; i < end; i++)
         {
             GlyphShapingData data = substitutionCollection[i];
-            if (data.IsSubstituted && data.Features.Any(x => x.Tag == RphfTag))
+            if (data.IsSubstituted && data.Features.Contains(RphfTag))
             {
                 // Mark a substituted repha.
                 if (data.UniversalShapingEngineInfo != null)

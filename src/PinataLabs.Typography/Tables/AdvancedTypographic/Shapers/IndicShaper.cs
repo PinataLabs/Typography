@@ -866,6 +866,14 @@ internal sealed class IndicShaper : DefaultShaper
 
     private bool WouldSubstitute(GlyphSubstitutionCollection collection, in Tag featureTag, ReadOnlySpan<GlyphShapingData> buffer)
     {
+        PlannedFeature feature = this.Plan(featureTag);
+        FontMetrics fontMetrics = collection.GetFontMetrics(buffer[0]);
+        GSubTable gSubTable = fontMetrics.GetGSubTable();
+        if (!gSubTable.MayApplyFeature(feature, this.ScriptClass, this.context.Language, this.DisabledFeatureTags, buffer))
+        {
+            return false;
+        }
+
         collection.Clear();
         for (int i = 0; i < buffer.Length; i++)
         {
@@ -873,22 +881,17 @@ internal sealed class IndicShaper : DefaultShaper
             collection.EnableShapingFeature(i, featureTag);
         }
 
-        GlyphShapingData data = buffer[0];
-        FontMetrics fontMetrics = collection.GetFontMetrics(data);
-
         const int index = 0;
-        SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
         int initialCount = collection.Count;
         int count = initialCount - index;
 
         // Set max constraints to prevent OutOfMemoryException or infinite loops from attacks.
         int maxCount = AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(collection.Count);
 
-        fontMetrics.GetGSubTable().ApplyFeatures(
+        gSubTable.ApplyFeatures(
             fontMetrics,
             collection,
-            ref iterator,
-            [this.Plan(featureTag)],
+            [feature],
             this.DisabledFeatureTags,
             false,
             this.ScriptClass,
@@ -961,7 +964,7 @@ internal sealed class IndicShaper : DefaultShaper
                         for (int i = basePosition + 1; i < end; i++)
                         {
                             GlyphShapingData current = substitutionCollection[i];
-                            if (current.Features.FindIndex(x => x.Tag == PrefTag && x.Enabled) >= 0)
+                            if (current.Features.IsEnabled(PrefTag))
                             {
                                 if (!(current.IsSubstituted && current.IsLigated && !current.IsMultiplied))
                                 {
@@ -1294,7 +1297,7 @@ internal sealed class IndicShaper : DefaultShaper
                 for (int i = basePosition + 1; i < end; i++)
                 {
                     GlyphShapingData current = substitutionCollection[i];
-                    if (current.Features.FindIndex(x => x.Tag == PrefTag && x.Enabled) >= 0)
+                    if (current.Features.IsEnabled(PrefTag))
                     {
                         // 1. Only reorder a glyph produced by substitution during application
                         //    of the <pref> feature. (Note that a font may shape a Ra consonant with

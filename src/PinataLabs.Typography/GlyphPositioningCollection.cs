@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
@@ -24,12 +23,13 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <summary>
     /// Contains a map the index of a map within the collection, non-sequential codepoint offsets, and their glyph ids, point size, and mtrics.
     /// </summary>
-    private readonly List<GlyphPositioningData> glyphs = [];
+    private readonly List<GlyphShapingData> glyphs = [];
 
     // The glyphs before and after the run that the table positions. GPOS neither adds nor removes glyphs.
     private int runStart;
     private int glyphsAfterRun;
     private readonly Dictionary<LookupSubTable, MarkBaseSearch> markBaseSearches = [];
+    private GlyphFeatureAssigner featureAssigner;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphPositioningCollection"/> class.
@@ -72,7 +72,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public GlyphShapingData this[int index]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => this.glyphs[index].Data;
+        get => this.glyphs[index];
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         int last = start + count - 1;
         for (int i = start; i <= last; i++)
         {
-            GlyphShapingData data = this.glyphs[i].Data;
+            GlyphShapingData data = this.glyphs[i];
             if (data.MarkAttachment >= start && data.MarkAttachment <= last)
             {
                 data.MarkAttachment = start + last - data.MarkAttachment;
@@ -127,11 +127,33 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
-    /// Gets the metrics of the glyph at the index, in the font that draws it.
+    /// Gets the metrics that the font gives the glyph at the index. All the texts in the font share them, so they have
+    /// neither the text run of the glyph nor the advances and the offset that positioning gives it.
     /// </summary>
     /// <param name="index">The zero-based index of the element.</param>
-    /// <returns>The metrics, which belong to this layout alone.</returns>
+    /// <returns>The metrics.</returns>
     public GlyphMetrics GetMetrics(int index) => this.glyphs[index].Metrics[0];
+
+    /// <summary>
+    /// Makes the metrics of the positioned glyph at the index, with its character and its text run.
+    /// </summary>
+    /// <param name="index">The zero-based index of the element.</param>
+    /// <returns>The metrics, which belong to the caller.</returns>
+    public GlyphMetrics CloneMetrics(int index) => CloneMetrics(this.glyphs[index])[0];
+
+    /// <summary>
+    /// Gets the advance of the positioned glyph at the index along a horizontal line.
+    /// </summary>
+    /// <param name="index">The zero-based index of the element.</param>
+    /// <returns>The advance, in font units.</returns>
+    public int GetAdvanceWidth(int index) => this.glyphs[index].AdvanceWidth;
+
+    /// <summary>
+    /// Gets the offset of the positioned glyph at the index from the place that the advances give it.
+    /// </summary>
+    /// <param name="index">The zero-based index of the element.</param>
+    /// <returns>The offset, in font units.</returns>
+    public Vector2 GetOffset(int index) => this.glyphs[index].DrawOffset;
 
     /// <summary>
     /// Gets the size of a unit of the font that draws the glyph at the index, in inches: the layout scales font units by the
@@ -142,40 +164,20 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public Vector2 GetUnitSize(int index) => new Vector2(this.glyphs[index].PointSize) / this.GetMetrics(index).ScaleFactor;
 
     /// <inheritdoc />
+    public void AddShapingFeatures(int index, int count, ReadOnlySpan<TagEntry> features)
+        => this.featureAssigner.Add(this, index, count, features);
+
+    /// <inheritdoc />
     public void AddShapingFeature(int index, TagEntry feature)
-        => this.glyphs[index].Data.Features.Add(feature);
+        => this.featureAssigner.Add(this.glyphs[index], feature);
 
     /// <inheritdoc />
     public void EnableShapingFeature(int index, Tag feature)
-    {
-        List<TagEntry> features = this.glyphs[index].Data.Features;
-        for (int i = 0; i < features.Count; i++)
-        {
-            TagEntry tagEntry = features[i];
-            if (tagEntry.Tag == feature)
-            {
-                tagEntry.Enabled = true;
-                features[i] = tagEntry;
-                break;
-            }
-        }
-    }
+        => this.featureAssigner.Set(this.glyphs[index], feature, true);
 
     /// <inheritdoc />
     public void DisableShapingFeature(int index, Tag feature)
-    {
-        List<TagEntry> features = this.glyphs[index].Data.Features;
-        for (int i = 0; i < features.Count; i++)
-        {
-            TagEntry tagEntry = features[i];
-            if (tagEntry.Tag == feature)
-            {
-                tagEntry.Enabled = false;
-                features[i] = tagEntry;
-                break;
-            }
-        }
-    }
+        => this.featureAssigner.Set(this.glyphs[index], feature, false);
 
     /// <summary>
     /// Gets the index of the first glyph at each offset, for <see cref="TryGetGlyphMetricsAtOffset"/>. The index is valid
@@ -187,7 +189,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         Dictionary<int, int> indices = [];
         for (int i = 0; i < this.glyphs.Count; i++)
         {
-            indices.TryAdd(this.glyphs[i].Offset, i);
+            indices.TryAdd(this.glyphs[i].LayoutOffset, i);
         }
 
         return indices;
@@ -219,22 +221,22 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         joinsNext = false;
         if (firstGlyphIndices.TryGetValue(offset, out int first))
         {
-            for (int i = first; i < this.glyphs.Count && this.glyphs[i].Offset == offset; i++)
+            for (int i = first; i < this.glyphs.Count && this.glyphs[i].LayoutOffset == offset; i++)
             {
-                GlyphPositioningData glyph = this.glyphs[i];
+                GlyphShapingData glyph = this.glyphs[i];
 
                 // A reordering can move a glyph that was not decomposed into the place of one that was, such as a
                 // sign before an inserted dotted circle. The glyphs at the offset still each take an advance.
-                isDecomposed |= glyph.Data.IsDecomposed;
-                isInUprightRun |= glyph.Data.IsInUprightRun;
-                if (!ArabicShaper.IsTransparent(glyph.Data.CodePoint))
+                isDecomposed |= glyph.IsDecomposed;
+                isInUprightRun |= glyph.IsInUprightRun;
+                if (!ArabicShaper.IsTransparent(glyph.CodePoint))
                 {
-                    joinsNext = glyph.Data.JoinsNext;
+                    joinsNext = glyph.JoinsNext;
                 }
 
                 pointSize = glyph.PointSize;
-                match.AddRange(glyph.Metrics);
-                matchClusters.AddRange(Enumerable.Repeat(glyph.Data.Cluster, glyph.Metrics.Length));
+                match.AddRange(CloneMetrics(glyph));
+                matchClusters.AddRange(Enumerable.Repeat(glyph.Cluster, glyph.Metrics.Length));
             }
         }
 
@@ -252,9 +254,9 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public HashSet<(int Offset, int Cluster)> GetOffsetsAndClusters()
     {
         HashSet<(int Offset, int Cluster)> pairs = [];
-        foreach (GlyphPositioningData glyph in this.glyphs)
+        foreach (GlyphShapingData glyph in this.glyphs)
         {
-            pairs.Add((glyph.Offset, glyph.Data.Cluster));
+            pairs.Add((glyph.LayoutOffset, glyph.Cluster));
         }
 
         return pairs;
@@ -270,12 +272,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public Dictionary<int, int> GetAbsorbedCodePointCounts()
     {
         Dictionary<int, int> counts = [];
-        foreach (GlyphPositioningData glyph in this.glyphs)
+        foreach (GlyphShapingData glyph in this.glyphs)
         {
-            int absorbed = glyph.Data.CodePointCount - 1;
-            if (absorbed > 0 && (!counts.TryGetValue(glyph.Offset, out int known) || absorbed > known))
+            int absorbed = glyph.CodePointCount - 1;
+            if (absorbed > 0 && (!counts.TryGetValue(glyph.LayoutOffset, out int known) || absorbed > known))
             {
-                counts[glyph.Offset] = absorbed;
+                counts[glyph.LayoutOffset] = absorbed;
             }
         }
 
@@ -292,11 +294,11 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     {
         HashSet<int> offsets = [];
         HashSet<int> graphemes = this.GetUnresolvedGraphemes(null);
-        foreach (GlyphPositioningData glyph in this.glyphs)
+        foreach (GlyphShapingData glyph in this.glyphs)
         {
-            if (NeedsFallback(glyph, graphemes) && !glyph.Data.IsInserted)
+            if (NeedsFallback(glyph, graphemes) && !glyph.IsInserted)
             {
-                offsets.Add(glyph.Data.SourceOffset);
+                offsets.Add(glyph.SourceOffset);
             }
         }
 
@@ -319,16 +321,16 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public bool TryUpdate(Font font, GlyphSubstitutionCollection collection, FallbackUnit unit)
     {
         this.AreRunOrientationsResolved &= collection.AreRunOrientationsResolved;
-        Dictionary<int, GlyphPositioningData[]> replacements = unit == FallbackUnit.GraphemeCluster
+        Dictionary<int, GlyphShapingData[]> replacements = unit == FallbackUnit.GraphemeCluster
             ? this.ReplaceClusters(font.FontMetrics, collection)
             : this.ReplaceCharacters(font.FontMetrics, collection);
 
         this.TakeLigatureProperties(replacements);
 
-        List<GlyphPositioningData> updated = new(this.glyphs.Count);
+        List<GlyphShapingData> updated = new(this.glyphs.Count);
         for (int i = 0; i < this.glyphs.Count; i++)
         {
-            if (replacements.TryGetValue(i, out GlyphPositioningData[]? replacement))
+            if (replacements.TryGetValue(i, out GlyphShapingData[]? replacement))
             {
                 updated.AddRange(replacement);
             }
@@ -356,12 +358,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="fontMetrics">The fallback font.</param>
     /// <param name="collection">The glyphs of the whole text, shaped with the fallback font.</param>
     /// <returns>The glyphs that replace each glyph, by index. An empty array removes the glyph.</returns>
-    private Dictionary<int, GlyphPositioningData[]> ReplaceClusters(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
+    private Dictionary<int, GlyphShapingData[]> ReplaceClusters(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
     {
         int[] spans = this.GetJoinedSpans(collection);
         HashSet<int> unresolved = this.GetUnresolvedGraphemes(null);
         HashSet<int> missingOffsets = [];
-        Dictionary<int, GlyphPositioningData> places = [];
+        Dictionary<int, GlyphShapingData> places = [];
         HashSet<int> kept = [];
         for (int i = 0; i < spans.Length; i++)
         {
@@ -372,27 +374,27 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             }
         }
 
-        foreach (GlyphPositioningData glyph in this.glyphs)
+        foreach (GlyphShapingData glyph in this.glyphs)
         {
-            if (unresolved.Contains(glyph.Data.Grapheme))
+            if (unresolved.Contains(glyph.Grapheme))
             {
-                places.TryAdd(spans[glyph.Data.Grapheme], glyph);
+                places.TryAdd(spans[glyph.Grapheme], glyph);
             }
 
             if (IsUnresolved(glyph))
             {
-                missingOffsets.Add(glyph.Data.SourceOffset);
+                missingOffsets.Add(glyph.SourceOffset);
             }
         }
 
-        Dictionary<int, List<GlyphPositioningData>> fallback = [];
+        Dictionary<int, List<GlyphShapingData>> fallback = [];
         HashSet<int> lacking = [];
         HashSet<int> drawn = [];
         for (int i = 0; i < collection.Count; i++)
         {
             GlyphShapingData shape = collection.GetGlyphShapingData(i, out int offset);
             int span = spans[shape.Grapheme];
-            if (!places.TryGetValue(span, out GlyphPositioningData? place))
+            if (!places.TryGetValue(span, out GlyphShapingData? place))
             {
                 continue;
             }
@@ -401,9 +403,9 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             {
                 this.NeedsCharacterFallback = true;
             }
-            else if (this.TryCreateGlyph(fontMetrics, shape, offset, place.PointSize, shape.IsDecomposed, out GlyphPositioningData? glyph))
+            else if (this.TryCreateGlyph(fontMetrics, shape, offset, place.PointSize, shape.IsDecomposed, out GlyphShapingData? glyph))
             {
-                if (!fallback.TryGetValue(span, out List<GlyphPositioningData>? glyphs))
+                if (!fallback.TryGetValue(span, out List<GlyphShapingData>? glyphs))
                 {
                     fallback.Add(span, glyphs = []);
                 }
@@ -422,12 +424,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
         // The pass of each character draws no more of a span that the fallback font has no missing character of.
         this.NeedsCharacterFallback |= lacking.Overlaps(drawn);
-        Dictionary<int, GlyphPositioningData[]> replacements = [];
+        Dictionary<int, GlyphShapingData[]> replacements = [];
         HashSet<int> placed = [];
         for (int i = 0; i < this.glyphs.Count; i++)
         {
-            int span = spans[this.glyphs[i].Data.Grapheme];
-            if (!lacking.Contains(span) && fallback.TryGetValue(span, out List<GlyphPositioningData>? glyphs))
+            int span = spans[this.glyphs[i].Grapheme];
+            if (!lacking.Contains(span) && fallback.TryGetValue(span, out List<GlyphShapingData>? glyphs))
             {
                 replacements.Add(i, placed.Add(span) ? [.. glyphs] : []);
             }
@@ -508,21 +510,21 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="fontMetrics">The fallback font.</param>
     /// <param name="collection">The glyphs of the whole text, shaped with the fallback font.</param>
     /// <returns>The glyphs that replace each glyph, by index. An empty array removes the glyph.</returns>
-    private Dictionary<int, GlyphPositioningData[]> ReplaceCharacters(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
+    private Dictionary<int, GlyphShapingData[]> ReplaceCharacters(FontMetrics fontMetrics, GlyphSubstitutionCollection collection)
     {
         Dictionary<int, Character> characters = [];
         HashSet<int> graphemes = this.GetUnresolvedGraphemes(null);
         for (int i = 0; i < this.glyphs.Count; i++)
         {
-            if (NeedsFallback(this.glyphs[i], graphemes) && !characters.ContainsKey(this.glyphs[i].Data.SourceOffset))
+            if (NeedsFallback(this.glyphs[i], graphemes) && !characters.ContainsKey(this.glyphs[i].SourceOffset))
             {
-                characters.Add(this.glyphs[i].Data.SourceOffset, new Character());
+                characters.Add(this.glyphs[i].SourceOffset, new Character());
             }
         }
 
         for (int i = 0; i < this.glyphs.Count; i++)
         {
-            if (characters.TryGetValue(this.glyphs[i].Data.SourceOffset, out Character? character))
+            if (characters.TryGetValue(this.glyphs[i].SourceOffset, out Character? character))
             {
                 character.Indices.Add(i);
             }
@@ -536,11 +538,11 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             }
         }
 
-        Dictionary<int, GlyphPositioningData[]> replacements = [];
+        Dictionary<int, GlyphShapingData[]> replacements = [];
         List<Character> ignorables = [];
         foreach (Character character in characters.Values)
         {
-            if (this.glyphs[character.Indices[0]].Data.IsDefaultIgnorable)
+            if (this.glyphs[character.Indices[0]].IsDefaultIgnorable)
             {
                 ignorables.Add(character);
             }
@@ -553,8 +555,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         HashSet<int> unreplaced = this.GetUnresolvedGraphemes(replacements);
         foreach (Character character in ignorables)
         {
-            if (!unreplaced.Contains(this.glyphs[character.Indices[0]].Data.Grapheme)
-                && this.TryCreateGlyphs(fontMetrics, character.Fallback, this.glyphs[character.Indices[0]], out GlyphPositioningData[] glyphs))
+            if (!unreplaced.Contains(this.glyphs[character.Indices[0]].Grapheme)
+                && this.TryCreateGlyphs(fontMetrics, character.Fallback, this.glyphs[character.Indices[0]], out GlyphShapingData[] glyphs))
             {
                 replacements.Add(character.Indices[0], glyphs);
                 for (int i = 1; i < character.Indices.Count; i++)
@@ -574,53 +576,43 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     private void TakeRunOrientations()
     {
         Dictionary<int, bool> uprightRuns = [];
-        foreach (GlyphPositioningData glyph in this.glyphs)
+        foreach (GlyphShapingData glyph in this.glyphs)
         {
-            uprightRuns.TryAdd(glyph.Data.Grapheme, glyph.Data.IsInUprightRun);
-            bool upright = uprightRuns[glyph.Data.Grapheme];
-            if (glyph.Data.IsInUprightRun != upright)
+            uprightRuns.TryAdd(glyph.Grapheme, glyph.IsInUprightRun);
+            bool upright = uprightRuns[glyph.Grapheme];
+            if (glyph.IsInUprightRun != upright)
             {
-                glyph.Data.IsInUprightRun = upright;
-                glyph.Data.Bounds = GetAdvanceBounds(glyph.Metrics, upright);
+                glyph.IsInUprightRun = upright;
+                glyph.Bounds = GetAdvanceBounds(glyph, upright);
             }
         }
     }
 
     // The bounds of a glyph that is not positioned yet hold its advance along the line only, which positioning changes.
-    private static GlyphShapingBounds GetAdvanceBounds(GlyphMetrics[] metrics, bool upright)
-    {
-        int width = 0;
-        int height = 0;
-        foreach (GlyphMetrics m in metrics)
-        {
-            width = Math.Max(width, m.AdvanceWidth);
-            height = Math.Max(height, m.AdvanceHeight);
-        }
+    private static GlyphShapingBounds GetAdvanceBounds(GlyphShapingData glyph, bool upright)
+        => upright ? new(0, 0, 0, glyph.AdvanceHeight) : new(0, 0, glyph.AdvanceWidth, 0);
 
-        return upright ? new(0, 0, 0, height) : new(0, 0, width, 0);
-    }
-
-    private static bool IsMissing(GlyphPositioningData glyph) => glyph.Metrics[0].GlyphType == GlyphType.Fallback;
+    private static bool IsMissing(GlyphShapingData glyph) => glyph.Metrics[0].GlyphType == GlyphType.Fallback;
 
     // Whether the glyph needs a font that has it. HarfBuzz hides a default-ignorable character that the font lacks, so a
     // caller of HarfBuzz finds no missing glyph there, and a control character needs no font.
-    private static bool IsUnresolved(GlyphPositioningData glyph)
-        => IsMissing(glyph) && !glyph.Data.IsDefaultIgnorable && !CodePoint.IsControl(glyph.Data.CodePoint);
+    private static bool IsUnresolved(GlyphShapingData glyph)
+        => IsMissing(glyph) && !glyph.IsDefaultIgnorable && !CodePoint.IsControl(glyph.CodePoint);
 
     // A caller of HarfBuzz takes a font for each grapheme cluster, so a default-ignorable character takes a fallback font
     // with the rest of its grapheme cluster, whether the font has it or not.
-    private static bool NeedsFallback(GlyphPositioningData glyph, HashSet<int> unresolvedGraphemes)
-        => glyph.Data.IsDefaultIgnorable ? unresolvedGraphemes.Contains(glyph.Data.Grapheme) : IsUnresolved(glyph);
+    private static bool NeedsFallback(GlyphShapingData glyph, HashSet<int> unresolvedGraphemes)
+        => glyph.IsDefaultIgnorable ? unresolvedGraphemes.Contains(glyph.Grapheme) : IsUnresolved(glyph);
 
     // The grapheme clusters that have an unresolved glyph, other than the glyphs that the replacements replace.
-    private HashSet<int> GetUnresolvedGraphemes(Dictionary<int, GlyphPositioningData[]>? replacements)
+    private HashSet<int> GetUnresolvedGraphemes(Dictionary<int, GlyphShapingData[]>? replacements)
     {
         HashSet<int> graphemes = [];
         for (int i = 0; i < this.glyphs.Count; i++)
         {
             if (IsUnresolved(this.glyphs[i]) && replacements?.ContainsKey(i) != true)
             {
-                graphemes.Add(this.glyphs[i].Data.Grapheme);
+                graphemes.Add(this.glyphs[i].Grapheme);
             }
         }
 
@@ -633,20 +625,19 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// place it takes, if a ligature of the font skipped that glyph: a mark then goes on the component of that ligature.
     /// </summary>
     /// <param name="replacements">The glyphs that replace each glyph, by index.</param>
-    private void TakeLigatureProperties(Dictionary<int, GlyphPositioningData[]> replacements)
+    private void TakeLigatureProperties(Dictionary<int, GlyphShapingData[]> replacements)
     {
         int lastLigatureId = 0;
-        foreach (GlyphPositioningData glyph in this.glyphs)
+        foreach (GlyphShapingData glyph in this.glyphs)
         {
-            lastLigatureId = Math.Max(lastLigatureId, glyph.Data.LigatureId);
+            lastLigatureId = Math.Max(lastLigatureId, glyph.LigatureId);
         }
 
-        foreach (KeyValuePair<int, GlyphPositioningData[]> replacement in replacements)
+        foreach (KeyValuePair<int, GlyphShapingData[]> replacement in replacements)
         {
-            GlyphShapingData place = this.glyphs[replacement.Key].Data;
-            foreach (GlyphPositioningData glyph in replacement.Value)
+            GlyphShapingData place = this.glyphs[replacement.Key];
+            foreach (GlyphShapingData data in replacement.Value)
             {
-                GlyphShapingData data = glyph.Data;
                 if (data.LigatureId > 0)
                 {
                     data.LigatureId += lastLigatureId;
@@ -680,12 +671,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="fontMetrics">The fallback font.</param>
     /// <param name="character">The glyphs of the character here and in the fallback font.</param>
     /// <param name="replacements">The glyphs that replace each glyph, by index. An empty array removes the glyph.</param>
-    private void ReplaceCharacter(FontMetrics fontMetrics, Character character, Dictionary<int, GlyphPositioningData[]> replacements)
+    private void ReplaceCharacter(FontMetrics fontMetrics, Character character, Dictionary<int, GlyphShapingData[]> replacements)
     {
         // The font of the text decided whether the character has an inserted glyph, such as a dotted circle.
         List<int> indices = character.Indices;
-        bool hasInserted = indices.Exists(i => this.glyphs[i].Data.IsInserted);
-        bool hasOwn = indices.Exists(i => !this.glyphs[i].Data.IsInserted);
+        bool hasInserted = indices.Exists(i => this.glyphs[i].IsInserted);
+        bool hasOwn = indices.Exists(i => !this.glyphs[i].IsInserted);
         List<GlyphShapingData> fallback = character.Fallback.FindAll(g => g.IsInserted ? hasInserted : hasOwn);
         List<GlyphShapingData> untaken = [.. fallback];
         Dictionary<int, List<GlyphShapingData>> parts = [];
@@ -697,11 +688,11 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 continue;
             }
 
-            GlyphShapingData missing = this.glyphs[i].Data;
+            GlyphShapingData missing = this.glyphs[i];
 
             // When the font drew another glyph of the same code point, as of a sign that a substitution split, the code
             // point does not tell which part is missing.
-            List<GlyphShapingData> part = indices.Exists(j => !IsMissing(this.glyphs[j]) && IsSamePart(this.glyphs[j].Data, missing))
+            List<GlyphShapingData> part = indices.Exists(j => !IsMissing(this.glyphs[j]) && IsSamePart(this.glyphs[j], missing))
                 ? []
                 : untaken.FindAll(g => IsSamePart(g, missing));
 
@@ -719,7 +710,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         if (isWhole)
         {
             int last = indices.FindLast(i => IsMissing(this.glyphs[i]));
-            if (!this.TryCreateGlyphs(fontMetrics, fallback, this.glyphs[last], out GlyphPositioningData[] whole))
+            if (!this.TryCreateGlyphs(fontMetrics, fallback, this.glyphs[last], out GlyphShapingData[] whole))
             {
                 return;
             }
@@ -731,7 +722,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 {
                     replacements.Add(i, whole);
                 }
-                else if (hasFallbackInserted || !this.glyphs[i].Data.IsInserted || IsMissing(this.glyphs[i]))
+                else if (hasFallbackInserted || !this.glyphs[i].IsInserted || IsMissing(this.glyphs[i]))
                 {
                     replacements.Add(i, []);
                 }
@@ -742,7 +733,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
         foreach (KeyValuePair<int, List<GlyphShapingData>> part in parts)
         {
-            if (this.TryCreateGlyphs(fontMetrics, part.Value, this.glyphs[part.Key], out GlyphPositioningData[] glyphs))
+            if (this.TryCreateGlyphs(fontMetrics, part.Value, this.glyphs[part.Key], out GlyphShapingData[] glyphs))
             {
                 replacements.Add(part.Key, glyphs);
             }
@@ -757,15 +748,15 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="place">The glyph whose place they take.</param>
     /// <param name="glyphs">The new glyphs.</param>
     /// <returns><see langword="false"/> if the fallback font lacks one of the glyphs too, other than a default-ignorable one.</returns>
-    private bool TryCreateGlyphs(FontMetrics fontMetrics, List<GlyphShapingData> shapes, GlyphPositioningData place, out GlyphPositioningData[] glyphs)
+    private bool TryCreateGlyphs(FontMetrics fontMetrics, List<GlyphShapingData> shapes, GlyphShapingData place, out GlyphShapingData[] glyphs)
     {
-        glyphs = new GlyphPositioningData[shapes.Count];
+        glyphs = new GlyphShapingData[shapes.Count];
         for (int i = 0; i < shapes.Count; i++)
         {
             // The glyphs at an offset each take an advance only when one of them is decomposed. So a new glyph keeps that
             // of the glyph whose place it takes, which a shaper may have put at the offset of another glyph.
-            bool isDecomposed = shapes[i].IsDecomposed || place.Data.IsDecomposed;
-            if (!this.TryCreateGlyph(fontMetrics, shapes[i], place.Offset, place.PointSize, isDecomposed, out GlyphPositioningData? glyph))
+            bool isDecomposed = shapes[i].IsDecomposed || place.IsDecomposed;
+            if (!this.TryCreateGlyph(fontMetrics, shapes[i], place.LayoutOffset, place.PointSize, isDecomposed, out GlyphShapingData? glyph))
             {
                 return false;
             }
@@ -792,7 +783,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         int offset,
         float pointSize,
         bool isDecomposed,
-        [NotNullWhen(true)] out GlyphPositioningData? glyph)
+        [NotNullWhen(true)] out GlyphShapingData? glyph)
     {
         LayoutMode layoutMode = this.Context.LayoutMode;
         ColorFontSupport colorFontSupport = this.Context.ColorFontSupport;
@@ -800,36 +791,59 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         CodePoint codePoint = shape.CodePoint;
         glyph = null;
 
-        // Perform a semi-deep clone (FontMetrics is not cloned) so we can continue to
-        // cache the original in the font metrics and only update our collection.
-        List<GlyphMetrics> metrics = [];
-        TextAttributes textAttributes = shape.TextRun.TextAttributes;
-        TextDecorations textDecorations = shape.TextRun.TextDecorations;
-        foreach (GlyphMetrics gm in fontMetrics.GetGlyphMetrics(codePoint, id, textAttributes, textDecorations, layoutMode, colorFontSupport, shape.HasVerticalForm))
+        GlyphMetrics[] metrics = fontMetrics.GetGlyphMetrics(codePoint, id, shape.TextRun.TextAttributes, shape.TextRun.TextDecorations, layoutMode, colorFontSupport, shape.HasVerticalForm);
+        foreach (GlyphMetrics gm in metrics)
         {
             // A default-ignorable glyph takes the .notdef, which is hidden once the fonts have positioned the glyphs.
             if (gm.GlyphType == GlyphType.Fallback && !CodePoint.IsControl(codePoint) && !shape.IsDefaultIgnorable)
             {
                 return false;
             }
-
-            metrics.Add(gm.CloneForRendering(shape.TextRun, codePoint));
         }
 
-        SpaceFallback.SetAdvance(metrics, shape, fontMetrics, this.Context, shape.IsInUprightRun);
-        GlyphMetrics[] glyphMetrics = metrics.ToArray();
-        GlyphShapingData data = new(shape, true)
-        {
-            Bounds = GetAdvanceBounds(glyphMetrics, shape.IsInUprightRun),
-            IsDecomposed = isDecomposed,
-        };
-
-        glyph = new(offset, data, pointSize, glyphMetrics);
+        glyph = new(shape, true) { IsDecomposed = isDecomposed };
+        this.SetMetrics(fontMetrics, glyph, offset, pointSize, metrics);
         return true;
     }
 
+    private void SetMetrics(FontMetrics fontMetrics, GlyphShapingData data, int offset, float pointSize, GlyphMetrics[] metrics)
+    {
+        data.LayoutOffset = offset;
+        data.PointSize = pointSize;
+        data.Metrics = metrics;
+        if (SpaceFallback.HasAdvance(data))
+        {
+            if (data.IsInUprightRun)
+            {
+                data.AdvanceHeight = SpaceFallback.GetAdvance(data, fontMetrics, this.Context, true, data.AdvanceHeight);
+            }
+            else
+            {
+                data.AdvanceWidth = SpaceFallback.GetAdvance(data, fontMetrics, this.Context, false, data.AdvanceWidth);
+            }
+        }
+
+        data.Bounds = GetAdvanceBounds(data, data.IsInUprightRun);
+    }
+
+    private static GlyphMetrics[] CloneMetrics(GlyphShapingData data)
+    {
+        GlyphMetrics[] clones = new GlyphMetrics[data.Metrics.Length];
+        for (int i = 0; i < clones.Length; i++)
+        {
+            GlyphMetrics clone = data.Metrics[i].CloneForRendering(data.TextRun, data.CodePoint);
+            clone.SetAdvanceWidth(data.AdvanceWidth);
+            clone.SetAdvanceHeight(data.AdvanceHeight);
+            clone.Offset = data.DrawOffset;
+            clones[i] = clone;
+        }
+
+        return clones;
+    }
+
     /// <summary>
-    /// Adds the collection of glyph ids to the metrics collection.
+    /// Adds the glyphs of a font. Their shaping data moves to this collection, so the substitution collection no longer
+    /// holds the glyphs of the font until it is cleared.
     /// </summary>
     /// <param name="font">The font face with metrics.</param>
     /// <param name="collection">The glyph substitution collection.</param>
@@ -837,6 +851,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public bool TryAdd(Font font, GlyphSubstitutionCollection collection)
     {
         int start = this.glyphs.Count;
+        int count = start + collection.Count;
+        if (this.glyphs.Capacity < count)
+        {
+            this.glyphs.Capacity = Math.Max(count, 2 * this.glyphs.Capacity);
+        }
+
         this.AreRunOrientationsResolved &= collection.AreRunOrientationsResolved;
         FontMetrics fontMetrics = font.FontMetrics;
         LayoutMode layoutMode = this.Context.LayoutMode;
@@ -845,25 +865,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         for (int i = 0; i < collection.Count; i++)
         {
             GlyphShapingData data = collection.GetGlyphShapingData(i, out int offset);
-            CodePoint codePoint = data.CodePoint;
-            ushort id = data.GlyphId;
-            List<GlyphMetrics> metrics = [];
-
-            // Perform a semi-deep clone (FontMetrics is not cloned) so we can continue to
-            // cache the original in the font metrics and only update our collection.
-            TextAttributes textAttributes = data.TextRun.TextAttributes;
-            TextDecorations textDecorations = data.TextRun.TextDecorations;
-
-            foreach (GlyphMetrics gm in fontMetrics.GetGlyphMetrics(codePoint, id, textAttributes, textDecorations, layoutMode, colorFontSupport, data.HasVerticalForm))
+            GlyphMetrics[] metrics = fontMetrics.GetGlyphMetrics(data.CodePoint, data.GlyphId, data.TextRun.TextAttributes, data.TextRun.TextDecorations, layoutMode, colorFontSupport, data.HasVerticalForm);
+            if (metrics.Length > 0)
             {
-                metrics.Add(gm.CloneForRendering(data.TextRun, codePoint));
-            }
-
-            if (metrics.Count > 0)
-            {
-                GlyphMetrics[] gm = metrics.ToArray();
-                SpaceFallback.SetAdvance(gm, data, fontMetrics, this.Context, data.IsInUprightRun);
-                this.glyphs.Add(new(offset, new(data, true) { Bounds = GetAdvanceBounds(gm, data.IsInUprightRun) }, font.Size, gm));
+                data.Features = GlyphFeatures.None;
+                this.SetMetrics(fontMetrics, data, offset, font.Size, metrics);
+                this.glyphs.Add(data);
             }
         }
 
@@ -887,31 +894,24 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             return;
         }
 
-        // The glyph takes the change only when a metric of it does, so an update that moves none leaves it for the next.
-        (int X, int Y)? change = null;
-        foreach (GlyphMetrics m in this.glyphs[index].Metrics)
+        GlyphShapingData glyph = this.glyphs[index];
+        if (isDirtyXY)
         {
-            if (fontMetrics == m.FontMetrics)
-            {
-                if (isDirtyXY)
-                {
-                    change ??= data.Bounds.TakeOffsetChange();
-                    m.ApplyOffset(change.Value.X, change.Value.Y);
-                }
+            (int x, int y) = data.Bounds.TakeOffsetChange();
+            glyph.DrawOffset += new Vector2(x, y);
+        }
 
-                // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps
-                // the advance of the font, which the bounds do not hold. A mark has the orientation of its base.
-                if (isDirtyWH)
-                {
-                    if (data.IsInUprightRun)
-                    {
-                        m.SetAdvanceHeight(data.Bounds.Height);
-                    }
-                    else
-                    {
-                        m.SetAdvanceWidth(data.Bounds.Width);
-                    }
-                }
+        // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps the
+        // advance of the font, which the bounds do not hold. A mark has the orientation of its base.
+        if (isDirtyWH)
+        {
+            if (data.IsInUprightRun)
+            {
+                glyph.AdvanceHeight = data.Bounds.Height;
+            }
+            else
+            {
+                glyph.AdvanceWidth = data.Bounds.Width;
             }
         }
     }
@@ -924,12 +924,9 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="dx">The delta x-advance.</param>
     public void Advance(FontMetrics fontMetrics, int index, short dx)
     {
-        foreach (GlyphMetrics m in this.glyphs[index].Metrics)
+        if (this.ShouldProcess(fontMetrics, index))
         {
-            if (fontMetrics == m.FontMetrics)
-            {
-                m.ApplyAdvance(dx);
-            }
+            this.glyphs[index].AdvanceWidth += dx;
         }
     }
 
@@ -942,12 +939,9 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="dy">The delta y-offset.</param>
     public void Offset(FontMetrics fontMetrics, int index, short dx, short dy)
     {
-        foreach (GlyphMetrics m in this.glyphs[index].Metrics)
+        if (this.ShouldProcess(fontMetrics, index))
         {
-            if (fontMetrics == m.FontMetrics)
-            {
-                m.ApplyOffset(dx, dy);
-            }
+            this.glyphs[index].DrawOffset += new Vector2(dx, dy);
         }
     }
 
@@ -965,28 +959,24 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         LayoutMode layoutMode = this.Context.LayoutMode;
         for (int i = 0; i < this.glyphs.Count; i++)
         {
-            GlyphPositioningData glyph = this.glyphs[i];
-            GlyphShapingData data = glyph.Data;
+            GlyphShapingData data = this.glyphs[i];
             if (!data.IsDefaultIgnorable)
             {
                 continue;
             }
 
-            FontMetrics fontMetrics = glyph.Metrics[0].FontMetrics;
+            FontMetrics fontMetrics = data.Metrics[0].FontMetrics;
             if (!fontMetrics.TryGetGlyphId(new CodePoint(SpaceFallback.Space), out ushort space))
             {
                 this.RemoveMergingClusters(i--);
                 continue;
             }
 
-            GlyphMetrics metrics = fontMetrics
-                .GetGlyphMetrics(data.CodePoint, space, data.TextRun.TextAttributes, data.TextRun.TextDecorations, layoutMode, ColorFontSupport.None, data.HasVerticalForm)[0]
-                .CloneForRendering(data.TextRun, data.CodePoint);
-            metrics.SetAdvanceWidth(0);
-            metrics.SetAdvanceHeight(0);
             data.GlyphId = space;
             data.Bounds = new(0, 0, 0, 0);
-            glyph.Metrics = [metrics];
+            data.Metrics = [fontMetrics.GetGlyphMetrics(data.CodePoint, space, data.TextRun.TextAttributes, data.TextRun.TextDecorations, layoutMode, ColorFontSupport.None, data.HasVerticalForm)[0]];
+            data.AdvanceWidth = 0;
+            data.AdvanceHeight = 0;
         }
     }
 
@@ -996,10 +986,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="index">The zero-based index of the glyph to copy.</param>
     public void InsertCopy(int index)
     {
-        GlyphPositioningData glyph = this.glyphs[index];
-        GlyphShapingData data = new(glyph.Data) { Bounds = new(glyph.Data.Bounds) };
-        GlyphMetrics[] metrics = Array.ConvertAll(glyph.Metrics, m => m.CloneForRendering(data.TextRun, m.CodePoint));
-        this.glyphs.Insert(index + 1, new(glyph.Offset, data, glyph.PointSize, metrics));
+        this.glyphs.Insert(index + 1, new(this.glyphs[index]));
     }
 
     /// <summary>
@@ -1024,26 +1011,26 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     // before it, unless the next glyph shares its cluster.
     private void RemoveMergingClusters(int index)
     {
-        int cluster = this.glyphs[index].Data.Cluster;
+        int cluster = this.glyphs[index].Cluster;
         int next = index + 1;
-        bool survives = next < this.glyphs.Count && this.glyphs[next].Data.Cluster == cluster;
+        bool survives = next < this.glyphs.Count && this.glyphs[next].Cluster == cluster;
         if (!survives)
         {
             if (index > 0)
             {
-                int previous = this.glyphs[index - 1].Data.Cluster;
-                for (int k = index - 1; k >= 0 && cluster < previous && this.glyphs[k].Data.Cluster == previous; k--)
+                int previous = this.glyphs[index - 1].Cluster;
+                for (int k = index - 1; k >= 0 && cluster < previous && this.glyphs[k].Cluster == previous; k--)
                 {
-                    this.glyphs[k].Data.Cluster = cluster;
+                    this.glyphs[k].Cluster = cluster;
                 }
             }
             else if (next < this.glyphs.Count)
             {
-                int merged = Math.Min(cluster, this.glyphs[next].Data.Cluster);
-                int followed = this.glyphs[next].Data.Cluster;
-                for (int k = next; k < this.glyphs.Count && this.glyphs[k].Data.Cluster == followed; k++)
+                int merged = Math.Min(cluster, this.glyphs[next].Cluster);
+                int followed = this.glyphs[next].Cluster;
+                for (int k = next; k < this.glyphs.Count && this.glyphs[k].Cluster == followed; k++)
                 {
-                    this.glyphs[k].Data.Cluster = merged;
+                    this.glyphs[k].Cluster = merged;
                 }
             }
         }
@@ -1069,27 +1056,5 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         public List<int> Indices { get; } = [];
 
         public List<GlyphShapingData> Fallback { get; } = [];
-    }
-
-    [DebuggerDisplay("{DebuggerDisplay,nq}")]
-    private class GlyphPositioningData
-    {
-        public GlyphPositioningData(int offset, GlyphShapingData data, float pointSize, GlyphMetrics[] metrics)
-        {
-            this.Offset = offset;
-            this.Data = data;
-            this.PointSize = pointSize;
-            this.Metrics = metrics;
-        }
-
-        public int Offset { get; set; }
-
-        public GlyphShapingData Data { get; set; }
-
-        public float PointSize { get; set; }
-
-        public GlyphMetrics[] Metrics { get; set; }
-
-        private string DebuggerDisplay => FormattableString.Invariant($"Offset: {this.Offset}, Data: {this.Data.ToDebuggerDisplay()}");
     }
 }

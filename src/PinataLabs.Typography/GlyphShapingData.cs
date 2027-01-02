@@ -3,8 +3,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
+using System.Numerics;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
 using PinataLabs.Typography.Unicode;
@@ -16,9 +16,16 @@ namespace PinataLabs.Typography;
 /// Contains supplementary data that allows the shaping of glyphs.
 /// </summary>
 [DebuggerDisplay("{DebuggerDisplay,nq}")]
-internal class GlyphShapingData
+internal sealed class GlyphShapingData
 {
     private CodePoint codePoint;
+    private short runScript = -1;
+    private sbyte substitutedGlyphClass = -1;
+    private sbyte direction;
+    private sbyte ligatureComponent = -1;
+    private object? shapingEngineInfo;
+    private GlyphMetrics[]? metrics;
+    private GlyphShapingBounds bounds;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphShapingData"/> class.
@@ -66,38 +73,26 @@ internal class GlyphShapingData
         this.SubstitutionFailed = data.SubstitutionFailed;
         this.SpaceFallback = data.SpaceFallback;
         this.JamoFeature = data.JamoFeature;
-        if (data.UniversalShapingEngineInfo != null)
+        this.shapingEngineInfo = data.shapingEngineInfo switch
         {
-            this.UniversalShapingEngineInfo = new(
-                data.UniversalShapingEngineInfo.Category,
-                data.UniversalShapingEngineInfo.SyllableType,
-                data.UniversalShapingEngineInfo.Syllable);
-        }
-
-        if (data.IndicShapingEngineInfo != null)
-        {
-            this.IndicShapingEngineInfo = new(
-                data.IndicShapingEngineInfo.Category,
-                data.IndicShapingEngineInfo.Position,
-                data.IndicShapingEngineInfo.SyllableType,
-                data.IndicShapingEngineInfo.Syllable);
-        }
-
-        if (data.MyanmarShapingEngineInfo != null)
-        {
-            this.MyanmarShapingEngineInfo = new(
-                data.MyanmarShapingEngineInfo.Category,
-                data.MyanmarShapingEngineInfo.Position,
-                data.MyanmarShapingEngineInfo.SyllableType,
-                data.MyanmarShapingEngineInfo.Syllable);
-        }
+            UniversalShapingEngineInfo info => new UniversalShapingEngineInfo(info.Category, info.SyllableType, info.Syllable),
+            IndicShapingEngineInfo info => new IndicShapingEngineInfo(info.Category, info.Position, info.SyllableType, info.Syllable),
+            MyanmarShapingEngineInfo info => new MyanmarShapingEngineInfo(info.Category, info.Position, info.SyllableType, info.Syllable),
+            _ => null,
+        };
 
         if (!clearFeatures)
         {
-            this.Features = [with(data.Features)];
+            this.Features = data.Features;
         }
 
-        this.Bounds = data.Bounds;
+        this.bounds = data.bounds;
+        this.metrics = data.metrics;
+        this.LayoutOffset = data.LayoutOffset;
+        this.PointSize = data.PointSize;
+        this.AdvanceWidth = data.AdvanceWidth;
+        this.AdvanceHeight = data.AdvanceHeight;
+        this.DrawOffset = data.DrawOffset;
     }
 
     /// <summary>
@@ -130,7 +125,11 @@ internal class GlyphShapingData
     /// its character. As in HarfBuzz, a ligature of components that are not all marks is a ligature glyph, even when its
     /// first component is a mark.
     /// </summary>
-    public GlyphClassDef? SubstitutedGlyphClass { get; set; }
+    public GlyphClassDef? SubstitutedGlyphClass
+    {
+        get => this.substitutedGlyphClass < 0 ? null : (GlyphClassDef)this.substitutedGlyphClass;
+        set => this.substitutedGlyphClass = (sbyte)(value is GlyphClassDef glyphClass ? (int)glyphClass : -1);
+    }
 
     /// <summary>
     /// Gets or sets a value indicating whether the glyph has no class: the dotted circle of a broken cluster. HarfBuzz
@@ -191,7 +190,11 @@ internal class GlyphShapingData
     /// <summary>
     /// Gets or sets the text direction.
     /// </summary>
-    public TextDirection Direction { get; set; }
+    public TextDirection Direction
+    {
+        get => (TextDirection)this.direction;
+        set => this.direction = (sbyte)value;
+    }
 
     /// <summary>
     /// Gets or sets the text run this glyph belongs to.
@@ -212,7 +215,11 @@ internal class GlyphShapingData
     /// Gets or sets the ligature component index of the glyph. HarfBuzz keeps the component in four bits
     /// (_hb_glyph_info_set_lig_props_for_mark), so the glyph keeps the low four bits, and component 16 becomes 0.
     /// </summary>
-    public int LigatureComponent { get; set => field = value < 0 ? value : value & 0x0F; } = -1;
+    public int LigatureComponent
+    {
+        get => this.ligatureComponent;
+        set => this.ligatureComponent = (sbyte)(value < 0 ? -1 : value & 0x0F);
+    }
 
     /// <summary>
     /// Gets or sets the number of components of the ligature that formed the glyph, as HarfBuzz counts them, which need
@@ -240,14 +247,14 @@ internal class GlyphShapingData
     public bool JoinsNext { get; set; }
 
     /// <summary>
-    /// Gets or sets the collection of features.
+    /// Gets or sets the features of the glyph, which other glyphs can share.
     /// </summary>
-    public List<TagEntry> Features { get; set; } = [];
+    public GlyphFeatures Features { get; set; } = GlyphFeatures.None;
 
     /// <summary>
-    /// Gets or sets the shaping bounds.
+    /// Gets a reference to the shaping bounds.
     /// </summary>
-    public GlyphShapingBounds Bounds { get; set; } = new(0, 0, 0, 0);
+    public ref GlyphShapingBounds Bounds => ref this.bounds;
 
     /// <summary>
     /// Gets or sets a value indicating whether this glyph is the result of a substitution.
@@ -316,7 +323,11 @@ internal class GlyphShapingData
     /// mark of no script of its own that the sort puts first stays in the run, as in HarfBuzz, whose caller splits the
     /// text into runs before HarfBuzz sorts the marks.
     /// </summary>
-    public ScriptClass? RunScript { get; set; }
+    public ScriptClass? RunScript
+    {
+        get => this.runScript < 0 ? null : (ScriptClass)this.runScript;
+        set => this.runScript = (short)(value is ScriptClass script ? (int)script : -1);
+    }
 
     /// <summary>
     /// Gets or sets a value indicating whether the run of the glyph is shaped with its clusters in reverse, as HarfBuzz
@@ -357,17 +368,71 @@ internal class GlyphShapingData
     /// <summary>
     /// Gets or sets the universal shaping information.
     /// </summary>
-    public UniversalShapingEngineInfo? UniversalShapingEngineInfo { get; set; }
+    public UniversalShapingEngineInfo? UniversalShapingEngineInfo
+    {
+        get => this.shapingEngineInfo as UniversalShapingEngineInfo;
+        set => this.shapingEngineInfo = value;
+    }
 
     /// <summary>
     /// Gets or sets the Indic shaping information.
     /// </summary>
-    public IndicShapingEngineInfo? IndicShapingEngineInfo { get; set; }
+    public IndicShapingEngineInfo? IndicShapingEngineInfo
+    {
+        get => this.shapingEngineInfo as IndicShapingEngineInfo;
+        set => this.shapingEngineInfo = value;
+    }
 
     /// <summary>
     /// Gets or sets the Myanmar shaping information.
     /// </summary>
-    public MyanmarShapingEngineInfo? MyanmarShapingEngineInfo { get; set; }
+    public MyanmarShapingEngineInfo? MyanmarShapingEngineInfo
+    {
+        get => this.shapingEngineInfo as MyanmarShapingEngineInfo;
+        set => this.shapingEngineInfo = value;
+    }
+
+    /// <summary>
+    /// Gets or sets the offset, within the input codepoint collection, of the character that the layout draws the glyph at,
+    /// once the glyph has its metrics.
+    /// </summary>
+    public int LayoutOffset { get; set; }
+
+    /// <summary>
+    /// Gets or sets the size in points of the font that draws the glyph.
+    /// </summary>
+    public float PointSize { get; set; }
+
+    /// <summary>
+    /// Gets or sets the metrics that the font shares: those of the glyph, or those of its color layers, which have the
+    /// advances and the offset of the glyph.
+    /// </summary>
+    public GlyphMetrics[] Metrics
+    {
+        get => this.metrics!;
+        set
+        {
+            this.metrics = value;
+            this.AdvanceWidth = value[0].AdvanceWidth;
+            this.AdvanceHeight = value[0].AdvanceHeight;
+            this.DrawOffset = value[0].Offset;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the advance along a horizontal line that positioning gives the glyph, in font units.
+    /// </summary>
+    public int AdvanceWidth { get; set; }
+
+    /// <summary>
+    /// Gets or sets the advance down a vertical line that positioning gives the glyph, in font units.
+    /// </summary>
+    public int AdvanceHeight { get; set; }
+
+    /// <summary>
+    /// Gets or sets the offset that positioning gives the glyph from the place that the advances give it, in font units.
+    /// </summary>
+    public Vector2 DrawOffset { get; set; }
 
     private string DebuggerDisplay
         => FormattableString
@@ -379,7 +444,7 @@ internal class GlyphShapingData
 /// <summary>
 /// Represents information required for universal shaping.
 /// </summary>
-internal class UniversalShapingEngineInfo
+internal sealed class UniversalShapingEngineInfo
 {
     public UniversalShapingEngineInfo(string category, string syllableType, int syllable)
     {
@@ -398,7 +463,7 @@ internal class UniversalShapingEngineInfo
 /// <summary>
 /// Represents information required for Myanmar shaping.
 /// </summary>
-internal class MyanmarShapingEngineInfo
+internal sealed class MyanmarShapingEngineInfo
 {
     public MyanmarShapingEngineInfo(
         MyanmarShaper.Categories category,
@@ -421,7 +486,7 @@ internal class MyanmarShapingEngineInfo
     public int Syllable { get; }
 }
 
-internal class IndicShapingEngineInfo
+internal sealed class IndicShapingEngineInfo
 {
     public IndicShapingEngineInfo(
         IndicShapingData.Categories category,

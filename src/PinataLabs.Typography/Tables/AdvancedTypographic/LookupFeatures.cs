@@ -188,16 +188,15 @@ internal readonly struct LookupFeatures
         return false;
     }
 
-    public bool AnyEnabledOn(List<TagEntry> glyphFeatures)
+    public bool AnyEnabledOn(GlyphFeatures glyphFeatures)
     {
         if (this.required)
         {
             return true;
         }
 
-        for (int i = 0; i < glyphFeatures.Count; i++)
+        foreach (TagEntry entry in glyphFeatures.AsSpan())
         {
-            TagEntry entry = glyphFeatures[i];
             if (!entry.Enabled)
             {
                 continue;

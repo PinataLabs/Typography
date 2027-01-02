@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 using PinataLabs.Typography.Tables.AdvancedTypographic.Shapers;
@@ -17,10 +16,10 @@ namespace PinataLabs.Typography;
 /// </summary>
 internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 {
-    /// <summary>
-    /// Contains a map the index of a map within the collection, non-sequential codepoint offsets, and their glyph ids.
-    /// </summary>
-    private readonly List<OffsetGlyphDataPair> glyphs = [];
+    private readonly List<GlyphShapingData> glyphs = [];
+
+    // The offset of each place, not of each glyph. A glyph that a shaper moves takes the offset of its new place.
+    private readonly List<int> offsets = [];
 
     private const int ZeroWidthNonJoiner = 0x200C;
 
@@ -34,7 +33,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     private int nextLigatureId = 1;
 
     // Scratch space of ReplaceNormalized, kept so that normalizing a long text does not allocate for each cluster.
-    private OffsetGlyphDataPair[] normalizedSources = [];
+    private GlyphShapingData[] normalizedSources = [];
 
     private int[] normalizedOffsets = [];
 
@@ -45,6 +44,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 
     // The state of the generator that rand draws from, as a HarfBuzz buffer starts it.
     private uint randomState = 1;
+
+    private GlyphFeatureAssigner featureAssigner;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphSubstitutionCollection"/> class.
@@ -114,7 +115,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     public GlyphShapingData this[int index]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => this.glyphs[index].Data;
+        get => this.glyphs[index];
     }
 
     /// <summary>
@@ -159,9 +160,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <returns>The <see cref="GlyphShapingData"/>.</returns>
     internal GlyphShapingData GetGlyphShapingData(int index, out int offset)
     {
-        OffsetGlyphDataPair pair = this.glyphs[index];
-        offset = pair.Offset;
-        return pair.Data;
+        offset = this.offsets[index];
+        return this.glyphs[index];
     }
 
     /// <summary>
@@ -181,7 +181,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 
         for (int i = start; i < end; i++)
         {
-            if (!this.UnresolvedOffsets.Contains(this.glyphs[i].Data.SourceOffset))
+            if (!this.UnresolvedOffsets.Contains(this.glyphs[i].SourceOffset))
             {
                 return false;
             }
@@ -191,40 +191,20 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     }
 
     /// <inheritdoc />
+    public void AddShapingFeatures(int index, int count, ReadOnlySpan<TagEntry> features)
+        => this.featureAssigner.Add(this, index, count, features);
+
+    /// <inheritdoc />
     public void AddShapingFeature(int index, TagEntry feature)
-        => this.glyphs[index].Data.Features.Add(feature);
+        => this.featureAssigner.Add(this.glyphs[index], feature);
 
     /// <inheritdoc />
     public void EnableShapingFeature(int index, Tag feature)
-    {
-        List<TagEntry> features = this.glyphs[index].Data.Features;
-        for (int i = 0; i < features.Count; i++)
-        {
-            TagEntry tagEntry = features[i];
-            if (tagEntry.Tag == feature)
-            {
-                tagEntry.Enabled = true;
-                features[i] = tagEntry;
-                break;
-            }
-        }
-    }
+        => this.featureAssigner.Set(this.glyphs[index], feature, true);
 
     /// <inheritdoc />
     public void DisableShapingFeature(int index, Tag feature)
-    {
-        List<TagEntry> features = this.glyphs[index].Data.Features;
-        for (int i = 0; i < features.Count; i++)
-        {
-            TagEntry tagEntry = features[i];
-            if (tagEntry.Tag == feature)
-            {
-                tagEntry.Enabled = false;
-                features[i] = tagEntry;
-                break;
-            }
-        }
-    }
+        => this.featureAssigner.Set(this.glyphs[index], feature, false);
 
     /// <summary>
     /// Adds a clone of the glyph shaping data to the collection at the specified offset.
@@ -232,7 +212,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <param name="data">The data.</param>
     /// <param name="offset">The zero-based index within the input codepoint collection.</param>
     public void AddGlyph(GlyphShapingData data, int offset)
-        => this.glyphs.Add(new(offset, new(data, false)));
+        => this.Insert(this.Count, new(data, false), offset);
 
     /// <summary>
     /// Adds the glyph id and the codepoint it represents to the collection.
@@ -246,10 +226,10 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <param name="grapheme">The zero-based index in the text of the grapheme cluster of the codepoint.</param>
     public void AddGlyph(ushort glyphId, CodePoint codePoint, TextDirection direction, TextRun textRun, int offset, int charIndex, int grapheme)
     {
-        int cluster = this.ContinuesCluster(codePoint) ? this.glyphs[^1].Data.Cluster : charIndex;
+        int cluster = this.ContinuesCluster(codePoint) ? this.glyphs[^1].Cluster : charIndex;
         this.AreRunOrientationsResolved = false;
 
-        this.glyphs.Add(new(offset, new(textRun)
+        GlyphShapingData data = new(textRun)
         {
             CodePoint = codePoint,
             Direction = direction,
@@ -257,7 +237,9 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             Cluster = cluster,
             Grapheme = grapheme,
             SourceOffset = offset,
-        }));
+        };
+
+        this.Insert(this.Count, data, offset);
     }
 
     /// <summary>
@@ -270,11 +252,11 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <param name="codePoint">The codepoint the glyph represents.</param>
     public void InsertGlyph(int index, int sourceIndex, ushort glyphId, CodePoint codePoint)
     {
-        OffsetGlyphDataPair pair = this.glyphs[sourceIndex];
+        GlyphShapingData source = this.glyphs[sourceIndex];
 
         // The two glyphs share an offset. The layout gives each of them an advance only when they are decomposed.
-        pair.Data.IsDecomposed = true;
-        GlyphShapingData data = new(pair.Data, false)
+        source.IsDecomposed = true;
+        GlyphShapingData data = new(source, false)
         {
             GlyphId = glyphId,
             CodePoint = codePoint,
@@ -288,7 +270,19 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             CursiveAttachment = 0,
         };
 
-        this.glyphs.Insert(index, new(pair.Offset, data));
+        this.Insert(index, data, this.offsets[sourceIndex]);
+    }
+
+    private void Insert(int index, GlyphShapingData data, int offset)
+    {
+        this.glyphs.Insert(index, data);
+        this.offsets.Insert(index, offset);
+    }
+
+    private void RemoveAt(int index)
+    {
+        this.glyphs.RemoveAt(index);
+        this.offsets.RemoveAt(index);
     }
 
     /// <summary>
@@ -301,7 +295,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     public void InsertBrokenClusterCircle(int index, int sourceIndex, ushort glyphId)
     {
         this.InsertGlyph(index, sourceIndex, glyphId, new CodePoint(0x25CC));
-        this.glyphs[index].Data.IsUnclassified = true;
+        this.glyphs[index].IsUnclassified = true;
     }
 
     /// <summary>
@@ -318,25 +312,25 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             return;
         }
 
-        int cluster = this.glyphs[start].Data.Cluster;
+        int cluster = this.glyphs[start].Cluster;
         for (int i = start + 1; i < end; i++)
         {
-            cluster = Math.Min(cluster, this.glyphs[i].Data.Cluster);
+            cluster = Math.Min(cluster, this.glyphs[i].Cluster);
         }
 
-        while (end < this.glyphs.Count && this.glyphs[end - 1].Data.Cluster == this.glyphs[end].Data.Cluster)
+        while (end < this.glyphs.Count && this.glyphs[end - 1].Cluster == this.glyphs[end].Cluster)
         {
             end++;
         }
 
-        while (start > 0 && this.glyphs[start - 1].Data.Cluster == this.glyphs[start].Data.Cluster)
+        while (start > 0 && this.glyphs[start - 1].Cluster == this.glyphs[start].Cluster)
         {
             start--;
         }
 
         for (int i = start; i < end; i++)
         {
-            this.glyphs[i].Data.Cluster = cluster;
+            this.glyphs[i].Cluster = cluster;
         }
     }
 
@@ -348,6 +342,12 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     // of a pair a character is, so call this once for each character that is added.
     private bool ContinuesCluster(CodePoint codePoint)
     {
+        if (codePoint.IsAscii)
+        {
+            this.regionalIndicators = 0;
+            return false;
+        }
+
         GraphemeClusterClass graphemeClass = CodePoint.GetGraphemeClusterClass(codePoint);
         bool isRegionalIndicator = graphemeClass == GraphemeClusterClass.RegionalIndicator;
         this.regionalIndicators = isRegionalIndicator ? this.regionalIndicators + 1 : 0;
@@ -360,7 +360,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             || (graphemeClass == GraphemeClusterClass.Extend && codePoint.Value != ZeroWidthNonJoiner)
             || graphemeClass == GraphemeClusterClass.ZeroWidthJoiner
             || (isRegionalIndicator && (this.regionalIndicators & 1) == 0)
-            || (this.glyphs[^1].Data.CodePoint.Value == ZeroWidthJoiner && graphemeClass == GraphemeClusterClass.ExtendedPictographic);
+            || (this.glyphs[^1].CodePoint.Value == ZeroWidthJoiner && graphemeClass == GraphemeClusterClass.ExtendedPictographic);
     }
 
     /// <summary>
@@ -374,8 +374,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         LayoutMode layoutMode = this.Context.LayoutMode;
         for (int i = 0; i < this.glyphs.Count; i++)
         {
-            GlyphShapingData data = this.glyphs[i].Data;
-            GlyphShapingData? previous = i > 0 ? this.glyphs[i - 1].Data : null;
+            GlyphShapingData data = this.glyphs[i];
+            GlyphShapingData? previous = i > 0 ? this.glyphs[i - 1] : null;
             data.IsInUprightRun = previous?.Grapheme == data.Grapheme
                 ? previous.IsInUprightRun
                 : AdvancedTypographicUtils.IsVerticalGlyph(data.CodePoint, layoutMode, data.HasVerticalForm);
@@ -398,16 +398,18 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     public void ReverseClusters(int start, int count)
     {
         this.glyphs.Reverse(start, count);
+        this.offsets.Reverse(start, count);
         int end = start + count;
         while (start < end)
         {
             int next = start + 1;
-            while (next < end && this.glyphs[next].Data.Cluster == this.glyphs[start].Data.Cluster)
+            while (next < end && this.glyphs[next].Cluster == this.glyphs[start].Cluster)
             {
                 next++;
             }
 
             this.glyphs.Reverse(start, next - start);
+            this.offsets.Reverse(start, next - start);
             start = next;
         }
     }
@@ -422,7 +424,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     {
         for (int i = start, j = end - 1; i < j; i++, j--)
         {
-            (this.glyphs[i].Data, this.glyphs[j].Data) = (this.glyphs[j].Data, this.glyphs[i].Data);
+            (this.glyphs[i], this.glyphs[j]) = (this.glyphs[j], this.glyphs[i]);
         }
     }
 
@@ -436,18 +438,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     public void ReverseGlyphs(int start, int count)
     {
         this.glyphs.Reverse(start, count);
-
-        int[] offsets = new int[count];
-        for (int i = 0; i < count; i++)
-        {
-            offsets[i] = this.glyphs[start + i].Offset;
-        }
-
-        Array.Sort(offsets);
-        for (int i = 0; i < count; i++)
-        {
-            this.glyphs[start + i].Offset = offsets[i];
-        }
+        this.offsets.Sort(start, count, null);
     }
 
     /// <summary>
@@ -481,7 +472,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             // Move item to the right
             for (int i = fromIndex; i > toIndex; i--)
             {
-                this.glyphs[i].Data = this.glyphs[i - 1].Data;
+                this.glyphs[i] = this.glyphs[i - 1];
             }
         }
         else
@@ -489,11 +480,11 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             // Move item to the left
             for (int i = fromIndex; i < toIndex; i++)
             {
-                this.glyphs[i].Data = this.glyphs[i + 1].Data;
+                this.glyphs[i] = this.glyphs[i + 1];
             }
         }
 
-        this.glyphs[toIndex].Data = data;
+        this.glyphs[toIndex] = data;
     }
 
     /// <summary>
@@ -540,6 +531,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     public void Clear()
     {
         this.glyphs.Clear();
+        this.offsets.Clear();
         this.AreRunOrientationsResolved = false;
         this.regionalIndicators = 0;
         this.nextLigatureId = 1;
@@ -580,7 +572,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <param name="glyphId">The replacement glyph id.</param>
     public void Replace(int index, ushort glyphId)
     {
-        GlyphShapingData current = this.glyphs[index].Data;
+        GlyphShapingData current = this.glyphs[index];
         current.GlyphId = glyphId;
         current.MarkAttachment = -1;
         current.CursiveAttachment = 0;
@@ -605,13 +597,13 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 
         // The ligature joins the letter after it if its last letter in the text does. A run shaped in reverse holds its
         // letters in the reverse of their order in the text, and a mark that the ligature holds joins nothing.
-        GlyphShapingData current = this.glyphs[index].Data;
+        GlyphShapingData current = this.glyphs[index];
         int lastLetter = -1;
         for (int i = -1; i < removalIndices.Length; i++)
         {
             int component = i < 0 ? index : removalIndices[i];
-            if (!ArabicShaper.IsTransparent(this.glyphs[component].Data.CodePoint)
-                && (lastLetter < 0 || this.glyphs[component].Offset > this.glyphs[lastLetter].Offset))
+            if (!ArabicShaper.IsTransparent(this.glyphs[component].CodePoint)
+                && (lastLetter < 0 || this.offsets[component] > this.offsets[lastLetter]))
             {
                 lastLetter = component;
             }
@@ -619,7 +611,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 
         if (lastLetter >= 0)
         {
-            current.JoinsNext = this.glyphs[lastLetter].Data.JoinsNext;
+            current.JoinsNext = this.glyphs[lastLetter].JoinsNext;
         }
 
         // Remove the glyphs at each index.
@@ -628,9 +620,9 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         for (int i = removalIndices.Length - 1; i >= 0; i--)
         {
             int match = removalIndices[i];
-            codePointCount += this.glyphs[match].Data.CodePointCount;
-            holdsInsertedGlyph |= this.glyphs[match].Data.HoldsInsertedGlyph;
-            this.glyphs.RemoveAt(match);
+            codePointCount += this.glyphs[match].CodePointCount;
+            holdsInsertedGlyph |= this.glyphs[match].HoldsInsertedGlyph;
+            this.RemoveAt(match);
         }
 
         // Assign our new id at the index.
@@ -655,8 +647,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <param name="glyphId">The glyph of the sequence.</param>
     internal void ReplaceVariationSequence(int index, ushort glyphId)
     {
-        this.glyphs[index].Data.GlyphId = glyphId;
-        this.glyphs.RemoveAt(index + 1);
+        this.glyphs[index].GlyphId = glyphId;
+        this.RemoveAt(index + 1);
     }
 
     /// <summary>
@@ -674,12 +666,12 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         for (int i = count; i > 0; i--)
         {
             int match = index + i;
-            codePointCount += this.glyphs[match].Data.CodePointCount;
-            this.glyphs.RemoveAt(match);
+            codePointCount += this.glyphs[match].CodePointCount;
+            this.RemoveAt(match);
         }
 
         // Assign our new id at the index.
-        GlyphShapingData current = this.glyphs[index].Data;
+        GlyphShapingData current = this.glyphs[index];
         current.CodePointCount += codePointCount;
         current.GlyphId = glyphId;
         current.LigatureId = 0;
@@ -708,8 +700,8 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         }
         else if (glyphIds.Length > 0)
         {
-            OffsetGlyphDataPair pair = this.glyphs[index];
-            GlyphShapingData current = pair.Data;
+            GlyphShapingData current = this.glyphs[index];
+            int offset = this.offsets[index];
             bool isComponent = current.LigatureId == 0;
             if (current.SubstitutedGlyphClass == GlyphClassDef.LigatureGlyph)
             {
@@ -738,14 +730,14 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
                     LigatureComponent = isComponent ? i + 1 : current.LigatureComponent
                 };
 
-                this.glyphs.Insert(++index, new(pair.Offset, data));
+                this.Insert(++index, data, offset);
             }
         }
         else
         {
             // Spec disallows removal of glyphs in this manner but it's common enough practice to allow it.
             // https://github.com/MicrosoftDocs/typography-issues/issues/673
-            this.glyphs.RemoveAt(index);
+            this.RemoveAt(index);
         }
     }
 
@@ -761,7 +753,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     {
         if (this.normalizedSources.Length < count)
         {
-            this.normalizedSources = new OffsetGlyphDataPair[count];
+            this.normalizedSources = new GlyphShapingData[count];
         }
 
         if (this.normalizedOffsets.Length < glyphs.Length)
@@ -769,7 +761,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
             this.normalizedOffsets = new int[glyphs.Length];
         }
 
-        Span<OffsetGlyphDataPair> sources = this.normalizedSources.AsSpan(0, count);
+        Span<GlyphShapingData> sources = this.normalizedSources.AsSpan(0, count);
         Span<int> offsets = this.normalizedOffsets.AsSpan(0, glyphs.Length);
         for (int i = 0; i < count; i++)
         {
@@ -778,7 +770,7 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 
         for (int i = 0; i < glyphs.Length; i++)
         {
-            int offset = sources[glyphs[i].Source].Offset;
+            int offset = this.offsets[index + glyphs[i].Source];
             int j = i;
             while (j > 0 && offsets[j - 1] > offset)
             {
@@ -792,46 +784,32 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
         if (glyphs.Length < count)
         {
             this.glyphs.RemoveRange(index + glyphs.Length, count - glyphs.Length);
+            this.offsets.RemoveRange(index + glyphs.Length, count - glyphs.Length);
         }
 
         for (int i = 0; i < glyphs.Length; i++)
         {
             GlyphNormalizer.Item glyph = glyphs[i];
             bool sharesOffset = (i > 0 && offsets[i - 1] == offsets[i]) || (i + 1 < offsets.Length && offsets[i + 1] == offsets[i]);
-            OffsetGlyphDataPair pair = new(offsets[i], new(sources[glyph.Source].Data, false)
+            GlyphShapingData data = new(sources[glyph.Source], false)
             {
                 CodePoint = glyph.CodePoint,
                 UnicodePropertiesCodePoint = glyph.UnicodePropertiesCodePoint,
                 GlyphId = glyph.GlyphId,
                 IsDecomposed = sharesOffset,
-            });
+            };
 
             if (i < count)
             {
-                this.glyphs[index + i] = pair;
+                this.glyphs[index + i] = data;
+                this.offsets[index + i] = offsets[i];
             }
             else
             {
-                this.glyphs.Insert(index + i, pair);
+                this.Insert(index + i, data, offsets[i]);
             }
         }
 
         sources.Clear();
-    }
-
-    [DebuggerDisplay("{DebuggerDisplay,nq}")]
-    private class OffsetGlyphDataPair
-    {
-        public OffsetGlyphDataPair(int offset, GlyphShapingData data)
-        {
-            this.Offset = offset;
-            this.Data = data;
-        }
-
-        public int Offset { get; set; }
-
-        public GlyphShapingData Data { get; set; }
-
-        private string DebuggerDisplay => FormattableString.Invariant($"Offset: {this.Offset}, Data: {this.Data.ToDebuggerDisplay()}");
     }
 }

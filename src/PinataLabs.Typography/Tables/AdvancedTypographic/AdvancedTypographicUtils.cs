@@ -441,13 +441,10 @@ internal static class AdvancedTypographicUtils
     /// Matches the components of a ligature after its first glyph. Each glyph must have a feature of the lookup enabled.
     /// </summary>
     public static bool MatchInputSequence(SkippingGlyphIterator iterator, LookupFeatures features, ushort[] sequence, Span<int> matches)
-        => MatchInput(
-            iterator,
-            features,
-            sequence,
-            (component, data) => component == data.GlyphId && features.AnyEnabledOn(data.Features),
-            matches,
-            out _);
+    {
+        iterator.MatchFeatures(features);
+        return MatchInput(iterator, features, sequence, MatchGlyph, matches, out _);
+    }
 
     // The matchers of context rules below write the index of each input glyph into positions, the first glyph at 0, for
     // ApplyLookupList. The input of a rule is its sequence and the glyph of the iterator before it.

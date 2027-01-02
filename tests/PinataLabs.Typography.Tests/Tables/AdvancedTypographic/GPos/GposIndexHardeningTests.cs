@@ -276,6 +276,8 @@ public class GposIndexHardeningTests
     private sealed class FixedCoverageTable(int index) : CoverageTable
     {
         public override int CoverageIndexOf(ushort glyphId) => index;
+
+        public override void AddTo(ref GlyphSetDigest digest) => digest.AddRange(0, ushort.MaxValue);
     }
 
     private sealed class FixedClassDef(int classIndex) : ClassDefinitionTable

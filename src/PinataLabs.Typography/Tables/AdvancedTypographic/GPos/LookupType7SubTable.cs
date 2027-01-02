@@ -41,6 +41,9 @@ internal static class LookupType7SubTable
             this.coverageTable = coverageTable;
         }
 
+        /// <inheritdoc/>
+        public override CoverageTable Coverage => this.coverageTable;
+
         public static LookupType7Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
         {
             SequenceRuleSetTable[] seqRuleSets = TableLoadingUtils.LoadSequenceContextFormat1(reader, offset, out CoverageTable coverageTable);
@@ -89,6 +92,9 @@ internal static class LookupType7SubTable
             this.sequenceRuleSetTables = sequenceRuleSetTables;
         }
 
+        /// <inheritdoc/>
+        public override CoverageTable Coverage => this.coverageTable;
+
         public static LookupType7Format2SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
         {
             CoverageTable coverageTable = TableLoadingUtils.LoadSequenceContextFormat2(reader, offset, out ClassDefinitionTable classDefTable, out ClassSequenceRuleSetTable[] classSeqRuleSets);
@@ -129,6 +135,9 @@ internal static class LookupType7SubTable
             this.coverageTables = coverageTables;
             this.sequenceLookupRecords = sequenceLookupRecords;
         }
+
+        /// <inheritdoc/>
+        public override CoverageTable Coverage => this.coverageTables.Length > 0 ? this.coverageTables[0] : CoverageFormat1Table.Empty;
 
         public static LookupType7Format3SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
         {

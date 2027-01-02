@@ -48,6 +48,9 @@ internal static class LookupType6SubTable
             this.mark2ArrayTable = mark2ArrayTable;
         }
 
+        /// <inheritdoc/>
+        public override CoverageTable Coverage => this.mark1Coverage;
+
         public static LookupType6Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
         {
             // MarkMarkPosFormat1 Subtable.

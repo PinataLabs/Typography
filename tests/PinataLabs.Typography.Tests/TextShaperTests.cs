@@ -236,6 +236,51 @@ public class TextShaperTests
     }
 
     [Test]
+    public async Task FeaturesOfOneTextDoNotReachTheNextInTheSameFont()
+    {
+        Font font = GetFont("TextShaper.ttf");
+        Tag liga = Tag.Parse("liga");
+        for (int i = 0; i < 300; i++)
+        {
+            Tag other = Tag.Parse($"z{i:D3}");
+            ShapedGlyph[] off = TextShaper.Shape(font, "fi", new() { Features = [new(other, true), new(liga, false)] });
+            ShapedGlyph[] on = TextShaper.Shape(font, "fi", new() { Features = [new(other, true)] });
+
+            await Assert.That((off.Length, on.Length)).IsEqualTo((2, 1));
+        }
+    }
+
+    [Test]
+    public async Task CharactersWithTheSameLowBitsKeepTheirOwnGlyphs()
+    {
+        string path = TestFonts.OpenSansFile;
+        string[] texts = ["A", "\u0141", "\u0441", "\uFFFF", "\U00010041", "\U00100041"];
+        Font shared = new FontCollection().Add(path).CreateFont(12);
+        for (int round = 0; round < 2; round++)
+        {
+            foreach (string text in texts)
+            {
+                Font own = new FontCollection().Add(path).CreateFont(12);
+
+                await Assert.That(TextShaper.Shape(shared, text)[0].GlyphId).IsEqualTo(TextShaper.Shape(own, text)[0].GlyphId);
+            }
+        }
+    }
+
+    // Rule P2 passes over the characters of an isolate.
+    [Test]
+    [Arguments("\u2067\u05D0\u2069a", 3)]
+    [Arguments("\u2066a\u2069\u05D0", 0)]
+    [Arguments("\u2067\u05D0\u2069", 2)]
+    [Arguments("\u2066a", 1)]
+    public async Task StrongCharacterInAnIsolateDoesNotDecideTheDirection(string text, int lastCluster)
+    {
+        ShapedGlyph[] glyphs = TextShaper.Shape(GetFont("TextShaper.ttf"), text);
+
+        await Assert.That(glyphs[^1].Cluster).IsEqualTo(lastCluster);
+    }
+
+    [Test]
     public async Task ShapingOnSeveralThreadsGivesTheSameGlyphs()
     {
         Font font = GetFont("Dubai-Regular.ttf");

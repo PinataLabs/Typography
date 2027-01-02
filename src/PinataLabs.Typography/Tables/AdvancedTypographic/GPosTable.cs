@@ -30,6 +30,7 @@ internal class GPosTable : Table
     private const int MaxCursiveNesting = 64;
 
     private readonly FeatureVariationsTable? featureVariations;
+    private readonly LookupCache lookups;
 
     public GPosTable(ScriptList? scriptList, FeatureListTable featureList, LookupListTable lookupList, FeatureVariationsTable? featureVariations = null)
     {
@@ -37,6 +38,7 @@ internal class GPosTable : Table
         this.FeatureList = featureList;
         this.LookupList = lookupList;
         this.featureVariations = featureVariations;
+        this.lookups = new(scriptList, featureList, lookupList.LookupTables.Length, positioning: true);
     }
 
     public ScriptList? ScriptList { get; }
@@ -139,15 +141,12 @@ internal class GPosTable : Table
         return new GPosTable(scriptList, featureList, lookupList);
     }
 
-    public bool TryUpdatePositions(FontMetrics fontMetrics, GlyphPositioningCollection collection)
+    public bool TryUpdatePositions(FontMetrics fontMetrics, GlyphPositioningCollection collection, List<ShapingRun> runs)
     {
         bool updated = false;
-        ShapingRunEnumerator runs = ShapingRunEnumerator.ByFont(collection);
-        while (runs.MoveNext())
+        foreach ((int index, int end, ScriptClass current, ShapingContext context) in runs)
         {
-            ScriptClass current = runs.Script;
-            int index = runs.Start;
-            int count = runs.Count;
+            int count = end - index;
             if (!collection.ShouldProcess(fontMetrics, index) || !this.PositionsScript(current))
             {
                 continue;
@@ -158,8 +157,6 @@ internal class GPosTable : Table
             {
                 collection.ReverseGlyphs(index, count);
             }
-
-            ShapingContext context = runs.Context;
 
             // As in HarfBuzz, both tables share the shaper, which the script of the GSUB table chooses.
             BaseShaper shaper = context.GetPlan(fontMetrics, current, collection[index]);
@@ -185,33 +182,58 @@ internal class GPosTable : Table
                 || !this.RequiredFeatureIsKerning(current, context.Language);
 
             IReadOnlyList<PlannedFeature> enabledFeatures = LookupFeatures.WithoutDisabled(features, shaper.DisabledFeatureTags);
-            if (LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, enabledFeatures, current, context.Language, withRequiredFeature, positioning: true, out List<(ushort Index, LookupFeatures Features)>? lookups))
+            if (this.lookups.TryGetLookups(enabledFeatures, current, context.Language, withRequiredFeature, out List<(ushort Index, LookupFeatures Features)>? lookups))
             {
                 // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
                 collection.SetRun(index, count);
                 collection.ShapingFailed = SubstitutionFailed(fontMetrics, collection, index, count);
                 SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
+
+                GlyphSetDigest runDigest = default;
+                for (int i = index; i < end; i++)
+                {
+                    runDigest.Add(collection[i].GlyphId);
+                }
+
                 foreach ((ushort lookupIndex, LookupFeatures lookupFeatures) in lookups)
                 {
                     LookupTable lookupTable = this.LookupList.LookupTables[lookupIndex];
-                    iterator.Start(index, lookupTable.LookupFlags);
-
-                    while (iterator.Index < index + count)
+                    if (!lookupTable.Digest.MayIntersect(runDigest))
                     {
+                        continue;
+                    }
+
+                    iterator.Reset(index, lookupTable.LookupFlags);
+                    GlyphFeatures? checkedFeatures = null;
+                    bool isEnabled = false;
+                    int next;
+                    for (int i = index; i < end; i = next)
+                    {
+                        next = i + 1;
+                        GlyphShapingData data = collection[i];
+                        if (!lookupTable.Digest.MayContain(data.GlyphId))
+                        {
+                            continue;
+                        }
+
+                        if (data.Features != checkedFeatures)
+                        {
+                            checkedFeatures = data.Features;
+                            isEnabled = lookupFeatures.AnyEnabledOn(checkedFeatures);
+                        }
+
+                        if (!isEnabled || iterator.ShouldIgnore(data))
+                        {
+                            continue;
+                        }
+
                         // As in HarfBuzz, no lookup applies to the run after a nested lookup reached a limit.
                         if (collection.ShapingFailed)
                         {
                             goto EndLookups;
                         }
 
-                        if (!lookupFeatures.AnyEnabledOn(collection[iterator.Index].Features))
-                        {
-                            iterator.Next();
-                            continue;
-                        }
-
-                        updated |= lookupTable.TryUpdatePosition(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index), out int next);
-                        iterator.MoveTo(next);
+                        updated |= lookupTable.TryUpdatePosition(fontMetrics, this, collection, lookupFeatures, i, end - i, out next);
                     }
                 }
             }
@@ -337,6 +359,11 @@ internal class GPosTable : Table
 
     private static void FixMarkAttachment(GlyphPositioningCollection collection, int index, int count)
     {
+        if (!HasAttachedMark(collection, index, count))
+        {
+            return;
+        }
+
         // The advances from the start of the run to each glyph, so that a mark adds those up to its base in one step,
         // however many marks share the base. As in HarfBuzz, a default-ignorable glyph has no advance by now.
         using Buffer<int> widthsBuffer = new(count + 1);
@@ -389,6 +416,19 @@ internal class GPosTable : Table
                 }
             }
         }
+    }
+
+    private static bool HasAttachedMark(GlyphPositioningCollection collection, int index, int count)
+    {
+        for (int i = index; i < index + count; i++)
+        {
+            if (collection[i].MarkAttachment != -1)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void ZeroMarkAdvances(FontMetrics fontMetrics, GlyphPositioningCollection collection, int index, int count)

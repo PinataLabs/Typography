@@ -22,6 +22,7 @@ internal class GSubTable : Table
     internal const string TableName = "GSUB";
 
     private readonly FeatureVariationsTable? featureVariations;
+    private readonly LookupCache lookups;
 
     public GSubTable(ScriptList? scriptList, FeatureListTable featureList, LookupListTable lookupList, FeatureVariationsTable? featureVariations = null)
     {
@@ -29,6 +30,7 @@ internal class GSubTable : Table
         this.FeatureList = featureList;
         this.LookupList = lookupList;
         this.featureVariations = featureVariations;
+        this.lookups = new(scriptList, featureList, lookupList.LookupTables.Length, positioning: false);
     }
 
     public ScriptList? ScriptList { get; }
@@ -178,7 +180,6 @@ internal class GSubTable : Table
 
             IReadOnlyList<ShapingStage> stages = shaper.GetShapingStages();
             int requiredFeatureStage = LookupFeatures.GetRequiredFeatureStage(this.ScriptList, this.FeatureList, script, context.Language, stages);
-            SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
             for (int s = 0; s < stages.Count; s++)
             {
                 ShapingStage stage = stages[s];
@@ -188,7 +189,6 @@ internal class GSubTable : Table
                 this.ApplyFeatures(
                     fontMetrics,
                     collection,
-                    ref iterator,
                     stage.Features,
                     shaper.DisabledFeatureTags,
                     s == requiredFeatureStage,
@@ -306,9 +306,8 @@ internal class GSubTable : Table
             probe.AddGlyph(data.GlyphId, data.CodePoint, data.Direction, data.TextRun, 0, data.Cluster, data.Grapheme);
             probe.AddShapingFeature(0, new TagEntry(vert, true));
 
-            SkippingGlyphIterator iterator = new(fontMetrics, probe, 0, default);
             int probeCount = 1;
-            this.ApplyFeatures(fontMetrics, probe, ref iterator, vertOnly, disabledFeatures, false, script, 0, ref probeCount, AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(1));
+            this.ApplyFeatures(fontMetrics, probe, vertOnly, disabledFeatures, false, script, 0, ref probeCount, AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(1));
             data.HasVerticalForm = probe[0].GlyphId != data.GlyphId;
         }
     }
@@ -322,7 +321,6 @@ internal class GSubTable : Table
     internal void ApplyFeatures(
         FontMetrics fontMetrics,
         GlyphSubstitutionCollection collection,
-        ref SkippingGlyphIterator iterator,
         IReadOnlyList<PlannedFeature> features,
         IReadOnlyList<Tag> disabledFeatures,
         bool withRequiredFeature,
@@ -333,57 +331,82 @@ internal class GSubTable : Table
     {
         features = LookupFeatures.WithoutDisabled(features, disabledFeatures);
         Tag? language = ShapingRunEnumerator.GetContext(collection, index).Language;
-        if (!LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, features, current, language, withRequiredFeature, positioning: false, out List<(ushort Index, LookupFeatures Features)>? lookups))
+        if (!this.lookups.TryGetLookups(features, current, language, withRequiredFeature, out List<(ushort Index, LookupFeatures Features)>? lookups))
         {
             return;
         }
 
+        SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
+        GlyphSetDigest runDigest = GetDigest(collection, index, count);
         foreach ((ushort lookupIndex, LookupFeatures lookupFeatures) in lookups)
         {
             LookupTable lookupTable = this.LookupList.LookupTables[lookupIndex];
+            if (!lookupTable.Digest.MayIntersect(runDigest))
+            {
+                continue;
+            }
+
+            iterator.Reset(index, lookupTable.LookupFlags);
+            GlyphFilter filter = new(lookupTable, lookupFeatures, iterator);
+            bool updated = false;
             if (lookupTable.IsReverse)
             {
                 // A reverse chaining lookup runs from the last glyph to the first, so that the glyph it substitutes
                 // can be the lookahead of the glyph before it. It substitutes one glyph for one.
-                iterator.Reset(index + count, lookupTable.LookupFlags);
-                while (iterator.Increment(-1) >= index)
+                for (int i = index + count - 1; i >= index; i--)
                 {
+                    if (!filter.CanApply(collection[i]))
+                    {
+                        continue;
+                    }
+
                     if (collection.ShapingFailed)
                     {
                         return;
                     }
 
-                    if (lookupFeatures.AnyEnabledOn(collection[iterator.Index].Features))
-                    {
-                        lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index), out _);
-                    }
+                    updated |= lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, i, count - (i - index), out _);
                 }
+            }
+            else
+            {
+                int next;
+                for (int i = index; i < index + count; i = next)
+                {
+                    next = i + 1;
+                    if (!filter.CanApply(collection[i]))
+                    {
+                        continue;
+                    }
 
-                continue;
+                    if (collection.Count >= maxCount || collection.ShapingFailed)
+                    {
+                        return;
+                    }
+
+                    int collectionCount = collection.Count;
+                    updated |= lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, i, count - (i - index), out next);
+
+                    count += collection.Count - collectionCount;
+                }
             }
 
-            iterator.Start(index, lookupTable.LookupFlags);
-            while (iterator.Index < index + count)
+            if (updated)
             {
-                if (collection.Count >= maxCount || collection.ShapingFailed)
-                {
-                    return;
-                }
-
-                if (!lookupFeatures.AnyEnabledOn(collection[iterator.Index].Features))
-                {
-                    iterator.Next();
-                    continue;
-                }
-
-                int collectionCount = collection.Count;
-                lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index), out int next);
-
-                // Account for substitutions changing the length of the collection.
-                count += collection.Count - collectionCount;
-                iterator.MoveTo(next);
+                runDigest = GetDigest(collection, index, count);
             }
         }
+    }
+
+    private static GlyphSetDigest GetDigest(GlyphSubstitutionCollection collection, int index, int count)
+    {
+        GlyphSetDigest digest = default;
+        for (int i = index; i < index + count; i++)
+        {
+            digest.Add(collection[i].GlyphId);
+        }
+
+        return digest;
     }
 
     /// <summary>
@@ -426,7 +449,37 @@ internal class GSubTable : Table
             features[i] = new(stageFeatures[i]);
         }
 
-        return LookupFeatures.TryGetLookups(this.ScriptList, this.FeatureList, this.LookupList.LookupTables.Length, LookupFeatures.WithoutDisabled(features, disabled), script, language, false, positioning: false, out value);
+        return this.lookups.TryGetLookups(LookupFeatures.WithoutDisabled(features, disabled), script, language, false, out value);
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether a lookup of a feature may start at one of the glyphs, as its coverage tells.
+    /// </summary>
+    /// <param name="feature">The feature.</param>
+    /// <param name="script">The script of the text.</param>
+    /// <param name="language">The tag of the language system of the text, or <see langword="null"/> when no language is requested.</param>
+    /// <param name="disabled">The tags of the features that the caller turned off, which have no lookups.</param>
+    /// <param name="glyphs">The glyphs.</param>
+    /// <returns><see langword="false"/> when the feature changes none of the glyphs.</returns>
+    internal bool MayApplyFeature(PlannedFeature feature, ScriptClass script, Tag? language, IReadOnlyList<Tag> disabled, ReadOnlySpan<GlyphShapingData> glyphs)
+    {
+        if (!this.lookups.TryGetLookups(LookupFeatures.WithoutDisabled([feature], disabled), script, language, false, out List<(ushort Index, LookupFeatures Features)>? lookups))
+        {
+            return false;
+        }
+
+        foreach ((ushort lookupIndex, _) in lookups)
+        {
+            foreach (GlyphShapingData glyph in glyphs)
+            {
+                if (this.LookupList.LookupTables[lookupIndex].Digest.MayContain(glyph.GlyphId))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -439,4 +492,33 @@ internal class GSubTable : Table
     /// </returns>
     public Tag GetScriptTag(ScriptClass script)
         => this.ScriptList?.ChooseScript(script)?.ScriptTag ?? default;
+
+    /// <summary>
+    /// Tells whether a lookup can apply at a glyph.
+    /// </summary>
+    private ref struct GlyphFilter(LookupTable lookup, LookupFeatures features, SkippingGlyphIterator iterator)
+    {
+        private readonly LookupTable lookup = lookup;
+        private readonly LookupFeatures features = features;
+        private readonly SkippingGlyphIterator iterator = iterator;
+
+        private GlyphFeatures? checkedFeatures;
+        private bool isEnabled;
+
+        public bool CanApply(GlyphShapingData data)
+        {
+            if (!this.lookup.Digest.MayContain(data.GlyphId))
+            {
+                return false;
+            }
+
+            if (data.Features != this.checkedFeatures)
+            {
+                this.checkedFeatures = data.Features;
+                this.isEnabled = this.features.AnyEnabledOn(data.Features);
+            }
+
+            return this.isEnabled && !this.iterator.ShouldIgnore(data);
+        }
+    }
 }

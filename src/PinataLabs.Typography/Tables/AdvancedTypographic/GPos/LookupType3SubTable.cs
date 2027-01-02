@@ -39,6 +39,9 @@ internal static class LookupType3SubTable
             this.entryExitAnchors = entryExitAnchors;
         }
 
+        /// <inheritdoc/>
+        public override CoverageTable Coverage => this.coverageTable;
+
         public static LookupType3Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
         {
             // Cursive Attachment Positioning Format1.

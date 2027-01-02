@@ -151,7 +151,7 @@ internal ref struct KerningRun
         }
     }
 
-    private readonly int GetCrossStreamOffset(int index) => (int)this.collection.GetMetrics(index).Offset.Y;
+    private readonly int GetCrossStreamOffset(int index) => (int)this.collection.GetOffset(index).Y;
 
     private void Advance(int index, int value)
     {

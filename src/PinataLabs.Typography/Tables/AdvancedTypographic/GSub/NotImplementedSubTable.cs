@@ -11,6 +11,9 @@ internal class NotImplementedSubTable : LookupSubTable
     {
     }
 
+    /// <inheritdoc/>
+    public override CoverageTable Coverage => CoverageFormat1Table.Empty;
+
     public override bool TrySubstitution(
         FontMetrics fontMetrics,
         GSubTable table,

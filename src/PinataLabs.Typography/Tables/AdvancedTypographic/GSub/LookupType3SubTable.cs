@@ -39,6 +39,9 @@ internal sealed class LookupType3Format1SubTable : LookupSubTable
         this.coverageTable = coverageTable;
     }
 
+    /// <inheritdoc/>
+    public override CoverageTable Coverage => this.coverageTable;
+
     public static LookupType3Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
     {
         // Alternate Substitution Format 1

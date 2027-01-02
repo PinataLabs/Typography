@@ -39,6 +39,7 @@ Shaping is spread over several places that each rebuild the same inputs. This AD
 - The plan is the shaper after its first `Plan` call. Later calls on the same run only tag the glyphs that GSUB produced. A debug assert fails if a feature would start a new stage after planning, so the plan cannot change by accident.
 - **We do not split `AddFeature`** into a planning half and a tagging half as HarfBuzz splits its plan from its masks. The split touches every shaper and pays off only with a cache of plans across calls, and there is no such cache.
 - A plan is made once for each run. A cache across calls needs a benchmark that shows plan building costs enough to matter, and the full key (font, script, upright, direction, context, vertical mixed, fallback fonts) to be safe.
+- Each GSUB and GPOS table keeps the lookups that it selected for a feature set (`LookupCache`), which is not a cache of plans. Selecting them was half the time of shaping a word (#384), and it depends only on the table and on the features, the script, the language and the required-feature flag, which are the key. The plan is still made once for each run.
 - If GPOS runs do not line up with GSUB runs, the plan is found by its key for each GPOS run.
 
 ### 3. The text shaper

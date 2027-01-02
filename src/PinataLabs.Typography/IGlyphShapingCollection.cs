@@ -2,6 +2,7 @@
 // Copyright (c) PinataLabs.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using PinataLabs.Typography.Tables.AdvancedTypographic;
 
 namespace PinataLabs.Typography;
@@ -70,6 +71,14 @@ internal interface IGlyphShapingCollection
     /// <param name="index">The zero-based index of the elements to get.</param>
     /// <returns>The <see cref="GlyphShapingData"/>.</returns>
     GlyphShapingData this[int index] { get; }
+
+    /// <summary>
+    /// Adds shaping features to the glyphs of a range, after the features that each glyph has.
+    /// </summary>
+    /// <param name="index">The zero-based index of the first glyph.</param>
+    /// <param name="count">The number of glyphs.</param>
+    /// <param name="features">The features to apply.</param>
+    void AddShapingFeatures(int index, int count, ReadOnlySpan<TagEntry> features);
 
     /// <summary>
     /// Adds the shaping feature to the collection which should be applied to the glyph at a specified index.

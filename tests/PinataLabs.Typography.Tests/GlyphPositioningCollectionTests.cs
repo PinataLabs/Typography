@@ -34,7 +34,7 @@ public class GlyphPositioningCollectionTests
         data.GlyphId = glyphId;
         collection.UpdatePosition(font.FontMetrics, 0);
 
-        await Assert.That(collection.GetMetrics(0).Offset).IsEqualTo(new Vector2(100, 50));
+        await Assert.That(collection.GetOffset(0)).IsEqualTo(new Vector2(100, 50));
     }
 
     // HarfBuzz hides a default-ignorable character that the font lacks, so a font that lacks only U+034F after a needs no

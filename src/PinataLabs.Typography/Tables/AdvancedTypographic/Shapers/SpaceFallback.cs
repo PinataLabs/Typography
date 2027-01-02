@@ -87,37 +87,23 @@ internal static class SpaceFallback
         };
 
     /// <summary>
-    /// Gives the glyph of U+0020 the advance of the space that it stands for.
+    /// Gets a value indicating whether a glyph of U+0020 stands for a space of another width.
     /// </summary>
-    /// <param name="metrics">The metrics of the glyph, which belong to this layout alone.</param>
     /// <param name="data">The glyph.</param>
+    /// <returns><see langword="true"/> if the glyph takes the advance of that space.</returns>
+    public static bool HasAdvance(GlyphShapingData data)
+        => data.SpaceFallback is not (SpaceFallbackKind.None or SpaceFallbackKind.Space) && !data.IsLigated;
+
+    /// <summary>
+    /// Gets the advance of the space that a glyph of U+0020 stands for.
+    /// </summary>
+    /// <param name="data">The glyph, for which <see cref="HasAdvance"/> holds.</param>
     /// <param name="fontMetrics">The font of the glyph.</param>
     /// <param name="context">The shaping context of the text.</param>
     /// <param name="isVertical">Whether the glyph advances down the line.</param>
-    public static void SetAdvance(IReadOnlyList<GlyphMetrics> metrics, GlyphShapingData data, FontMetrics fontMetrics, ShapingContext context, bool isVertical)
-    {
-        // A ligature that formed from the space keeps the advance that the font gives it.
-        if (data.SpaceFallback is SpaceFallbackKind.None or SpaceFallbackKind.Space || data.IsLigated)
-        {
-            return;
-        }
-
-        for (int i = 0; i < metrics.Count; i++)
-        {
-            GlyphMetrics glyph = metrics[i];
-            int advance = GetAdvance(data, fontMetrics, context, isVertical, isVertical ? glyph.AdvanceHeight : glyph.AdvanceWidth);
-            if (isVertical)
-            {
-                glyph.SetAdvanceHeight(advance);
-            }
-            else
-            {
-                glyph.SetAdvanceWidth(advance);
-            }
-        }
-    }
-
-    private static int GetAdvance(GlyphShapingData data, FontMetrics fontMetrics, ShapingContext context, bool isVertical, int spaceAdvance)
+    /// <param name="spaceAdvance">The advance that the font gives U+0020.</param>
+    /// <returns>The advance along the line, in font units.</returns>
+    public static int GetAdvance(GlyphShapingData data, FontMetrics fontMetrics, ShapingContext context, bool isVertical, int spaceAdvance)
     {
         int em = fontMetrics.UnitsPerEm;
         SpaceFallbackKind kind = data.SpaceFallback;

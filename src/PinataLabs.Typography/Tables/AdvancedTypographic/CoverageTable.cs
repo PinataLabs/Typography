@@ -21,6 +21,12 @@ internal abstract class CoverageTable
     public abstract int CoverageIndexOf(ushort glyphId);
 
     /// <summary>
+    /// Adds the glyphs that the table covers to a digest.
+    /// </summary>
+    /// <param name="digest">The digest.</param>
+    public abstract void AddTo(ref GlyphSetDigest digest);
+
+    /// <summary>
     /// Reads a coverage table of a GSUB or GPOS subtable. As in HarfBuzz, a null offset, or a table of a format that is
     /// not known, covers no glyph.
     /// </summary>
@@ -122,6 +128,15 @@ internal sealed class CoverageFormat1Table : CoverageTable
         return n < 0 ? -1 : n;
     }
 
+    /// <inheritdoc/>
+    public override void AddTo(ref GlyphSetDigest digest)
+    {
+        foreach (ushort glyphId in this.glyphArray)
+        {
+            digest.Add(glyphId);
+        }
+    }
+
     public static CoverageFormat1Table Load(BigEndianBinaryReader reader)
     {
         // +--------+------------------------+-----------------------------------------+
@@ -166,21 +181,68 @@ internal sealed class CoverageFormat2Table : CoverageTable
 {
     private readonly CoverageRangeRecord[] records;
 
+    // Whether the ranges are in order and do not overlap, as the specification requires. A font can break the rule, and
+    // then the first range that has the glyph counts.
+    private readonly bool isOrdered;
+
     private CoverageFormat2Table(CoverageRangeRecord[] records)
-        => this.records = records;
+    {
+        this.records = records;
+        this.isOrdered = true;
+        int last = -1;
+        foreach (CoverageRangeRecord record in records)
+        {
+            this.isOrdered &= record.StartGlyphId > last && record.EndGlyphId >= record.StartGlyphId;
+            last = record.EndGlyphId;
+        }
+    }
 
     public override int CoverageIndexOf(ushort glyphId)
     {
-        for (int i = 0; i < this.records.Length; i++)
+        CoverageRangeRecord[] ranges = this.records;
+        if (!this.isOrdered)
         {
-            CoverageRangeRecord rec = this.records[i];
-            if (rec.StartGlyphId <= glyphId && glyphId <= rec.EndGlyphId)
+            foreach (CoverageRangeRecord range in ranges)
             {
-                return rec.Index + glyphId - rec.StartGlyphId;
+                if (range.StartGlyphId <= glyphId && glyphId <= range.EndGlyphId)
+                {
+                    return range.Index + glyphId - range.StartGlyphId;
+                }
+            }
+
+            return -1;
+        }
+
+        int low = 0;
+        int high = ranges.Length - 1;
+        while (low <= high)
+        {
+            int middle = (low + high) >> 1;
+            ref readonly CoverageRangeRecord range = ref ranges[middle];
+            if (glyphId < range.StartGlyphId)
+            {
+                high = middle - 1;
+            }
+            else if (glyphId > range.EndGlyphId)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                return range.Index + glyphId - range.StartGlyphId;
             }
         }
 
         return -1;
+    }
+
+    /// <inheritdoc/>
+    public override void AddTo(ref GlyphSetDigest digest)
+    {
+        foreach (CoverageRangeRecord range in this.records)
+        {
+            digest.AddRange(range.StartGlyphId, range.EndGlyphId);
+        }
     }
 
     public static CoverageFormat2Table Load(BigEndianBinaryReader reader)

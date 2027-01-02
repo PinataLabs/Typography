@@ -70,6 +70,31 @@ internal class DefaultShaper : BaseShaper
 
     protected static readonly Tag Vrt2Tag = Tag.Parse("vrt2");
 
+    private static readonly Tag[] LeftToRightFeatures = [LtraTag, LtrmTag];
+
+    private static readonly Tag[] RightToLeftFeatures = [RtlaTag, RtlmTag];
+
+    // Every shaper of HarfBuzz applies abvm and blwm, in horizontal and in vertical text, so a font whose only script is
+    // DFLT can place the marks of a script that has a shaper of its own.
+    private static readonly Tag[] CommonFeatures = [CcmpTag, LoclTag, RligTag, MarkTag, MkmkTag, AbvmTag, BlwmTag];
+
+    // Every shaper of HarfBuzz applies dist too, to horizontal text only.
+    private static readonly Tag[] HorizontalFeatures = [.. CommonFeatures, CaltTag, CligTag, LigaTag, RcltTag, CursTag, KernTag, DistTag];
+
+    // Rotated glyphs in vertical mixed layout get `vrtr`. Its glyphs are designed to be rotated by the layout engine, so
+    // they are still rotated synthetically. See:
+    // https://learn.microsoft.com/en-us/typography/opentype/spec/features_uz#tag-vrtr
+    private static readonly Tag[] RotatedFeatures = [.. HorizontalFeatures, VrtrTag];
+
+    // We only apply `vert` feature.See:
+    // https://github.com/harfbuzz/harfbuzz/commit/d71c0df2d17f4590d5611239577a6cb532c26528
+    // https://lists.freedesktop.org/archives/harfbuzz/2013-August/003490.html
+    //
+    // We really want to find a 'vert' feature if there's any in the font, no matter which script/langsys it is listed (or
+    // not) under. See various bugs referenced from:
+    // https://github.com/harfbuzz/harfbuzz/issues/63
+    private static readonly Tag[] UprightFeatures = [.. CommonFeatures, VertTag];
+
     private static readonly CodePoint FractionSlash = new(0x2044);
 
     private static readonly IReadOnlyDictionary<Tag, ManualJoiners> CommonManualJoiners = WithCommonManualJoiners();
@@ -148,20 +173,17 @@ internal class DefaultShaper : BaseShaper
         this.EndStage();
 
         // Add directional features.
-        for (int i = index; i < index + count; i++)
+        int next;
+        for (int i = index; i < index + count; i = next)
         {
-            GlyphShapingData shapingData = collection[i];
+            TextDirection direction = collection[i].Direction;
+            next = i + 1;
+            while (next < index + count && collection[next].Direction == direction)
+            {
+                next++;
+            }
 
-            if (shapingData.Direction == TextDirection.LeftToRight)
-            {
-                this.AddFeature(collection, i, 1, LtraTag);
-                this.AddFeature(collection, i, 1, LtrmTag);
-            }
-            else
-            {
-                this.AddFeature(collection, i, 1, RtlaTag);
-                this.AddFeature(collection, i, 1, RtlmTag);
-            }
+            this.AddFeatures(collection, i, next - i, direction == TextDirection.LeftToRight ? LeftToRightFeatures : RightToLeftFeatures);
         }
 
         // HarfBuzz plans the automatic fractions here. AssignAutomaticFractions gives them to the glyphs around a slash.
@@ -174,56 +196,21 @@ internal class DefaultShaper : BaseShaper
 
     protected override void PlanPostprocessingFeatures(IGlyphShapingCollection collection, int index, int count)
     {
-        // Add common features.
-        this.AddFeature(collection, index, count, CcmpTag);
-        this.AddFeature(collection, index, count, LoclTag);
-        this.AddFeature(collection, index, count, RligTag);
-        this.AddFeature(collection, index, count, MarkTag);
-        this.AddFeature(collection, index, count, MkmkTag);
-
-        // Every shaper of HarfBuzz applies these two, in horizontal and in vertical text, so a font whose only
-        // script is DFLT can place the marks of a script that has a shaper of its own.
-        this.AddFeature(collection, index, count, AbvmTag);
-        this.AddFeature(collection, index, count, BlwmTag);
-
-        // Add horizontal or vertical features. The choice is made per glyph so that, in vertical mixed
+        // The choice between horizontal and vertical features is made per glyph so that, in vertical mixed
         // layouts, rotated glyphs keep their horizontal features while upright glyphs get `vert`.
         LayoutMode layoutMode = collection.Context.LayoutMode;
-        for (int i = index; i < index + count; i++)
+        ReadOnlySpan<Tag> horizontal = layoutMode.IsVerticalMixed() ? RotatedFeatures : HorizontalFeatures;
+        int next;
+        for (int i = index; i < index + count; i = next)
         {
-            if (!collection[i].IsInUprightRun)
+            bool upright = collection[i].IsInUprightRun;
+            next = i + 1;
+            while (next < index + count && collection[next].IsInUprightRun == upright)
             {
-                // Add horizontal features.
-                this.AddFeature(collection, i, 1, CaltTag);
-                this.AddFeature(collection, i, 1, CligTag);
-                this.AddFeature(collection, i, 1, LigaTag);
-                this.AddFeature(collection, i, 1, RcltTag);
-                this.AddFeature(collection, i, 1, CursTag);
-                this.AddFeature(collection, i, 1, KernTag);
-
-                // Every shaper of HarfBuzz applies dist too, to horizontal text only.
-                this.AddFeature(collection, i, 1, DistTag);
-
-                // Rotated glyphs in vertical mixed layout get `vrtr`. Its glyphs are designed to be
-                // rotated by the layout engine, so they are still rotated synthetically. See:
-                // https://learn.microsoft.com/en-us/typography/opentype/spec/features_uz#tag-vrtr
-                if (layoutMode.IsVerticalMixed())
-                {
-                    this.AddFeature(collection, i, 1, VrtrTag);
-                }
+                next++;
             }
-            else
-            {
-                // We only apply `vert` feature.See:
-                // https://github.com/harfbuzz/harfbuzz/commit/d71c0df2d17f4590d5611239577a6cb532c26528
-                // https://lists.freedesktop.org/archives/harfbuzz/2013-August/003490.html
 
-                // We really want to find a 'vert' feature if there's any in the font, no
-                // matter which script/langsys it is listed (or not) under.
-                // See various bugs referenced from:
-                // https://github.com/harfbuzz/harfbuzz/issues/63
-                this.AddFeature(collection, i, 1, VertTag);
-            }
+            this.AddFeatures(collection, i, next - i, upright ? UprightFeatures : horizontal);
         }
 
         // Add user defined features.
@@ -326,6 +313,29 @@ internal class DefaultShaper : BaseShaper
         }
     }
 
+    /// <summary>
+    /// Plans features in the open stage and assigns them to the glyphs of a range.
+    /// </summary>
+    /// <param name="collection">The glyph shaping collection.</param>
+    /// <param name="index">The zero-based index of the first glyph.</param>
+    /// <param name="count">The number of glyphs.</param>
+    /// <param name="features">The features to assign, in order.</param>
+    private void AddFeatures(IGlyphShapingCollection collection, int index, int count, ReadOnlySpan<Tag> features)
+    {
+        Span<TagEntry> entries = stackalloc TagEntry[features.Length];
+        int added = 0;
+        foreach (Tag feature in features)
+        {
+            if (!this.IsKerningOff(feature))
+            {
+                entries[added++] = new(feature, true);
+                this.PlanFeature(feature, null, null);
+            }
+        }
+
+        collection.AddShapingFeatures(index, count, entries[..added]);
+    }
+
     protected void AddFeature(
         IGlyphShapingCollection collection,
         int index,
@@ -335,20 +345,22 @@ internal class DefaultShaper : BaseShaper
         Action<IGlyphShapingCollection, int, int>? preAction = null,
         Action<IGlyphShapingCollection, int, int>? postAction = null)
     {
-        if (this.kerningMode == KerningMode.None)
+        if (this.IsKerningOff(feature))
         {
-            if (feature == KernTag || feature == VKernTag)
-            {
-                return;
-            }
+            return;
         }
 
-        int end = index + count;
-        for (int i = index; i < end; i++)
-        {
-            collection.AddShapingFeature(i, new TagEntry(feature, enabled));
-        }
+        collection.AddShapingFeatures(index, count, [new TagEntry(feature, enabled)]);
+        this.PlanFeature(feature, preAction, postAction);
+    }
 
+    private bool IsKerningOff(Tag feature) => this.kerningMode == KerningMode.None && (feature == KernTag || feature == VKernTag);
+
+    private void PlanFeature(
+        Tag feature,
+        Action<IGlyphShapingCollection, int, int>? preAction,
+        Action<IGlyphShapingCollection, int, int>? postAction)
+    {
         // A feature stays in the stage that first planned it.
         if (!this.plannedFeatures.Add(feature))
         {

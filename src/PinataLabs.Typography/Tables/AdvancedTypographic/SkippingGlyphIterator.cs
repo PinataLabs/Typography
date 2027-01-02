@@ -25,6 +25,8 @@ internal struct SkippingGlyphIterator
     // The syllable of the syllabic shaper that a glyph must be in to match, or 0 to match a glyph of any.
     private int syllable;
 
+    private LookupFeatures? features;
+
     public SkippingGlyphIterator(
         FontMetrics fontMetrics,
         IGlyphShapingCollection collection,
@@ -128,7 +130,9 @@ internal struct SkippingGlyphIterator
 
             // As in HarfBuzz, a glyph of another syllable does not match, and the lookup flags still skip it.
             GlyphShapingData data = this.Collection[this.Index];
-            if ((this.syllable == 0 || SyllableOf(data) == this.syllable) && matches(component, data))
+            if ((this.syllable == 0 || SyllableOf(data) == this.syllable)
+                && matches(component, data)
+                && (this.features is not LookupFeatures required || required.AnyEnabledOn(data.Features)))
             {
                 return true;
             }
@@ -146,6 +150,12 @@ internal struct SkippingGlyphIterator
     /// </summary>
     /// <param name="perSyllable">Whether the lookup matches per syllable.</param>
     public void MatchSyllable(bool perSyllable) => this.syllable = perSyllable ? SyllableOf(this.Collection[this.Index]) : 0;
+
+    /// <summary>
+    /// Keeps the glyphs that the iterator matches to those that have a feature of the lookup on.
+    /// </summary>
+    /// <param name="lookupFeatures">The features of the lookup.</param>
+    public void MatchFeatures(LookupFeatures lookupFeatures) => this.features = lookupFeatures;
 
     /// <summary>
     /// Gets a value indicating whether a lookup may skip a glyph as a default-ignorable glyph.
@@ -202,8 +212,18 @@ internal struct SkippingGlyphIterator
         return MaySkip(data, this.Ignorables) ? Skip.Maybe : Skip.No;
     }
 
-    private readonly bool ShouldIgnore(GlyphShapingData data)
+    /// <summary>
+    /// Gets a value indicating whether the lookup flags skip a glyph.
+    /// </summary>
+    /// <param name="data">The glyph.</param>
+    /// <returns><see langword="true"/> if the lookup flags skip the glyph.</returns>
+    public readonly bool ShouldIgnore(GlyphShapingData data)
     {
+        if (!this.ignoreMarks && !this.ignoreBaseGlyphs && !this.ignoreLigatures && !this.useMarkFilteringSet && this.markAttachmentType == 0)
+        {
+            return false;
+        }
+
         GlyphShapingClass shapingClass = AdvancedTypographicUtils.GetGlyphShapingClass(this.fontMetrics, data.GlyphId, data);
         if ((this.ignoreMarks && shapingClass.IsMark) ||
             (this.ignoreBaseGlyphs && shapingClass.IsBase) ||

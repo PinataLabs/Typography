@@ -56,6 +56,9 @@ internal static class LookupType2SubTable
             this.valueFormat2 = valueFormat2;
         }
 
+        /// <inheritdoc/>
+        public override CoverageTable Coverage => this.coverageTable;
+
         public static LookupType2Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
         {
             // Pair Adjustment Positioning Subtable format 1.
@@ -221,6 +224,9 @@ internal static class LookupType2SubTable
             this.classDefinitionTable2 = classDefinitionTable2;
             this.valueFormat2 = valueFormat2;
         }
+
+        /// <inheritdoc/>
+        public override CoverageTable Coverage => this.coverageTable;
 
         public static LookupType2Format2SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
         {

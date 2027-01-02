@@ -77,7 +77,7 @@ internal static class ArabicFallbackShaper
 
     private static int GetForm(GlyphShapingData data)
     {
-        foreach (TagEntry feature in data.Features)
+        foreach (TagEntry feature in data.Features.AsSpan())
         {
             if (feature.Enabled)
             {

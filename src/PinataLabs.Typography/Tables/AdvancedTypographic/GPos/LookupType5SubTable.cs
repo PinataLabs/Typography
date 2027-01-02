@@ -50,6 +50,9 @@ internal static class LookupType5SubTable
             this.ligatureArrayTable = ligatureArrayTable;
         }
 
+        /// <inheritdoc/>
+        public override CoverageTable Coverage => this.markCoverage;
+
         public static LookupType5Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
         {
             // MarkLigPosFormat1 Subtable.
