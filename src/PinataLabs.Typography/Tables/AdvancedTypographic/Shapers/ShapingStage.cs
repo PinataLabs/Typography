@@ -37,6 +37,11 @@ internal sealed class ShapingStage : IReadOnlyList<PlannedFeature>
     /// </summary>
     public IReadOnlyList<PlannedFeature> Features => this;
 
+    /// <summary>
+    /// Gets or sets the GSUB lookups of the features, or <see langword="null"/> before GSUB selects them.
+    /// </summary>
+    public List<(ushort Index, LookupFeatures Features)>? Lookups { get; set; }
+
     /// <inheritdoc/>
     public int Count { get; private set; }
 

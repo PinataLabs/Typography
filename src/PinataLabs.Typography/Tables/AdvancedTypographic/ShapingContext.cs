@@ -17,7 +17,7 @@ namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 internal sealed class ShapingContext
 {
     // One call shapes the text of a context, on one thread.
-    private List<(PlanKey Key, BaseShaper Plan)>? plans;
+    private List<(PlanKey Key, ShapePlan Plan)>? plans;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ShapingContext"/> class for text with the settings of the options.
@@ -109,8 +109,9 @@ internal sealed class ShapingContext
 
     /// <summary>
     /// Gets the shape plan of a run: one shaper for GSUB, GPOS, the <c>kern</c> table and the fallback mark placement. The
-    /// first call for a font, a script, a direction and an orientation makes it. The runs of GPOS do not line up with those
-    /// of GSUB, which end where a text run ends, so each step finds the plan by these and not by the run.
+    /// first call for a font, a script, a direction and an orientation takes it from the font, or makes it. The runs of
+    /// GPOS do not line up with those of GSUB, which end where a text run ends, so each step finds the plan by these and
+    /// not by the run.
     /// </summary>
     /// <remarks>
     /// Before <see cref="GlyphSubstitutionCollection.ResolveRunOrientations"/>, no glyph is known to be upright, so an
@@ -124,23 +125,38 @@ internal sealed class ShapingContext
     {
         PlanKey key = new(fontMetrics, script, first.Direction, first.IsInUprightRun);
         this.plans ??= new(1);
-        foreach ((PlanKey Key, BaseShaper Plan) known in this.plans)
+        foreach ((PlanKey Key, ShapePlan Plan) known in this.plans)
         {
             if (known.Key == key)
             {
-                return known.Plan;
+                return known.Plan.Shaper;
             }
         }
 
-        BaseShaper plan = ShaperFactory.Create(script, fontMetrics.GetGSubTable().GetScriptTag(script), this, first.IsInUprightRun);
+        ShapePlan plan = fontMetrics.GetShapePlans().Take(script, first.Direction, first.IsInUprightRun, this)
+            ?? new(fontMetrics, script, first.Direction, first.IsInUprightRun, this);
         this.plans.Add((key, plan));
-        return plan;
+        return plan.Shaper;
     }
 
     /// <summary>
-    /// Releases the shape plans once the text is shaped. The text runs of a text that is laid out keep their contexts.
+    /// Gives the shape plans back to their fonts once the text is shaped. The text runs of a text that is laid out keep
+    /// their contexts.
     /// </summary>
-    public void ReleasePlans() => this.plans = null;
+    public void ReleasePlans()
+    {
+        if (this.plans is null)
+        {
+            return;
+        }
+
+        foreach ((PlanKey key, ShapePlan plan) in this.plans)
+        {
+            key.Font.GetShapePlans().Return(plan);
+        }
+
+        this.plans = null;
+    }
 
     /// <summary>
     /// Gets the script of a character for the shapers: <see cref="Script"/>, or else the script that Unicode gives the

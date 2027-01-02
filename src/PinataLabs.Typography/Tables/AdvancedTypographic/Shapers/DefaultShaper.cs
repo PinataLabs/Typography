@@ -110,6 +110,10 @@ internal class DefaultShaper : BaseShaper
 
     private int rangeFeatureCount;
 
+    // GPOS, and the next text that the shaper is the plan of, mostly give the glyphs the same features as GSUB, so they
+    // can share the lists.
+    private readonly GlyphFeatureAssigner featureAssigner = new();
+
     private int rangeStart;
 
     private int rangeCount;
@@ -465,6 +469,7 @@ internal class DefaultShaper : BaseShaper
     /// <inheritdoc/>
     protected sealed override void AssignPlannedFeatures(IGlyphShapingCollection collection)
     {
+        collection.FeatureAssigner = this.featureAssigner;
         collection.AddShapingFeatures(this.rangeStart, this.rangeCount, this.rangeFeatures.AsSpan(0, this.rangeFeatureCount));
         (this.rangeStart, this.rangeCount, this.rangeFeatureCount) = (0, 0, 0);
     }

@@ -62,10 +62,12 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     /// <inheritdoc />
     public ShapingContext Context { get; }
 
-    /// <summary>
-    /// Gets the assigner of the features of the glyphs.
-    /// </summary>
-    public GlyphFeatureAssigner FeatureAssigner => this.featureAssigner ??= new();
+    /// <inheritdoc />
+    public GlyphFeatureAssigner FeatureAssigner
+    {
+        get => this.featureAssigner ??= new();
+        set => this.featureAssigner = value;
+    }
 
     /// <inheritdoc />
     public int RunStart => this.runStart;

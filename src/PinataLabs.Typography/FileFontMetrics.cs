@@ -187,6 +187,10 @@ internal sealed class FileFontMetrics : FontMetrics
         => this.fontMetrics.Value.GetGSubTable();
 
     /// <inheritdoc/>
+    internal override ShapePlanPool GetShapePlans()
+        => this.fontMetrics.Value.GetShapePlans();
+
+    /// <inheritdoc/>
     internal override GPosTable? GetGPosTable()
         => this.fontMetrics.Value.GetGPosTable();
 

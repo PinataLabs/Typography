@@ -37,9 +37,13 @@ Shaping is spread over several places that each rebuild the same inputs. This AD
 ### 2. The shape plan
 
 - The plan is the shaper after its first `Plan` call. Later calls on the same run only tag the glyphs that GSUB produced. A debug assert fails if a feature would start a new stage after planning, so the plan cannot change by accident.
-- **We do not split `AddFeature`** into a planning half and a tagging half as HarfBuzz splits its plan from its masks. The split touches every shaper and pays off only with a cache of plans across calls, and there is no such cache.
-- A plan is made once for each run. A cache across calls needs a benchmark that shows plan building costs enough to matter, and the full key (font, script, upright, direction, context, vertical mixed, fallback fonts) to be safe.
-- Each GSUB and GPOS table keeps the lookups that it selected for a feature set (`LookupCache`), which is not a cache of plans. Selecting them was half the time of shaping a word (#384), and it depends only on the table and on the features, the script, the language and the required-feature flag, which are the key. The plan is still made once for each run.
+- **We do not split `AddFeature`** into a planning half and a tagging half as HarfBuzz splits its plan from its masks. The split touches every shaper. Reuse of plans between texts does not need it, because a plan that is used again only tags.
+- A font keeps the plans of earlier texts for the next ones (`ShapePlanPool`). Until this was added, a plan was made once for each run. The benchmark that this needed shows that a short word takes about a quarter less time with it.
+  - **A plan is lent, not shared.** The shaper holds state while it shapes, so a call takes a plan out of the pool and puts it back when the text is shaped. Two threads that need the same plan at once each have their own. A call that throws does not put its plans back.
+  - **The key** is the font, the script, the direction, the upright flag, the language, the layout mode, and the resolved features in order. The font is in the key because each font, and each instance of a variable font, has its own pool. The script tag of the GSUB table follows from the font and the script. Fallback fonts and color font support are not in the key, because a shaper reads them from the glyph collection and not from its plan. A shaper must not keep its shaping context, which is that of the first text. An input that a shaper starts to keep must go into the key.
+  - **The pool has 16 places.** A full pool takes only one in 16 of the plans that come back. Text with many different options would otherwise replace plans all the time and seldom find one, which made it slower than no pool.
+  - The plan also keeps the GSUB lookups of each stage, the GPOS lookups, and the feature lists of the glyphs, which about half of the gain comes from.
+- Each GSUB and GPOS table keeps the lookups that it selected for a feature set (`LookupCache`), which is not a cache of plans. Selecting them was half the time of shaping a word (#384), and it depends only on the table and on the features, the script, the language and the required-feature flag, which are the key. A new plan takes its lookups from there.
 - If GPOS runs do not line up with GSUB runs, the plan is found by its key for each GPOS run.
 
 ### 3. The text shaper
@@ -57,7 +61,7 @@ Shaping is spread over several places that each rebuild the same inputs. This AD
 ## Consequences
 
 - Shaping reads its inputs from one type, and a new input is added in one place.
-- GSUB and GPOS share one plan per run. `Plan` still runs twice, but the second run only tags.
+- GSUB and GPOS share one plan per run, and later texts use it again. `Plan` still runs for each of them, but after the first time it only tags.
 - Layout's bidi ordering gets the conformance test that `BidiParagraph` already has.
-- No tests are written against the context or plan types. The HarfBuzz shaping suite, `LayoutFeaturesTests`, `ScriptRunContextTests` and `TextShaperTests` are the gate. Each change to shaping carries a benchmark with alternating rounds and medians.
+- No tests are written against the context or plan types. `ShapePlanReuseTests` compares texts in a font that shaped other texts with the same texts in a new font. The HarfBuzz shaping suite, `LayoutFeaturesTests`, `ScriptRunContextTests` and `TextShaperTests` are the gate. Each change to shaping carries a benchmark with alternating rounds and medians.
 - The work is five pull requests: the fractions fix, the context, the plan, the text shaper, and line ordering. The first four land in that order. Line ordering does not depend on them.

@@ -40,6 +40,9 @@ public static class TestFonts
 
     public static string SimpleFontFileWoff => GetFullPath("SixLaborsSampleAB.woff");
 
+    // Built by tests/tools/generate_deleted_run_font.py.
+    public static string DeletedRunFile => GetFullPath("DeletedRun.ttf");
+
     // Built by tests/tools/generate_gsub_lookup_order_font.py.
     public static string GsubLookupOrderFile => GetFullPath("GsubLookupOrder.ttf");
 

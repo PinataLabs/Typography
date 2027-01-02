@@ -41,6 +41,7 @@ internal partial class StreamFontMetrics : FontMetrics
     // coordinates, which are chosen once when the instance is made.
     private readonly GSubTable substitution;
     private readonly GPosTable? positioning;
+    private readonly ShapePlanPool shapePlans = new();
     private ArabicFallbackPlan? arabicFallbackPlan;
 
     // https://docs.microsoft.com/en-us/typography/opentype/spec/otff#font-tables
@@ -405,6 +406,9 @@ internal partial class StreamFontMetrics : FontMetrics
 
     /// <inheritdoc/>
     internal override GSubTable GetGSubTable() => this.substitution;
+
+    /// <inheritdoc/>
+    internal override ShapePlanPool GetShapePlans() => this.shapePlans;
 
     /// <inheritdoc/>
     internal override GPosTable? GetGPosTable() => this.positioning;

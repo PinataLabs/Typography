@@ -432,6 +432,21 @@ python tests/tools/central_baseline/measure_browser.py [path-to-browser]
 
 In both columns the ink centre of every glyph, upright and rotated, is the column centre to within 0.01px. `VerticalGlyphFormTests.RotatedGlyphCentralBaselineIsAtTheColumnCentre` checks the library against the same layout.
 
+## Deleted run font
+
+`generate_deleted_run_font.py` builds `tests/PinataLabs.Typography.Tests/Fonts/DeletedRun.ttf`. The font has one
+letter for each kind of shaper. Its `locl` feature deletes the letter, and features of later stages have lookups
+for the letter. The script checks that HarfBuzz gives no glyphs for the letters, and `DeletedRunTests` checks that
+the library gives none.
+
+To write the font again, run this from the repository root:
+
+```
+python tests/tools/generate_deleted_run_font.py
+```
+
+The output is deterministic.
+
 ## GSUB lookup order font
 
 `generate_gsub_lookup_order_font.py` builds `tests/PinataLabs.Typography.Tests/Fonts/GsubLookupOrder.ttf`

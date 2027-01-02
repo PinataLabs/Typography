@@ -179,23 +179,19 @@ internal class GSubTable : Table
             shaper.Plan(collection, index, runs.Count);
 
             IReadOnlyList<ShapingStage> stages = shaper.GetShapingStages();
-            int requiredFeatureStage = LookupFeatures.GetRequiredFeatureStage(this.ScriptList, this.FeatureList, script, context.Language, stages);
-            for (int s = 0; s < stages.Count; s++)
+            if (stages[0].Lookups is null)
+            {
+                this.SelectLookups(shaper, script, context.Language);
+            }
+
+            // A stage can delete every glyph of the run, which leaves nothing for the later stages.
+            for (int s = 0; s < stages.Count && runs.Count > 0; s++)
             {
                 ShapingStage stage = stages[s];
                 stage.PreProcessFeatures(collection, index, runs.Count);
 
                 int count = runs.Count;
-                this.ApplyFeatures(
-                    fontMetrics,
-                    collection,
-                    stage.Features,
-                    shaper.DisabledFeatureTags,
-                    s == requiredFeatureStage,
-                    script,
-                    index,
-                    ref count,
-                    maxCount);
+                this.ApplyLookups(fontMetrics, collection, stage.Lookups!, index, ref count, maxCount);
 
                 stage.PostProcessFeatures(collection, index, runs.Count);
             }
@@ -331,7 +327,32 @@ internal class GSubTable : Table
     {
         features = LookupFeatures.WithoutDisabled(features, disabledFeatures);
         Tag? language = ShapingRunEnumerator.GetContext(collection, index).Language;
-        if (!this.lookups.TryGetLookups(features, current, language, withRequiredFeature, out List<(ushort Index, LookupFeatures Features)>? lookups))
+        if (this.lookups.TryGetLookups(features, current, language, withRequiredFeature, out List<(ushort Index, LookupFeatures Features)>? lookups))
+        {
+            this.ApplyLookups(fontMetrics, collection, lookups, index, ref count, maxCount);
+        }
+    }
+
+    private void SelectLookups(BaseShaper shaper, ScriptClass script, Tag? language)
+    {
+        IReadOnlyList<ShapingStage> stages = shaper.GetShapingStages();
+        int requiredFeatureStage = LookupFeatures.GetRequiredFeatureStage(this.ScriptList, this.FeatureList, script, language, stages);
+        for (int i = 0; i < stages.Count; i++)
+        {
+            IReadOnlyList<PlannedFeature> features = LookupFeatures.WithoutDisabled(stages[i].Features, shaper.DisabledFeatureTags);
+            stages[i].Lookups = this.lookups.TryGetLookups(features, script, language, i == requiredFeatureStage, out List<(ushort Index, LookupFeatures Features)>? lookups) ? lookups : [];
+        }
+    }
+
+    private void ApplyLookups(
+        FontMetrics fontMetrics,
+        GlyphSubstitutionCollection collection,
+        List<(ushort Index, LookupFeatures Features)> lookups,
+        int index,
+        ref int count,
+        int maxCount)
+    {
+        if (lookups.Count == 0)
         {
             return;
         }

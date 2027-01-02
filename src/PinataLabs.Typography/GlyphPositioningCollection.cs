@@ -43,7 +43,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <inheritdoc />
     public ShapingContext Context { get; }
 
-    private GlyphFeatureAssigner FeatureAssigner => this.featureAssigner ??= new();
+    /// <inheritdoc />
+    public GlyphFeatureAssigner FeatureAssigner
+    {
+        get => this.featureAssigner ??= new();
+        set => this.featureAssigner = value;
+    }
 
     /// <inheritdoc />
     public int RunStart => this.runStart;
@@ -853,8 +858,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <returns><see langword="true"/> if no glyph that this call adds needs a fallback font; otherwise <see langword="false"/>.</returns>
     public bool TryAdd(Font font, GlyphSubstitutionCollection collection)
     {
-        // The glyphs get the features that they had for GSUB again, so they can share the lists.
-        this.featureAssigner = collection.FeatureAssigner;
         int start = this.glyphs.Count;
         int count = start + collection.Count;
         if (this.glyphs.Capacity < count)

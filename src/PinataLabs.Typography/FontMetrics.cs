@@ -346,6 +346,12 @@ public abstract class FontMetrics
     internal abstract GSubTable GetGSubTable();
 
     /// <summary>
+    /// Gets the shape plans that are ready for the next text in the font.
+    /// </summary>
+    /// <returns>The shape plans.</returns>
+    internal abstract ShapePlanPool GetShapePlans();
+
+    /// <summary>
     /// Gets the GPOS table that the font is positioned with, if it has one.
     /// </summary>
     /// <returns>The GPOS table, or <see langword="null"/>.</returns>

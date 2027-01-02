@@ -150,6 +150,18 @@ internal sealed class ResolvedFeatures : IEquatable<ResolvedFeatures>
         && HaveSameTags(this.Enabled, other.Enabled)
         && HaveSameTags(this.Disabled, other.Disabled);
 
+    /// <summary>
+    /// Gets a value indicating whether the features are the same and in the same order, which is the order in which a
+    /// shaper plans them. <see cref="Equals(ResolvedFeatures?)"/> ignores the order.
+    /// </summary>
+    /// <param name="other">The other features.</param>
+    /// <returns><see langword="true"/> if the features and their order are the same.</returns>
+    public bool EqualsInOrder(ResolvedFeatures other)
+        => ReferenceEquals(this, other)
+        || (this.KerningMode == other.KerningMode
+            && this.Enabled.SequenceEqual(other.Enabled)
+            && this.Disabled.SequenceEqual(other.Disabled));
+
     /// <inheritdoc/>
     public override bool Equals(object? obj) => this.Equals(obj as ResolvedFeatures);
 
