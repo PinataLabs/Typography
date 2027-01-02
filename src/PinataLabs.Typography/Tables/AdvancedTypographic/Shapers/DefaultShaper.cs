@@ -387,13 +387,11 @@ internal class DefaultShaper : BaseShaper
 
         if (this.openStage is null || preAction is not null)
         {
-            this.openStage = new ShapingStage(preAction);
+            this.openStage = new ShapingStage(this.plannedFeatures, preAction);
             this.shapingStages.Add(this.openStage);
         }
 
-        PlannedFeature planned = this.Plan(feature);
-        this.openStage.AddFeature(planned);
-        this.plannedFeatures.Add(planned);
+        this.openStage.AddFeature(this.Plan(feature));
 
         if (postAction is not null)
         {

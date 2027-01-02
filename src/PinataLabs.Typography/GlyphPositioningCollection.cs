@@ -29,7 +29,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     private int runStart;
     private int glyphsAfterRun;
     private Dictionary<LookupSubTable, MarkBaseSearch>? markBaseSearches;
-    private GlyphFeatureAssigner featureAssigner;
+    private GlyphFeatureAssigner featureAssigner = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphPositioningCollection"/> class.
@@ -851,6 +851,8 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <returns><see langword="true"/> if no glyph that this call adds needs a fallback font; otherwise <see langword="false"/>.</returns>
     public bool TryAdd(Font font, GlyphSubstitutionCollection collection)
     {
+        // The glyphs get the features that they had for GSUB again, so the assigner already has most of the lists.
+        this.featureAssigner = collection.FeatureAssigner;
         int start = this.glyphs.Count;
         int count = start + collection.Count;
         if (this.glyphs.Capacity < count)

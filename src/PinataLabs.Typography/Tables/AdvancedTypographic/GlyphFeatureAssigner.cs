@@ -7,15 +7,17 @@ using System.Collections.Generic;
 namespace PinataLabs.Typography.Tables.AdvancedTypographic;
 
 /// <summary>
-/// Changes the features of the glyphs of one collection.
+/// Changes the features of glyphs. Glyphs with the same features that get the same change share the changed list.
 /// </summary>
-internal struct GlyphFeatureAssigner
+internal sealed class GlyphFeatureAssigner
 {
     // The search is in order, so the bound keeps a text with many different changes from taking quadratic time.
     private const int MaxChanges = 32;
 
     private (GlyphFeatures From, TagEntry Change, bool Adds, GlyphFeatures To)[]? changes;
     private int count;
+    private GlyphFeatures? lastFrom;
+    private GlyphFeatures? lastTo;
 
     /// <summary>
     /// Adds features to the glyphs of a range.
@@ -34,7 +36,7 @@ internal struct GlyphFeatureAssigner
             if (data.Features != from)
             {
                 from = data.Features;
-                to = features.Length == 1 ? this.Change(from, features[0], true) : from.With(features);
+                to = features.Length == 1 ? this.Change(from, features[0], true) : this.Append(from, features);
             }
 
             data.Features = to;
@@ -55,6 +57,17 @@ internal struct GlyphFeatureAssigner
     /// <param name="feature">The tag of the feature.</param>
     /// <param name="enabled">Whether the feature is on.</param>
     public void Set(GlyphShapingData data, Tag feature, bool enabled) => data.Features = this.Change(data.Features, new(feature, enabled), false);
+
+    private GlyphFeatures Append(GlyphFeatures from, ReadOnlySpan<TagEntry> features)
+    {
+        if (this.lastFrom != from || !this.lastTo!.AsSpan()[from.Count..].SequenceEqual(features))
+        {
+            this.lastTo = from.With(features);
+            this.lastFrom = from;
+        }
+
+        return this.lastTo;
+    }
 
     private GlyphFeatures Change(GlyphFeatures from, TagEntry change, bool adds)
     {

@@ -45,8 +45,6 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
     // The state of the generator that rand draws from, as a HarfBuzz buffer starts it.
     private uint randomState = 1;
 
-    private GlyphFeatureAssigner featureAssigner;
-
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphSubstitutionCollection"/> class.
     /// </summary>
@@ -61,6 +59,11 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 
     /// <inheritdoc />
     public ShapingContext Context { get; }
+
+    /// <summary>
+    /// Gets the assigner of the features of the glyphs.
+    /// </summary>
+    public GlyphFeatureAssigner FeatureAssigner { get; } = new();
 
     /// <inheritdoc />
     public int RunStart => this.runStart;
@@ -192,19 +195,19 @@ internal sealed class GlyphSubstitutionCollection : IGlyphShapingCollection
 
     /// <inheritdoc />
     public void AddShapingFeatures(int index, int count, ReadOnlySpan<TagEntry> features)
-        => this.featureAssigner.Add(this, index, count, features);
+        => this.FeatureAssigner.Add(this, index, count, features);
 
     /// <inheritdoc />
     public void AddShapingFeature(int index, TagEntry feature)
-        => this.featureAssigner.Add(this.glyphs[index], feature);
+        => this.FeatureAssigner.Add(this.glyphs[index], feature);
 
     /// <inheritdoc />
     public void EnableShapingFeature(int index, Tag feature)
-        => this.featureAssigner.Set(this.glyphs[index], feature, true);
+        => this.FeatureAssigner.Set(this.glyphs[index], feature, true);
 
     /// <inheritdoc />
     public void DisableShapingFeature(int index, Tag feature)
-        => this.featureAssigner.Set(this.glyphs[index], feature, false);
+        => this.FeatureAssigner.Set(this.glyphs[index], feature, false);
 
     /// <summary>
     /// Adds a clone of the glyph shaping data to the collection at the specified offset.
