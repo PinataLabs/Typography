@@ -198,25 +198,14 @@ internal class GPosTable : Table
                     }
 
                     iterator.Reset(index, lookupTable.LookupFlags);
-                    GlyphFeatures? checkedFeatures = null;
-                    bool isEnabled = false;
                     int next;
                     for (int i = index; i < end; i = next)
                     {
                         next = i + 1;
                         GlyphShapingData data = collection[i];
-                        if (!lookupTable.Digest.MayContain(data.GlyphId))
-                        {
-                            continue;
-                        }
-
-                        if (data.Features != checkedFeatures)
-                        {
-                            checkedFeatures = data.Features;
-                            isEnabled = lookupFeatures.AnyEnabledOn(checkedFeatures);
-                        }
-
-                        if (!isEnabled || iterator.ShouldIgnore(data))
+                        if (!lookupTable.Digest.MayContain(data.GlyphId)
+                            || !lookupFeatures.AnyEnabledOn(data.Features)
+                            || iterator.ShouldIgnore(data))
                         {
                             continue;
                         }

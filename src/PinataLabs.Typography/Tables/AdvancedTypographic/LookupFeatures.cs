@@ -189,30 +189,7 @@ internal readonly struct LookupFeatures
     }
 
     public bool AnyEnabledOn(GlyphFeatures glyphFeatures)
-    {
-        if (this.required)
-        {
-            return true;
-        }
-
-        foreach (TagEntry entry in glyphFeatures.AsSpan())
-        {
-            if (!entry.Enabled)
-            {
-                continue;
-            }
-
-            for (int j = 0; j < this.count; j++)
-            {
-                if (this.tags![this.offset + j] == entry.Tag)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
+        => this.required || (this.tags is not null && glyphFeatures.IsAnyEnabled(this.tags, this.offset, this.count));
 
     private static List<(ushort Index, LookupFeatures Features)> GetLookups(
         FeatureListTable featureList,

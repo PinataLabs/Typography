@@ -179,6 +179,8 @@ internal sealed class ClassDefinitionFormat2Table : ClassDefinitionTable
     // then the first range that has the glyph counts.
     private readonly bool isOrdered;
 
+    private GlyphValueCache cache;
+
     private ClassDefinitionFormat2Table(ClassRangeRecord[] records)
     {
         this.records = records;
@@ -254,6 +256,22 @@ internal sealed class ClassDefinitionFormat2Table : ClassDefinitionTable
 
     /// <inheritdoc />
     public override int ClassIndexOf(ushort glyphId)
+    {
+        if (this.records.Length < GlyphValueCache.MinRecords)
+        {
+            return this.Find(glyphId);
+        }
+
+        if (!this.cache.TryGet(glyphId, out int value))
+        {
+            value = this.Find(glyphId);
+            this.cache.Set(glyphId, value);
+        }
+
+        return value;
+    }
+
+    private int Find(ushort glyphId)
     {
         ClassRangeRecord[] ranges = this.records;
         if (!this.isOrdered)

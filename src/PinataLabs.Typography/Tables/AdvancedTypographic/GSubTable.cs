@@ -502,23 +502,9 @@ internal class GSubTable : Table
         private readonly LookupFeatures features = features;
         private readonly SkippingGlyphIterator iterator = iterator;
 
-        private GlyphFeatures? checkedFeatures;
-        private bool isEnabled;
-
         public bool CanApply(GlyphShapingData data)
-        {
-            if (!this.lookup.Digest.MayContain(data.GlyphId))
-            {
-                return false;
-            }
-
-            if (data.Features != this.checkedFeatures)
-            {
-                this.checkedFeatures = data.Features;
-                this.isEnabled = this.features.AnyEnabledOn(data.Features);
-            }
-
-            return this.isEnabled && !this.iterator.ShouldIgnore(data);
-        }
+            => this.lookup.Digest.MayContain(data.GlyphId)
+                && this.features.AnyEnabledOn(data.Features)
+                && !this.iterator.ShouldIgnore(data);
     }
 }
