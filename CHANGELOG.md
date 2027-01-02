@@ -31,6 +31,8 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+## [1.1.3] - 2027-01-02
+
 ### Changed
 
 - `TextShaper.Shape` and layout shape text faster and with less memory (#384).
