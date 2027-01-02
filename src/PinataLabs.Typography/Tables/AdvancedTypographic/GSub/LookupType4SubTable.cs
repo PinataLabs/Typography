@@ -42,6 +42,9 @@ internal sealed class LookupType4Format1SubTable : LookupSubTable
         this.coverageTable = coverageTable;
     }
 
+    /// <inheritdoc/>
+    public override CoverageTable Coverage => this.coverageTable;
+
     public static LookupType4Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
     {
         // Ligature Substitution Format 1

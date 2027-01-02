@@ -83,9 +83,8 @@ public class GsubLookupOrderTests
         }
 
         collection.AddShapingFeature(0, new TagEntry(liga, true));
-        SkippingGlyphIterator iterator = new(fontMetrics, collection, 0, default);
         int count = collection.Count;
-        fontMetrics.GetGSubTable().ApplyFeatures(fontMetrics, collection, ref iterator, [new(liga), new(ss01)], [], false, ScriptClass.Latin, 0, ref count, 64);
+        fontMetrics.GetGSubTable().ApplyFeatures(fontMetrics, collection, [new(liga), new(ss01)], [], false, ScriptClass.Latin, 0, ref count, 64);
 
         await Assert.That(Enumerable.Range(0, collection.Count).Select(i => (int)collection[i].GlyphId)).IsEquivalentTo(new[] { ligature });
     }

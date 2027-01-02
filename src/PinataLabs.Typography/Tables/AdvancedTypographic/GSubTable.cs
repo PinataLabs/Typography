@@ -178,7 +178,6 @@ internal class GSubTable : Table
 
             IReadOnlyList<ShapingStage> stages = shaper.GetShapingStages();
             int requiredFeatureStage = LookupFeatures.GetRequiredFeatureStage(this.ScriptList, this.FeatureList, script, context.Language, stages);
-            SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
             for (int s = 0; s < stages.Count; s++)
             {
                 ShapingStage stage = stages[s];
@@ -188,7 +187,6 @@ internal class GSubTable : Table
                 this.ApplyFeatures(
                     fontMetrics,
                     collection,
-                    ref iterator,
                     stage.Features,
                     shaper.DisabledFeatureTags,
                     s == requiredFeatureStage,
@@ -306,9 +304,8 @@ internal class GSubTable : Table
             probe.AddGlyph(data.GlyphId, data.CodePoint, data.Direction, data.TextRun, 0, data.Cluster, data.Grapheme);
             probe.AddShapingFeature(0, new TagEntry(vert, true));
 
-            SkippingGlyphIterator iterator = new(fontMetrics, probe, 0, default);
             int probeCount = 1;
-            this.ApplyFeatures(fontMetrics, probe, ref iterator, vertOnly, disabledFeatures, false, script, 0, ref probeCount, AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(1));
+            this.ApplyFeatures(fontMetrics, probe, vertOnly, disabledFeatures, false, script, 0, ref probeCount, AdvancedTypographicUtils.GetMaxAllowableShapingCollectionCount(1));
             data.HasVerticalForm = probe[0].GlyphId != data.GlyphId;
         }
     }
@@ -322,7 +319,6 @@ internal class GSubTable : Table
     internal void ApplyFeatures(
         FontMetrics fontMetrics,
         GlyphSubstitutionCollection collection,
-        ref SkippingGlyphIterator iterator,
         IReadOnlyList<PlannedFeature> features,
         IReadOnlyList<Tag> disabledFeatures,
         bool withRequiredFeature,
@@ -338,52 +334,81 @@ internal class GSubTable : Table
             return;
         }
 
+        SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
+        GlyphSetDigest runDigest = GetDigest(collection, index, count);
         foreach ((ushort lookupIndex, LookupFeatures lookupFeatures) in lookups)
         {
             LookupTable lookupTable = this.LookupList.LookupTables[lookupIndex];
+            if (!lookupTable.Digest.MayIntersect(runDigest))
+            {
+                continue;
+            }
+
+            iterator.Reset(index, lookupTable.LookupFlags);
+            bool updated = false;
             if (lookupTable.IsReverse)
             {
                 // A reverse chaining lookup runs from the last glyph to the first, so that the glyph it substitutes
                 // can be the lookahead of the glyph before it. It substitutes one glyph for one.
-                iterator.Reset(index + count, lookupTable.LookupFlags);
-                while (iterator.Increment(-1) >= index)
+                for (int i = index + count - 1; i >= index; i--)
                 {
+                    if (!CanApply(lookupTable, lookupFeatures, iterator, collection[i]))
+                    {
+                        continue;
+                    }
+
                     if (collection.ShapingFailed)
                     {
                         return;
                     }
 
-                    if (lookupFeatures.AnyEnabledOn(collection[iterator.Index].Features))
-                    {
-                        lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index), out _);
-                    }
+                    updated |= lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, i, count - (i - index), out _);
                 }
+            }
+            else
+            {
+                int next;
+                for (int i = index; i < index + count; i = next)
+                {
+                    next = i + 1;
+                    if (!CanApply(lookupTable, lookupFeatures, iterator, collection[i]))
+                    {
+                        continue;
+                    }
 
-                continue;
+                    if (collection.Count >= maxCount || collection.ShapingFailed)
+                    {
+                        return;
+                    }
+
+                    int collectionCount = collection.Count;
+                    updated |= lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, i, count - (i - index), out next);
+
+                    // Account for substitutions changing the length of the collection.
+                    count += collection.Count - collectionCount;
+                }
             }
 
-            iterator.Start(index, lookupTable.LookupFlags);
-            while (iterator.Index < index + count)
+            if (updated)
             {
-                if (collection.Count >= maxCount || collection.ShapingFailed)
-                {
-                    return;
-                }
-
-                if (!lookupFeatures.AnyEnabledOn(collection[iterator.Index].Features))
-                {
-                    iterator.Next();
-                    continue;
-                }
-
-                int collectionCount = collection.Count;
-                lookupTable.TrySubstitution(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index), out int next);
-
-                // Account for substitutions changing the length of the collection.
-                count += collection.Count - collectionCount;
-                iterator.MoveTo(next);
+                runDigest = GetDigest(collection, index, count);
             }
         }
+    }
+
+    // None of the checks changes a glyph, so the cheapest comes first.
+    private static bool CanApply(LookupTable lookup, in LookupFeatures features, in SkippingGlyphIterator iterator, GlyphShapingData data)
+        => lookup.Digest.MayContain(data.GlyphId) && features.AnyEnabledOn(data.Features) && !iterator.ShouldIgnore(data);
+
+    private static GlyphSetDigest GetDigest(GlyphSubstitutionCollection collection, int index, int count)
+    {
+        GlyphSetDigest digest = default;
+        for (int i = index; i < index + count; i++)
+        {
+            digest.Add(collection[i].GlyphId);
+        }
+
+        return digest;
     }
 
     /// <summary>

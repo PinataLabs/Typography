@@ -50,6 +50,9 @@ internal sealed class LookupType8Format1SubTable : LookupSubTable
         this.lookaheadCoverageTables = lookaheadCoverageTables;
     }
 
+    /// <inheritdoc/>
+    public override CoverageTable Coverage => this.coverageTable;
+
     public static LookupType8Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
     {
         // ReverseChainSingleSubstFormat1

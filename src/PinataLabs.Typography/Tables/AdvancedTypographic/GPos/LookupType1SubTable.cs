@@ -41,6 +41,9 @@ internal sealed class LookupType1Format1SubTable : LookupSubTable
         this.coverageTable = coverageTable;
     }
 
+    /// <inheritdoc/>
+    public override CoverageTable Coverage => this.coverageTable;
+
     public static LookupType1Format1SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
     {
         // SinglePosFormat1
@@ -106,6 +109,9 @@ internal sealed class LookupType1Format2SubTable : LookupSubTable
         this.valueRecords = valueRecords;
         this.coverageTable = coverageTable;
     }
+
+    /// <inheritdoc/>
+    public override CoverageTable Coverage => this.coverageTable;
 
     public static LookupType1Format2SubTable Load(BigEndianBinaryReader reader, long offset, LookupFlags lookupFlags)
     {

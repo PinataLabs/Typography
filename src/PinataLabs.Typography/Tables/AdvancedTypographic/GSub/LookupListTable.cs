@@ -68,6 +68,9 @@ internal sealed class LookupListTable
 /// </summary>
 internal sealed class LookupTable
 {
+    private readonly GlyphSetDigest[] subTableDigests;
+    private readonly GlyphSetDigest digest;
+
     private LookupTable(
         ushort lookupType,
         LookupFlags lookupFlags,
@@ -76,6 +79,12 @@ internal sealed class LookupTable
         this.LookupType = lookupType;
         this.LookupFlags = lookupFlags;
         this.LookupSubTables = lookupSubTables;
+        this.subTableDigests = new GlyphSetDigest[lookupSubTables.Length];
+        for (int i = 0; i < lookupSubTables.Length; i++)
+        {
+            lookupSubTables[i].Coverage.AddTo(ref this.subTableDigests[i]);
+            this.digest.Add(this.subTableDigests[i]);
+        }
     }
 
     public ushort LookupType { get; }
@@ -83,6 +92,11 @@ internal sealed class LookupTable
     public LookupFlags LookupFlags { get; }
 
     public LookupSubTable[] LookupSubTables { get; }
+
+    /// <summary>
+    /// Gets the digest of the glyphs that the lookup can apply to.
+    /// </summary>
+    public ref readonly GlyphSetDigest Digest => ref this.digest;
 
     /// <summary>
     /// Gets a value indicating whether this is a reverse chaining lookup, which is applied from the end of the
@@ -158,9 +172,11 @@ internal sealed class LookupTable
         int count,
         out int next)
     {
-        foreach (LookupSubTable subTable in this.LookupSubTables)
+        ushort glyphId = collection[index].GlyphId;
+        for (int i = 0; i < this.LookupSubTables.Length; i++)
         {
-            if (subTable.TrySubstitution(fontMetrics, table, collection, features, index, count, out next))
+            if (this.subTableDigests[i].MayContain(glyphId)
+                && this.LookupSubTables[i].TrySubstitution(fontMetrics, table, collection, features, index, count, out next))
             {
                 // A lookup is finished for a glyph after the client locates the target
                 // glyph or glyph context and performs a substitution, if specified.
@@ -192,6 +208,11 @@ internal abstract class LookupSubTable
     protected LookupSubTable(LookupFlags lookupFlags) => this.LookupFlags = lookupFlags;
 
     public LookupFlags LookupFlags { get; }
+
+    /// <summary>
+    /// Gets the glyphs that the subtable can apply to. On any other glyph it does nothing.
+    /// </summary>
+    public abstract CoverageTable Coverage { get; }
 
     /// <summary>
     /// Applies the subtable at the glyph, when it applies there.

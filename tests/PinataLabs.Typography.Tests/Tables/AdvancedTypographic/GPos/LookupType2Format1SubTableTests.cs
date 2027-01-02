@@ -35,5 +35,7 @@ public class LookupType2Format1SubTableTests
     private sealed class FixedCoverageTable(int index) : CoverageTable
     {
         public override int CoverageIndexOf(ushort glyphId) => index;
+
+        public override void AddTo(ref GlyphSetDigest digest) => digest.AddRange(0, ushort.MaxValue);
     }
 }

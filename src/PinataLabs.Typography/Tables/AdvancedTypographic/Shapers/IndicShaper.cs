@@ -877,7 +877,6 @@ internal sealed class IndicShaper : DefaultShaper
         FontMetrics fontMetrics = collection.GetFontMetrics(data);
 
         const int index = 0;
-        SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
         int initialCount = collection.Count;
         int count = initialCount - index;
 
@@ -887,7 +886,6 @@ internal sealed class IndicShaper : DefaultShaper
         fontMetrics.GetGSubTable().ApplyFeatures(
             fontMetrics,
             collection,
-            ref iterator,
             [this.Plan(featureTag)],
             this.DisabledFeatureTags,
             false,

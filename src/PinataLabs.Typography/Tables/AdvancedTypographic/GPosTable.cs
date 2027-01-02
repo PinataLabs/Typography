@@ -191,27 +191,43 @@ internal class GPosTable : Table
                 collection.SetRun(index, count);
                 collection.ShapingFailed = SubstitutionFailed(fontMetrics, collection, index, count);
                 SkippingGlyphIterator iterator = new(fontMetrics, collection, index, default);
+
+                // Positioning keeps the glyph ids, so one digest of the run serves every lookup.
+                GlyphSetDigest runDigest = default;
+                int end = index + count;
+                for (int i = index; i < end; i++)
+                {
+                    runDigest.Add(collection[i].GlyphId);
+                }
+
                 foreach ((ushort lookupIndex, LookupFeatures lookupFeatures) in lookups)
                 {
                     LookupTable lookupTable = this.LookupList.LookupTables[lookupIndex];
-                    iterator.Start(index, lookupTable.LookupFlags);
-
-                    while (iterator.Index < index + count)
+                    if (!lookupTable.Digest.MayIntersect(runDigest))
                     {
+                        continue;
+                    }
+
+                    iterator.Reset(index, lookupTable.LookupFlags);
+                    int next;
+                    for (int i = index; i < end; i = next)
+                    {
+                        next = i + 1;
+                        GlyphShapingData data = collection[i];
+                        if (!lookupTable.Digest.MayContain(data.GlyphId)
+                            || !lookupFeatures.AnyEnabledOn(data.Features)
+                            || iterator.ShouldIgnore(data))
+                        {
+                            continue;
+                        }
+
                         // As in HarfBuzz, no lookup applies to the run after a nested lookup reached a limit.
                         if (collection.ShapingFailed)
                         {
                             goto EndLookups;
                         }
 
-                        if (!lookupFeatures.AnyEnabledOn(collection[iterator.Index].Features))
-                        {
-                            iterator.Next();
-                            continue;
-                        }
-
-                        updated |= lookupTable.TryUpdatePosition(fontMetrics, this, collection, lookupFeatures, iterator.Index, count - (iterator.Index - index), out int next);
-                        iterator.MoveTo(next);
+                        updated |= lookupTable.TryUpdatePosition(fontMetrics, this, collection, lookupFeatures, i, end - i, out next);
                     }
                 }
             }

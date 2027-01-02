@@ -175,8 +175,21 @@ internal sealed class ClassDefinitionFormat2Table : ClassDefinitionTable
 {
     private readonly ClassRangeRecord[] records;
 
+    // Whether the ranges are in order and do not overlap, as the specification requires. A font can break the rule, and
+    // then the first range that has the glyph counts.
+    private readonly bool isOrdered;
+
     private ClassDefinitionFormat2Table(ClassRangeRecord[] records)
-        => this.records = records;
+    {
+        this.records = records;
+        this.isOrdered = true;
+        int last = -1;
+        foreach (ClassRangeRecord record in records)
+        {
+            this.isOrdered &= record.StartGlyphId > last && record.EndGlyphId >= record.StartGlyphId;
+            last = record.EndGlyphId;
+        }
+    }
 
     public static ClassDefinitionFormat2Table Load(BigEndianBinaryReader reader)
     {
@@ -242,12 +255,37 @@ internal sealed class ClassDefinitionFormat2Table : ClassDefinitionTable
     /// <inheritdoc />
     public override int ClassIndexOf(ushort glyphId)
     {
-        for (int i = 0; i < this.records.Length; i++)
+        ClassRangeRecord[] ranges = this.records;
+        if (!this.isOrdered)
         {
-            ClassRangeRecord rec = this.records[i];
-            if (rec.StartGlyphId <= glyphId && glyphId <= rec.EndGlyphId)
+            foreach (ClassRangeRecord range in ranges)
             {
-                return rec.Class;
+                if (range.StartGlyphId <= glyphId && glyphId <= range.EndGlyphId)
+                {
+                    return range.Class;
+                }
+            }
+
+            return 0;
+        }
+
+        int low = 0;
+        int high = ranges.Length - 1;
+        while (low <= high)
+        {
+            int middle = (low + high) >> 1;
+            ref readonly ClassRangeRecord range = ref ranges[middle];
+            if (glyphId < range.StartGlyphId)
+            {
+                high = middle - 1;
+            }
+            else if (glyphId > range.EndGlyphId)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                return range.Class;
             }
         }
 

@@ -202,8 +202,19 @@ internal struct SkippingGlyphIterator
         return MaySkip(data, this.Ignorables) ? Skip.Maybe : Skip.No;
     }
 
-    private readonly bool ShouldIgnore(GlyphShapingData data)
+    /// <summary>
+    /// Gets a value indicating whether the lookup flags skip a glyph.
+    /// </summary>
+    /// <param name="data">The glyph.</param>
+    /// <returns><see langword="true"/> if the lookup flags skip the glyph.</returns>
+    public readonly bool ShouldIgnore(GlyphShapingData data)
     {
+        // Most lookups skip no glyph, and the class of a glyph takes a search.
+        if (!this.ignoreMarks && !this.ignoreBaseGlyphs && !this.ignoreLigatures && !this.useMarkFilteringSet && this.markAttachmentType == 0)
+        {
+            return false;
+        }
+
         GlyphShapingClass shapingClass = AdvancedTypographicUtils.GetGlyphShapingClass(this.fontMetrics, data.GlyphId, data);
         if ((this.ignoreMarks && shapingClass.IsMark) ||
             (this.ignoreBaseGlyphs && shapingClass.IsBase) ||
