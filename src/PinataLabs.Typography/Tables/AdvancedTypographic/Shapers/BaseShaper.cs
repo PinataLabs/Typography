@@ -21,6 +21,11 @@ internal abstract class BaseShaper
     public MarkZeroingMode MarkZeroingMode { get; protected set; }
 
     /// <summary>
+    /// Gets or sets the GPOS lookups of the planned features, or <see langword="null"/> before GPOS selects them.
+    /// </summary>
+    public List<(ushort Index, LookupFeatures Features)>? PositioningLookups { get; set; }
+
+    /// <summary>
     /// Gets the tags of the features whose lookups do not apply: those that the caller turned off, and those that the
     /// shaper turns off whatever the caller asks for, without those that the shaper turns on.
     /// </summary>

@@ -24,6 +24,11 @@ internal interface IGlyphShapingCollection
     ShapingContext Context { get; }
 
     /// <summary>
+    /// Gets or sets the assigner of the features of the glyphs. Planning a run sets it to that of the shaper of the run.
+    /// </summary>
+    GlyphFeatureAssigner FeatureAssigner { get; set; }
+
+    /// <summary>
     /// Gets the index of the first glyph of the run that the GSUB or GPOS table shapes, which
     /// <see cref="Tables.AdvancedTypographic.ShapingRunEnumerator"/> gives. HarfBuzz shapes each run in a buffer of its
     /// own, so a lookup matches, skips to and attaches only glyphs of the run. Outside a run it is 0.

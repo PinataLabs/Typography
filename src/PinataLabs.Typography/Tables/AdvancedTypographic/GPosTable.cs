@@ -172,11 +172,8 @@ internal class GPosTable : Table
             // Positioning has no stage boundaries. The shapers pause only between substitutions, and
             // their stage actions act on substitution collections alone, so the lookups of every
             // planned feature are applied together.
-            bool withRequiredFeature = context.Features.KerningMode != KerningMode.None
-                || !this.RequiredFeatureIsKerning(current, context.Language);
-
-            IReadOnlyList<PlannedFeature> enabledFeatures = LookupFeatures.WithoutDisabled(shaper.GetPlannedFeatures(), shaper.DisabledFeatureTags);
-            if (this.lookups.TryGetLookups(enabledFeatures, current, context.Language, withRequiredFeature, out List<(ushort Index, LookupFeatures Features)>? lookups))
+            List<(ushort Index, LookupFeatures Features)> lookups = shaper.PositioningLookups ??= this.SelectLookups(shaper, current, context);
+            if (lookups.Count > 0)
             {
                 // As in HarfBuzz, which shapes each run in a buffer of its own, lookups apply within the run.
                 collection.SetRun(index, count);
@@ -450,6 +447,15 @@ internal class GPosTable : Table
             int currentIndex = i + index;
             collection.UpdatePosition(fontMetrics, currentIndex);
         }
+    }
+
+    private List<(ushort Index, LookupFeatures Features)> SelectLookups(BaseShaper shaper, ScriptClass script, ShapingContext context)
+    {
+        bool withRequiredFeature = context.Features.KerningMode != KerningMode.None
+            || !this.RequiredFeatureIsKerning(script, context.Language);
+
+        IReadOnlyList<PlannedFeature> enabledFeatures = LookupFeatures.WithoutDisabled(shaper.GetPlannedFeatures(), shaper.DisabledFeatureTags);
+        return this.lookups.TryGetLookups(enabledFeatures, script, context.Language, withRequiredFeature, out List<(ushort Index, LookupFeatures Features)>? lookups) ? lookups : [];
     }
 
     // KerningMode.None promises no kerning. HarfBuzz still applies a required kern feature, but here the caller's

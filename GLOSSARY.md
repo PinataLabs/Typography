@@ -69,7 +69,7 @@ The inputs that decide how one text run is shaped: the resolved features, the ru
 _Avoid_: Shaping options (that is the public type that `TextShaper` takes), text options (that is the public type that also holds render settings)
 
 **Shape plan**:
-The fixed steps for shaping one run with one font: the shaper kind, the GSUB and GPOS stages with their features, the features the shaper turns off, how marks lose their advance, and whether kern, mark positioning and fallback mark placement apply. It is made once per run from the font, the script, the direction, the upright flag and the shaping context, and it does not change after that.
+The fixed steps for shaping one run with one font: the shaper kind, the GSUB and GPOS stages with their features, the features the shaper turns off, how marks lose their advance, and whether kern, mark positioning and fallback mark placement apply. It is made from the font, the script, the direction, the upright flag and the shaping context, and its steps do not change after that. The font keeps it for later runs that need the same plan, and one call at a time uses it.
 _Avoid_: Shaper (that is the script-specific code that makes a plan), feature list
 
 **Text shaper**:

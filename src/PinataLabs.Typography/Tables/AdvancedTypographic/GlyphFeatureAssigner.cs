@@ -16,6 +16,7 @@ internal sealed class GlyphFeatureAssigner
 
     private (GlyphFeatures From, TagEntry Change, bool Adds, GlyphFeatures To)[]? changes;
     private int count;
+    private int next;
     private GlyphFeatures? lastFrom;
     private GlyphFeatures? lastTo;
 
@@ -72,8 +73,7 @@ internal sealed class GlyphFeatureAssigner
     private GlyphFeatures Change(GlyphFeatures from, TagEntry change, bool adds)
     {
         this.changes ??= new (GlyphFeatures, TagEntry, bool, GlyphFeatures)[4];
-        int known = Math.Min(this.count, MaxChanges);
-        for (int i = 0; i < known; i++)
+        for (int i = 0; i < this.count; i++)
         {
             ref (GlyphFeatures From, TagEntry Change, bool Adds, GlyphFeatures To) entry = ref this.changes[i];
             if (entry.From == from && entry.Adds == adds && entry.Change.Equals(change))
@@ -83,13 +83,18 @@ internal sealed class GlyphFeatureAssigner
         }
 
         GlyphFeatures to = adds ? from.With([change]) : from.With(change.Tag, change.Enabled);
-        if (this.count == this.changes.Length && this.count < MaxChanges)
+        if (this.count < MaxChanges)
         {
-            Array.Resize(ref this.changes, 2 * this.count);
+            if (this.count == this.changes.Length)
+            {
+                Array.Resize(ref this.changes, 2 * this.count);
+            }
+
+            this.count++;
         }
 
-        this.changes[this.count % MaxChanges] = (from, change, adds, to);
-        this.count++;
+        this.changes[this.next] = (from, change, adds, to);
+        this.next = (this.next + 1) % MaxChanges;
         return to;
     }
 }
