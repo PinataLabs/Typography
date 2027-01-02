@@ -389,7 +389,7 @@ internal partial class StreamFontMetrics : FontMetrics
     }
 
     /// <inheritdoc/>
-    internal override IReadOnlyList<GlyphMetrics> GetGlyphMetrics(
+    internal override GlyphMetrics[] GetGlyphMetrics(
         CodePoint codePoint,
         ushort glyphId,
         TextAttributes textAttributes,
@@ -443,8 +443,8 @@ internal partial class StreamFontMetrics : FontMetrics
 
     private float GetContourPoint(ushort glyphId, int pointIndex, bool vertical, bool alongTheOutline)
     {
-        IReadOnlyList<GlyphMetrics> metrics = this.GetGlyphMetrics(default, glyphId, TextAttributes.None, TextDecorations.None, LayoutMode.HorizontalTopBottom, ColorFontSupport.None);
-        if (metrics.Count == 0 || metrics[0] is not TrueTypeGlyphMetrics glyph || !glyph.TryGetPoint(pointIndex, out Vector2 point))
+        GlyphMetrics[] metrics = this.GetGlyphMetrics(default, glyphId, TextAttributes.None, TextDecorations.None, LayoutMode.HorizontalTopBottom, ColorFontSupport.None);
+        if (metrics.Length == 0 || metrics[0] is not TrueTypeGlyphMetrics glyph || !glyph.TryGetPoint(pointIndex, out Vector2 point))
         {
             return 0;
         }

@@ -168,7 +168,7 @@ internal sealed class FileFontMetrics : FontMetrics
           => this.fontMetrics.Value.TryGetGlyphMetrics(codePoint, textAttributes, textDecorations, layoutMode, support, out metrics);
 
     /// <inheritdoc />
-    internal override IReadOnlyList<GlyphMetrics> GetGlyphMetrics(
+    internal override GlyphMetrics[] GetGlyphMetrics(
         CodePoint codePoint,
         ushort glyphId,
         TextAttributes textAttributes,

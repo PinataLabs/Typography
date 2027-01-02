@@ -128,11 +128,19 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     /// <summary>
-    /// Gets the metrics of the glyph at the index, in the font that draws it.
+    /// Gets the metrics of the glyph at the index, in the font that draws it, to read its box, its advances and its offset.
+    /// Until positioning changes them they are the metrics that the font shares, which have no text run.
+    /// </summary>
+    /// <param name="index">The zero-based index of the element.</param>
+    /// <returns>The metrics.</returns>
+    public GlyphMetrics GetMetrics(int index) => this.glyphs[index].Metrics[0];
+
+    /// <summary>
+    /// Gets the metrics of the glyph at the index, with its character and its text run.
     /// </summary>
     /// <param name="index">The zero-based index of the element.</param>
     /// <returns>The metrics, which belong to this layout alone.</returns>
-    public GlyphMetrics GetMetrics(int index) => this.glyphs[index].Metrics[0];
+    public GlyphMetrics GetOwnMetrics(int index) => this.glyphs[index].GetOwnMetrics()[0];
 
     /// <summary>
     /// Gets the size of a unit of the font that draws the glyph at the index, in inches: the layout scales font units by the
@@ -214,7 +222,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 }
 
                 pointSize = glyph.PointSize;
-                match.AddRange(glyph.Metrics);
+                match.AddRange(glyph.GetOwnMetrics());
                 matchClusters.AddRange(Enumerable.Repeat(glyph.Data.Cluster, glyph.Metrics.Length));
             }
         }
@@ -781,36 +789,36 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         CodePoint codePoint = shape.CodePoint;
         glyph = null;
 
-        // Perform a semi-deep clone (FontMetrics is not cloned) so we can continue to
-        // cache the original in the font metrics and only update our collection.
-        List<GlyphMetrics> metrics = [];
-        TextAttributes textAttributes = shape.TextRun.TextAttributes;
-        TextDecorations textDecorations = shape.TextRun.TextDecorations;
-        foreach (GlyphMetrics gm in fontMetrics.GetGlyphMetrics(codePoint, id, textAttributes, textDecorations, layoutMode, colorFontSupport, shape.HasVerticalForm))
+        GlyphMetrics[] metrics = fontMetrics.GetGlyphMetrics(codePoint, id, shape.TextRun.TextAttributes, shape.TextRun.TextDecorations, layoutMode, colorFontSupport, shape.HasVerticalForm);
+        foreach (GlyphMetrics gm in metrics)
         {
             // A default-ignorable glyph takes the .notdef, which is hidden once the fonts have positioned the glyphs.
             if (gm.GlyphType == GlyphType.Fallback && !CodePoint.IsControl(codePoint) && !shape.IsDefaultIgnorable)
             {
                 return false;
             }
-
-            metrics.Add(gm.CloneForRendering(shape.TextRun, codePoint));
         }
 
-        SpaceFallback.SetAdvance(metrics, shape, fontMetrics, this.Context, shape.IsInUprightRun);
-        GlyphMetrics[] glyphMetrics = metrics.ToArray();
-        GlyphShapingData data = new(shape, true)
-        {
-            Bounds = GetAdvanceBounds(glyphMetrics, shape.IsInUprightRun),
-            IsDecomposed = isDecomposed,
-        };
-
-        glyph = new(offset, data, pointSize, glyphMetrics);
+        glyph = this.CreateGlyph(fontMetrics, new(shape, true) { IsDecomposed = isDecomposed }, offset, pointSize, metrics);
         return true;
     }
 
+    // Makes a glyph that is not positioned yet of its shaping data and the metrics that its font shares.
+    private GlyphPositioningData CreateGlyph(FontMetrics fontMetrics, GlyphShapingData data, int offset, float pointSize, GlyphMetrics[] metrics)
+    {
+        GlyphPositioningData glyph = new(offset, data, pointSize, metrics);
+        if (SpaceFallback.HasAdvance(data))
+        {
+            SpaceFallback.SetAdvance(glyph.GetOwnMetrics(), data, fontMetrics, this.Context, data.IsInUprightRun);
+        }
+
+        data.Bounds = GetAdvanceBounds(glyph.Metrics, data.IsInUprightRun);
+        return glyph;
+    }
+
     /// <summary>
-    /// Adds the collection of glyph ids to the metrics collection.
+    /// Adds the glyphs of a font. Their shaping data moves to this collection, so the substitution collection no longer
+    /// holds the glyphs of the font until it is cleared.
     /// </summary>
     /// <param name="font">The font face with metrics.</param>
     /// <param name="collection">The glyph substitution collection.</param>
@@ -818,6 +826,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public bool TryAdd(Font font, GlyphSubstitutionCollection collection)
     {
         int start = this.glyphs.Count;
+        int count = start + collection.Count;
+        if (this.glyphs.Capacity < count)
+        {
+            this.glyphs.Capacity = Math.Max(count, 2 * this.glyphs.Capacity);
+        }
+
         this.AreRunOrientationsResolved &= collection.AreRunOrientationsResolved;
         FontMetrics fontMetrics = font.FontMetrics;
         LayoutMode layoutMode = this.Context.LayoutMode;
@@ -826,25 +840,11 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         for (int i = 0; i < collection.Count; i++)
         {
             GlyphShapingData data = collection.GetGlyphShapingData(i, out int offset);
-            CodePoint codePoint = data.CodePoint;
-            ushort id = data.GlyphId;
-            List<GlyphMetrics> metrics = [];
-
-            // Perform a semi-deep clone (FontMetrics is not cloned) so we can continue to
-            // cache the original in the font metrics and only update our collection.
-            TextAttributes textAttributes = data.TextRun.TextAttributes;
-            TextDecorations textDecorations = data.TextRun.TextDecorations;
-
-            foreach (GlyphMetrics gm in fontMetrics.GetGlyphMetrics(codePoint, id, textAttributes, textDecorations, layoutMode, colorFontSupport, data.HasVerticalForm))
+            GlyphMetrics[] metrics = fontMetrics.GetGlyphMetrics(data.CodePoint, data.GlyphId, data.TextRun.TextAttributes, data.TextRun.TextDecorations, layoutMode, colorFontSupport, data.HasVerticalForm);
+            if (metrics.Length > 0)
             {
-                metrics.Add(gm.CloneForRendering(data.TextRun, codePoint));
-            }
-
-            if (metrics.Count > 0)
-            {
-                GlyphMetrics[] gm = metrics.ToArray();
-                SpaceFallback.SetAdvance(gm, data, fontMetrics, this.Context, data.IsInUprightRun);
-                this.glyphs.Add(new(offset, new(data, true) { Bounds = GetAdvanceBounds(gm, data.IsInUprightRun) }, font.Size, gm));
+                data.Features = GlyphFeatures.None;
+                this.glyphs.Add(this.CreateGlyph(fontMetrics, data, offset, font.Size, metrics));
             }
         }
 
@@ -868,30 +868,25 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
             return;
         }
 
-        // The glyph takes the change only when a metric of it does, so an update that moves none leaves it for the next.
-        (int X, int Y)? change = null;
-        foreach (GlyphMetrics m in this.glyphs[index].Metrics)
+        (int x, int y) = isDirtyXY ? data.Bounds.TakeOffsetChange() : default;
+        foreach (GlyphMetrics m in this.glyphs[index].GetOwnMetrics())
         {
-            if (fontMetrics == m.FontMetrics)
+            if (isDirtyXY)
             {
-                if (isDirtyXY)
-                {
-                    change ??= data.Bounds.TakeOffsetChange();
-                    m.ApplyOffset(change.Value.X, change.Value.Y);
-                }
+                m.ApplyOffset(x, y);
+            }
 
-                // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps
-                // the advance of the font, which the bounds do not hold. A mark has the orientation of its base.
-                if (isDirtyWH)
+            // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps
+            // the advance of the font, which the bounds do not hold. A mark has the orientation of its base.
+            if (isDirtyWH)
+            {
+                if (data.IsInUprightRun)
                 {
-                    if (data.IsInUprightRun)
-                    {
-                        m.SetAdvanceHeight(data.Bounds.Height);
-                    }
-                    else
-                    {
-                        m.SetAdvanceWidth(data.Bounds.Width);
-                    }
+                    m.SetAdvanceHeight(data.Bounds.Height);
+                }
+                else
+                {
+                    m.SetAdvanceWidth(data.Bounds.Width);
                 }
             }
         }
@@ -905,12 +900,14 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="dx">The delta x-advance.</param>
     public void Advance(FontMetrics fontMetrics, int index, short dx)
     {
-        foreach (GlyphMetrics m in this.glyphs[index].Metrics)
+        if (!this.ShouldProcess(fontMetrics, index))
         {
-            if (fontMetrics == m.FontMetrics)
-            {
-                m.ApplyAdvance(dx);
-            }
+            return;
+        }
+
+        foreach (GlyphMetrics m in this.glyphs[index].GetOwnMetrics())
+        {
+            m.ApplyAdvance(dx);
         }
     }
 
@@ -923,12 +920,14 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     /// <param name="dy">The delta y-offset.</param>
     public void Offset(FontMetrics fontMetrics, int index, short dx, short dy)
     {
-        foreach (GlyphMetrics m in this.glyphs[index].Metrics)
+        if (!this.ShouldProcess(fontMetrics, index))
         {
-            if (fontMetrics == m.FontMetrics)
-            {
-                m.ApplyOffset(dx, dy);
-            }
+            return;
+        }
+
+        foreach (GlyphMetrics m in this.glyphs[index].GetOwnMetrics())
+        {
+            m.ApplyOffset(dx, dy);
         }
     }
 
@@ -960,14 +959,12 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 continue;
             }
 
-            GlyphMetrics metrics = fontMetrics
-                .GetGlyphMetrics(data.CodePoint, space, data.TextRun.TextAttributes, data.TextRun.TextDecorations, layoutMode, ColorFontSupport.None, data.HasVerticalForm)[0]
-                .CloneForRendering(data.TextRun, data.CodePoint);
-            metrics.SetAdvanceWidth(0);
-            metrics.SetAdvanceHeight(0);
             data.GlyphId = space;
             data.Bounds = new(0, 0, 0, 0);
-            glyph.Metrics = [metrics];
+            glyph.Metrics = [fontMetrics.GetGlyphMetrics(data.CodePoint, space, data.TextRun.TextAttributes, data.TextRun.TextDecorations, layoutMode, ColorFontSupport.None, data.HasVerticalForm)[0]];
+            GlyphMetrics metrics = glyph.GetOwnMetrics()[0];
+            metrics.SetAdvanceWidth(0);
+            metrics.SetAdvanceHeight(0);
         }
     }
 
@@ -978,9 +975,11 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     public void InsertCopy(int index)
     {
         GlyphPositioningData glyph = this.glyphs[index];
-        GlyphShapingData data = new(glyph.Data) { Bounds = new(glyph.Data.Bounds) };
-        GlyphMetrics[] metrics = Array.ConvertAll(glyph.Metrics, m => m.CloneForRendering(data.TextRun, m.CodePoint));
-        this.glyphs.Insert(index + 1, new(glyph.Offset, data, glyph.PointSize, metrics));
+        GlyphPositioningData copy = new(glyph.Offset, new(glyph.Data), glyph.PointSize, glyph.Metrics);
+
+        // The metrics of the glyph can change later, and those of the copy must not.
+        copy.GetOwnMetrics();
+        this.glyphs.Insert(index + 1, copy);
     }
 
     /// <summary>
@@ -1053,8 +1052,10 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
     }
 
     [DebuggerDisplay("{DebuggerDisplay,nq}")]
-    private class GlyphPositioningData
+    private sealed class GlyphPositioningData
     {
+        private bool ownsMetrics;
+
         public GlyphPositioningData(int offset, GlyphShapingData data, float pointSize, GlyphMetrics[] metrics)
         {
             this.Offset = offset;
@@ -1069,8 +1070,40 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
         public float PointSize { get; set; }
 
-        public GlyphMetrics[] Metrics { get; set; }
+        /// <summary>
+        /// Gets or sets the metrics of the glyph and of the layers after it, all of one font, which may share them.
+        /// </summary>
+        public GlyphMetrics[] Metrics
+        {
+            get;
+            set
+            {
+                field = value;
+                this.ownsMetrics = false;
+            }
+        }
 
         private string DebuggerDisplay => FormattableString.Invariant($"Offset: {this.Offset}, Data: {this.Data.ToDebuggerDisplay()}");
+
+        /// <summary>
+        /// Gets the metrics after this glyph has taken a copy of them, which positioning and the layout can change.
+        /// </summary>
+        /// <returns>The metrics of this glyph alone.</returns>
+        public GlyphMetrics[] GetOwnMetrics()
+        {
+            if (!this.ownsMetrics)
+            {
+                GlyphMetrics[] own = new GlyphMetrics[this.Metrics.Length];
+                for (int i = 0; i < own.Length; i++)
+                {
+                    own[i] = this.Metrics[i].CloneForRendering(this.Data.TextRun, this.Data.CodePoint);
+                }
+
+                this.Metrics = own;
+                this.ownsMetrics = true;
+            }
+
+            return this.Metrics;
+        }
     }
 }

@@ -8,11 +8,11 @@ using System.Diagnostics;
 namespace PinataLabs.Typography;
 
 /// <summary>
-/// Represents the shaped bounds of a glyph.
-/// Uses a class over a struct for ease of use.
+/// Represents the shaped bounds of a glyph. <see cref="GlyphShapingData.Bounds"/> gives a reference to them, so that a
+/// change reaches the glyph.
 /// </summary>
 [DebuggerDisplay("{DebuggerDisplay,nq}")]
-internal class GlyphShapingBounds
+internal struct GlyphShapingBounds
 {
     private int x;
     private int y;
@@ -29,23 +29,6 @@ internal class GlyphShapingBounds
         this.height = height;
         this.IsDirtyXY = false;
         this.IsDirtyWH = false;
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GlyphShapingBounds"/> class with the values of another, the offset
-    /// that the glyph took included.
-    /// </summary>
-    /// <param name="source">The bounds to copy.</param>
-    public GlyphShapingBounds(GlyphShapingBounds source)
-    {
-        this.x = source.x;
-        this.y = source.y;
-        this.width = source.width;
-        this.height = source.height;
-        this.takenX = source.takenX;
-        this.takenY = source.takenY;
-        this.IsDirtyXY = source.IsDirtyXY;
-        this.IsDirtyWH = source.IsDirtyWH;
     }
 
     public int X

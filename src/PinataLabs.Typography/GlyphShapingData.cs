@@ -18,6 +18,7 @@ namespace PinataLabs.Typography;
 internal class GlyphShapingData
 {
     private CodePoint codePoint;
+    private GlyphShapingBounds bounds;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GlyphShapingData"/> class.
@@ -96,7 +97,7 @@ internal class GlyphShapingData
             this.Features = data.Features;
         }
 
-        this.Bounds = data.Bounds;
+        this.bounds = data.bounds;
     }
 
     /// <summary>
@@ -244,9 +245,9 @@ internal class GlyphShapingData
     public GlyphFeatures Features { get; set; } = GlyphFeatures.None;
 
     /// <summary>
-    /// Gets or sets the shaping bounds.
+    /// Gets a reference to the shaping bounds.
     /// </summary>
-    public GlyphShapingBounds Bounds { get; set; } = new(0, 0, 0, 0);
+    public ref GlyphShapingBounds Bounds => ref this.bounds;
 
     /// <summary>
     /// Gets or sets a value indicating whether this glyph is the result of a substitution.

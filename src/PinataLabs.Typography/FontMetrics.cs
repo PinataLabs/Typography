@@ -292,8 +292,8 @@ public abstract class FontMetrics
     /// Whether a <c>Tr</c> glyph was resolved to its vertical form. When <see langword="false"/> such a glyph
     /// is rotated and uses horizontal metrics in vertical mixed layout.
     /// </param>
-    /// <returns>The <see cref="IEnumerable{GlyphMetrics}"/>.</returns>
-    internal abstract IReadOnlyList<GlyphMetrics> GetGlyphMetrics(
+    /// <returns>The metrics, which the font shares between its callers. A caller clones them to change them.</returns>
+    internal abstract GlyphMetrics[] GetGlyphMetrics(
         CodePoint codePoint,
         ushort glyphId,
         TextAttributes textAttributes,

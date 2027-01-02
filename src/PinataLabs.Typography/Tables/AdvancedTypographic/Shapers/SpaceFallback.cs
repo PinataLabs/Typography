@@ -87,6 +87,15 @@ internal static class SpaceFallback
         };
 
     /// <summary>
+    /// Gets a value indicating whether a glyph of U+0020 stands for a space of another width. A ligature that formed from
+    /// the space keeps the advance that the font gives it.
+    /// </summary>
+    /// <param name="data">The glyph.</param>
+    /// <returns><see langword="true"/> if the glyph takes the advance of that space.</returns>
+    public static bool HasAdvance(GlyphShapingData data)
+        => data.SpaceFallback is not (SpaceFallbackKind.None or SpaceFallbackKind.Space) && !data.IsLigated;
+
+    /// <summary>
     /// Gives the glyph of U+0020 the advance of the space that it stands for.
     /// </summary>
     /// <param name="metrics">The metrics of the glyph, which belong to this layout alone.</param>
@@ -96,12 +105,6 @@ internal static class SpaceFallback
     /// <param name="isVertical">Whether the glyph advances down the line.</param>
     public static void SetAdvance(IReadOnlyList<GlyphMetrics> metrics, GlyphShapingData data, FontMetrics fontMetrics, ShapingContext context, bool isVertical)
     {
-        // A ligature that formed from the space keeps the advance that the font gives it.
-        if (data.SpaceFallback is SpaceFallbackKind.None or SpaceFallbackKind.Space || data.IsLigated)
-        {
-            return;
-        }
-
         for (int i = 0; i < metrics.Count; i++)
         {
             GlyphMetrics glyph = metrics[i];
